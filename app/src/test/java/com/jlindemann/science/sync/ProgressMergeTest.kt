@@ -267,5 +267,82 @@ class ProgressMergeTest {
         assertTrue(ProgressDocument.readStudy(broken).isEmpty())
     }
 
+    // ---- Reading on the Learn tab ----------------------------------------------------------------
+
+    private fun reading(section: Int, finished: Boolean, opened: Long) =
+        com.jlindemann.science.learn.LearnEntryState(section, finished, opened)
+
+    @Test
+    fun readingKeepsThePlaceFromTheDeviceThatOpenedItLast() {
+        val local = mapOf("guide" to reading(section = 1, finished = false, opened = 200))
+        val cloud = mapOf("guide" to reading(section = 3, finished = false, opened = 100))
+        val merged = ProgressMerge.merge(ProgressSnapshot(learn = local), ProgressSnapshot(learn = cloud)).learn
+        // Going back a section on purpose is not undone by an older, further place elsewhere.
+        assertEquals(reading(1, false, 200), merged["guide"])
+    }
+
+    @Test
+    fun readingStaysFinishedOnceFinishedAnywhere() {
+        val local = mapOf("post-1" to reading(section = 0, finished = true, opened = 100))
+        val cloud = mapOf("post-1" to reading(section = 2, finished = false, opened = 200))
+        val merged = ProgressMerge.merge(ProgressSnapshot(learn = local), ProgressSnapshot(learn = cloud)).learn
+        assertEquals(reading(2, true, 200), merged["post-1"])
+    }
+
+    @Test
+    fun readingKeepsEntriesFromEitherSide() {
+        val local = mapOf("a" to reading(1, false, 100))
+        val cloud = mapOf("b" to reading(2, true, 200))
+        val merged = ProgressMerge.merge(ProgressSnapshot(learn = local), ProgressSnapshot(learn = cloud)).learn
+        assertEquals(local + cloud, merged)
+    }
+
+    @Test
+    fun readingMergesTheSameInEitherDirectionAndAgain() {
+        val local = mapOf(
+            "tie" to reading(1, false, 100),
+            "older" to reading(4, false, 100),
+            "newer" to reading(1, true, 300),
+        )
+        val cloud = mapOf(
+            "tie" to reading(3, true, 100),
+            "older" to reading(2, false, 200),
+            "newer" to reading(5, false, 200),
+        )
+        val merged = ProgressMerge.merge(ProgressSnapshot(learn = local), ProgressSnapshot(learn = cloud)).learn
+        assertEquals(merged, ProgressMerge.merge(ProgressSnapshot(learn = cloud), ProgressSnapshot(learn = local)).learn)
+        assertEquals(merged, ProgressMerge.merge(ProgressSnapshot(learn = merged), ProgressSnapshot(learn = cloud)).learn)
+        assertEquals(reading(3, true, 100), merged["tie"])
+    }
+
+    @Test
+    fun readingRoundTripsTheWireFormat() {
+        val entries = mapOf("electron-configuration" to reading(2, false, 1_700_000_000_000L), "post-11011" to reading(0, true, 5L))
+        assertEquals(entries, ProgressDocument.readLearn(ProgressDocument.learnMap(entries)))
+        // A malformed entry is dropped, and a document from before this field reads as no reading at all.
+        val broken = mapOf("entries" to mapOf("a" to mapOf("section" to 1L), "b" to "nonsense", "c" to mapOf("section" to -1L, "finished" to true, "opened" to 1L)))
+        assertTrue(ProgressDocument.readLearn(broken).isEmpty())
+        assertTrue(ProgressDocument.readLearn(null).isEmpty())
+    }
+
+    // ---- Played games ----------------------------------------------------------------------------
+
+    @Test
+    fun playedGamesKeepEachGamesLaterPlayFromEitherSide() {
+        val local = mapOf("element_symbols" to 300L, "density" to 100L)
+        val cloud = mapOf("element_symbols" to 200L, "appearance" to 50L)
+        val merged = ProgressMerge.merge(ProgressSnapshot(gamesPlayed = local), ProgressSnapshot(gamesPlayed = cloud)).gamesPlayed
+        assertEquals(mapOf("element_symbols" to 300L, "density" to 100L, "appearance" to 50L), merged)
+        assertEquals(merged, ProgressMerge.merge(ProgressSnapshot(gamesPlayed = cloud), ProgressSnapshot(gamesPlayed = local)).gamesPlayed)
+        assertEquals(merged, ProgressMerge.merge(ProgressSnapshot(gamesPlayed = merged), ProgressSnapshot(gamesPlayed = cloud)).gamesPlayed)
+    }
+
+    @Test
+    fun playedGamesReadBackFromTheDocument() {
+        val raw = mapOf("element_symbols" to 300L, "density" to "not a time", 5 to 1L)
+        assertEquals(mapOf("element_symbols" to 300L), ProgressDocument.readGamesPlayed(raw))
+        assertTrue(ProgressDocument.readGamesPlayed(null).isEmpty())
+    }
+
     private fun ProgressSnapshot.associateAchievements() = achievements.associateBy { it.id }
 }

@@ -557,6 +557,9 @@ class LearningGamesActivity : BaseActivity() {
         // Record a play for streak tracking (this will schedule reminders when streak >= 3)
         StreakManager.recordPlay(this)
 
+        // Backing out before answering anything does not count as having played this game.
+        if (gameResults.isNotEmpty()) com.jlindemann.science.utils.PlayedGames.record(this, category)
+
         val intent = Intent(this, com.jlindemann.science.activities.MainActivity::class.java)
         intent.putParcelableArrayListExtra("game_results", ArrayList(gameResults))
         intent.putExtra("game_finished", finishedGame)

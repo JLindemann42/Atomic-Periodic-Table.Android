@@ -187,6 +187,8 @@ object ProgressSyncManager {
             windowsTier = WindowsTierPreference(context).getValue().ifEmpty { null },
             ultimate = EntitlementManager.hasUltimate(context),
             study = com.jlindemann.science.study.StudyStore.deck(context).snapshot(),
+            learn = com.jlindemann.science.learn.LearnProgress(context).snapshot(),
+            gamesPlayed = com.jlindemann.science.utils.PlayedGames.snapshot(context),
         )
     }
 
@@ -245,6 +247,18 @@ object ProgressSyncManager {
             com.jlindemann.science.study.StudyStore.mergeFrom(context, merged.study)
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to update local study cards", t)
+        }
+
+        try {
+            com.jlindemann.science.learn.LearnProgress(context).mergeFrom(merged.learn)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to update local reading progress", t)
+        }
+
+        try {
+            com.jlindemann.science.utils.PlayedGames.mergeFrom(context, merged.gamesPlayed)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to update local played games", t)
         }
 
         applyEntitlements(context, merged)

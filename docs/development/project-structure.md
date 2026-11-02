@@ -38,7 +38,7 @@ Single Gradle module (`:app`), root project name `science`, package root
 | `activities` | 40 | All 37 activities, plus `BaseActivity`. Sub-packages `settings/`, `tables/`, `tools/` |
 | `adapter` | 23 | One RecyclerView adapter per list-driven screen, plus the chat adapters |
 | `ai` | 49 | The on-device assistant — see [AI Agent](../ai) |
-| `animations` | 2 | `Anim` (fade helpers), `TitleBarAnimator` (collapsing title bar) |
+| `animations` | 3 | `Anim` (fade helpers), `TitleBarAnimator` (collapsing title bar), `LearnMotion` (Learn tab and reader) |
 | `auth` | 1 | `AuthManager` — Firebase Auth + Google Sign-In wrapper |
 | `classes` | 2 | `Quadruple` (a 4-tuple), `ZoomLayout` |
 | `extensions` | 6 | `TableExtension`, `InfoExtension`, `ContextExtension`, and the crystal-structure geometry (`CrystalStructureView`, `CrystalStructures`, `CrystalMath`) |

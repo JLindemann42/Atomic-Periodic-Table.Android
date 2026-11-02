@@ -332,6 +332,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".activities.GuideActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme" />
+        <activity
             android:name=".activities.settings.CreditsActivity"
             android:label="CREDITSPAGE"
             android:exported="true"

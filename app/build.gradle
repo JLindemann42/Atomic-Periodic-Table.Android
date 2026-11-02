@@ -22,8 +22,8 @@ android {
         applicationId "com.jlindemann.science"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 234
-        versionName "5.2.0m"
+        versionCode 236
+        versionName "5.3.0m"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Ship only 16KB-compatible ABI for native dependencies.
@@ -91,6 +91,7 @@ dependencies {
     implementation 'com.github.ultimate-deej:twowaynestedscrollview:0.1'
     implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
     implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'org.jsoup:jsoup:1.18.1'
     implementation 'androidx.cardview:cardview:1.0.0'
     implementation 'com.squareup.okhttp3:okhttp:5.3.2'
     implementation 'com.github.ar-android:AndroidSvgLoader:1.0.2'

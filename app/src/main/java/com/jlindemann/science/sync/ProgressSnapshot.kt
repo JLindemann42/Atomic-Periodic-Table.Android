@@ -41,6 +41,10 @@ data class ProgressSnapshot(
     val ultimate: Boolean = false,
     /** The study coach's cards, `study.cards` (roadmap 2.6; shared data `sync/study.md`). */
     val study: Map<String, com.jlindemann.science.study.CardState> = emptyMap(),
+    /** How far each guide and article has been read, `learn.entries`. */
+    val learn: Map<String, com.jlindemann.science.learn.LearnEntryState> = emptyMap(),
+    /** When each Learning Game was last played, epoch ms by category key, `gamesPlayed`. */
+    val gamesPlayed: Map<String, Long> = emptyMap(),
 ) {
     companion object {
         val EMPTY = ProgressSnapshot()

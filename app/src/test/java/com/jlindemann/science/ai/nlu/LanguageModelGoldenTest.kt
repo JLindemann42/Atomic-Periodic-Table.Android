@@ -128,7 +128,7 @@ object LanguageModelTraining {
         for (folder in folders(lang)) {
             val file = File(folder, "strings.xml")
             if (!file.isFile) continue
-            val xml = file.readText(Charsets.UTF_8)
+            val xml = file.readText(Charsets.UTF_8).replace(UNTRANSLATABLE_PLURALS, "")
             for (m in STRING.findAll(xml)) {
                 if ("translatable=\"false\"" in m.groupValues[2]) continue
                 out.putIfAbsent(m.groupValues[1], clean(m.groupValues[3]))
@@ -141,6 +141,7 @@ object LanguageModelTraining {
 
     private val STRING = Regex("""<string\s+name="([^"]+)"([^>]*)>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
     private val ITEM = Regex("""<item[^>]*>(.*?)</item>""", RegexOption.DOT_MATCHES_ALL)
+    private val UNTRANSLATABLE_PLURALS = Regex("""<plurals[^>]*translatable="false"[^>]*>.*?</plurals>""", RegexOption.DOT_MATCHES_ALL)
 
     private fun clean(value: String): String = value
         .replace(Regex("""<[^>]+>"""), " ")

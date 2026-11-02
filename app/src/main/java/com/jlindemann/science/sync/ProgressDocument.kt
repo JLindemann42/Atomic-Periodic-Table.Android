@@ -30,6 +30,13 @@ object ProgressDocument {
     const val STUDY = "study"
     const val STUDY_CARDS = "cards"
 
+    /** Reading on the Learn tab: `learn.entries.<id>` = `{section, finished, opened}`. */
+    const val LEARN = "learn"
+    const val LEARN_ENTRIES = "entries"
+
+    /** The Learning Games played: `gamesPlayed.<category>` = when, epoch ms. */
+    const val GAMES_PLAYED = "gamesPlayed"
+
     /**
      * The per-platform entitlement map: `entitlements.android`, `entitlements.windows`,
      * `entitlements.ultimate`.
@@ -69,8 +76,37 @@ object ProgressDocument {
             windowsTier = entitlements?.get(WINDOWS_TIER) as? String,
             ultimate = entitlements?.get(ULTIMATE) as? Boolean ?: false,
             study = readStudy(snapshot.get(STUDY)),
+            learn = readLearn(snapshot.get(LEARN)),
+            gamesPlayed = readGamesPlayed(snapshot.get(GAMES_PLAYED)),
         )
     }
+
+    /** `gamesPlayed`, dropping any game whose time is missing or of the wrong type. */
+    fun readGamesPlayed(raw: Any?): Map<String, Long> =
+        (raw as? Map<*, *>)?.mapNotNull { (key, value) ->
+            val category = key as? String ?: return@mapNotNull null
+            category to (readLong(value) ?: return@mapNotNull null)
+        }?.toMap() ?: emptyMap()
+
+    /** `learn.entries`, dropping any entry whose fields are missing or of the wrong type. */
+    fun readLearn(raw: Any?): Map<String, com.jlindemann.science.learn.LearnEntryState> {
+        val entries = (raw as? Map<*, *>)?.get(LEARN_ENTRIES) as? Map<*, *> ?: return emptyMap()
+        return entries.mapNotNull { (key, value) ->
+            val id = key as? String ?: return@mapNotNull null
+            val map = value as? Map<*, *> ?: return@mapNotNull null
+            id to com.jlindemann.science.learn.LearnEntryState(
+                section = readInt(map["section"])?.takeIf { it >= 0 } ?: return@mapNotNull null,
+                finished = map["finished"] as? Boolean ?: return@mapNotNull null,
+                opened = readLong(map["opened"]) ?: return@mapNotNull null,
+            )
+        }.toMap()
+    }
+
+    /** The `learn` value to write: every entry, whole. Merged into the document, so the other device's keys survive. */
+    fun learnMap(entries: Map<String, com.jlindemann.science.learn.LearnEntryState>): Map<String, Any> =
+        mapOf(LEARN_ENTRIES to entries.mapValues { (_, e) ->
+            mapOf("section" to e.section, "finished" to e.finished, "opened" to e.opened)
+        })
 
     /** `study.cards`, dropping any card whose fields are missing or of the wrong type. */
     fun readStudy(raw: Any?): Map<String, com.jlindemann.science.study.CardState> {
@@ -156,6 +192,8 @@ object ProgressDocument {
 
         snapshot.streakLastPlay?.let { data[STREAK_LAST_PLAY] = it }
         if (snapshot.study.isNotEmpty()) data[STUDY] = studyMap(snapshot.study)
+        if (snapshot.learn.isNotEmpty()) data[LEARN] = learnMap(snapshot.learn)
+        if (snapshot.gamesPlayed.isNotEmpty()) data[GAMES_PLAYED] = snapshot.gamesPlayed
         snapshot.notes?.let { data[NOTES] = it }
 
         data[ACHIEVEMENTS] = snapshot.achievements.map { achievement ->

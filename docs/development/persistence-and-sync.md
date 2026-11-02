@@ -111,8 +111,13 @@ users/{uid}
 ├── achievements   : [ { id, title, progress, maxProgress } ]
 ├── statistics     : { statId: progress }     — String keys
 ├── chats          : [ ChatSession ]          — capped at 20
+├── learn          : { entries: { id: { section, finished, opened } } }
+├── gamesPlayed    : { category: lastPlayedMs }
 └── entitlements   : { android, windows, ultimate }
 ```
+
+An id in `learn.entries` is `post-<WordPress id>`, for a guide or article from the
+homepage, which stays the same if the post is renamed.
 
 ### This document is co-owned with the Windows app
 
@@ -179,8 +184,15 @@ what makes it safe to run on every launch and safe to run twice.
 | `entitlements.android` | Local wins — this platform is the authority on its own tier |
 | `entitlements.windows` | Cloud wins — read and carried, never written back |
 | `entitlements.ultimate` | Grant-only OR |
+| `learn.entries` | Union by id; `finished` is a grant-only OR, `opened` the later of the two, `section` from whichever was opened later (the larger on a tie) |
+| `gamesPlayed` | Union by category, later time |
 
-The rules match the Windows app's `ProgressMerge.Merge` exactly. A disagreement
+`learn.entries.section` is the one value that may go down: going back a section on
+purpose should not be undone by an older place on another device. It cannot flip,
+since `opened` only moves forward. Windows has no Learn tab yet, and carries the
+field untouched like any other it does not write.
+
+The other rules match the Windows app's `ProgressMerge.Merge` exactly. A disagreement
 would not show up as an error; it would show up as a number that flips back and
 forth depending on which device synced last.
 

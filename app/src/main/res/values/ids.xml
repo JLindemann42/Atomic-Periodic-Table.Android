@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item type="id" name="streak_count_text" />
+    <item type="id" name="motion_resting_alpha" />
+    <item type="id" name="motion_popped" />
+    <item type="id" name="motion_counter" />
 </resources>

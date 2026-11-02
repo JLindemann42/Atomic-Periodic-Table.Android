@@ -139,6 +139,10 @@ Always resolve colours through theme attributes (`getColorFromAttr`) rather than
 `animations/Anim.kt` holds the fade in/out helpers used across `MainActivity`.
 `animations/TitleBarAnimator.kt` drives the collapsing title bar shared by
 `TablesFragment` and `ToolsFragment`.
+`animations/LearnMotion.kt` holds the motion of the Learn tab and the guide
+reader: staggered entrances, press feedback and small marks that pop in. Views
+at rest can be translucent by design, so its `enter` restores the alpha a view
+had before its first animation rather than assuming 1.
 
 Note that `utils/Utils.kt` duplicates some of the fade helpers
 (`fadeInAnim`, `fadeOutAnim`, `fadeInAnimBack`) that also exist in `Anim.kt`,

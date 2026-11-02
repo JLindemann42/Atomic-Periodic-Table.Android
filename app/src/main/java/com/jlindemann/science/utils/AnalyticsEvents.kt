@@ -91,5 +91,6 @@ object AnalyticsSource {
     const val DIALOG = "dialog"
     const val PRO_INTENT = "pro_intent"
     const val FLASHCARD_RESULTS = "flashcard_results"
+    const val LEARN_TAB = "learn_tab"
     const val UNKNOWN = "unknown"
 }

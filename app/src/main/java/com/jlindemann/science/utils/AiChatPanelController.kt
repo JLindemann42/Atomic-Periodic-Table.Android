@@ -115,6 +115,7 @@ class AiChatPanelController(
         const val SOURCE_TYPED = "typed"
         const val SOURCE_SUGGESTION = "suggestion"
         const val SOURCE_ACTION_RESEND = "action_resend"
+        const val SOURCE_LEARN = "learn"
     }
 
     // ---- Lifecycle -------------------------------------------------------------------------

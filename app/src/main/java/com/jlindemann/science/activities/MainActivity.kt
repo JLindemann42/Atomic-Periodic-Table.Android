@@ -43,7 +43,7 @@ import com.jlindemann.science.adapter.*
 import com.jlindemann.science.animations.Anim
 import com.jlindemann.science.extensions.TableExtension
 import com.jlindemann.science.fragments.BaseFragment
-import com.jlindemann.science.fragments.FlashcardFragment
+import com.jlindemann.science.fragments.LearnFragment
 import com.jlindemann.science.fragments.HomeFragment
 import com.jlindemann.science.activities.tools.CalculatorActivity
 import com.jlindemann.science.activities.tools.LearningGamesActivity
@@ -219,8 +219,8 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
                     switchFragment(ToolsFragment(), "tools")
                     true
                 }
-                R.id.nav_learning_games -> {
-                    switchFragment(FlashcardFragment(), "flashcards")
+                R.id.nav_learn -> {
+                    switchFragment(LearnFragment(), "learn")
                     true
                 }
                 R.id.nav_pro -> {
@@ -331,6 +331,17 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         return aiPanelRootVisible() || popupVisible() || hoverVisible() || searchVisible()
     }
 
+    /**
+     * For a fragment with a Back of its own: whatever is open over it should close first.
+     *
+     * @return whether something was open
+     */
+    fun closeOverlay(): Boolean {
+        if (!anyOverlayOpen()) return false
+        handleBack()
+        return true
+    }
+
     private fun setBackInterceptionEnabled(enabled: Boolean) {
         backCallback?.isEnabled = enabled
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -382,6 +393,12 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
                 proText.setTextColor(ContextCompat.getColor(this, R.color.orange))
             }
         } catch (e: Exception) {}
+    }
+
+    /** Start the study coach's review of its due cards, which runs in the chat. */
+    fun startStudyReview() {
+        aiPanel?.open(AiChatPanelController.SOURCE_LEARN)
+        aiPanel?.send(getString(R.string.learn_review), AiChatPanelController.SOURCE_LEARN)
     }
 
     fun openHover() {
@@ -554,10 +571,10 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
             if (it.getBooleanExtra("show_flashcard_results", false)) {
                 it.removeExtra("show_flashcard_results")
                 pendingEntrySource = AnalyticsSource.FLASHCARD_RESULTS
-                findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_learning_games
+                findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_learn
                 // Give it a tiny bit of time for the fragment to be swapped in if needed
                 Handler(Looper.getMainLooper()).postDelayed({
-                    (supportFragmentManager.findFragmentByTag("flashcards") as? FlashcardFragment)?.handleGameResults(it)
+                    (supportFragmentManager.findFragmentByTag("learn") as? LearnFragment)?.handleGameResults(it)
                 }, 100)
             }
         }
@@ -568,11 +585,13 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         setIntent(intent)
         handleProIntent(intent)
         if (intent.getBooleanExtra("show_flashcard_results", false)) {
+            // onResume checks this same intent next, and would count the game a second time.
+            intent.removeExtra("show_flashcard_results")
             pendingEntrySource = AnalyticsSource.FLASHCARD_RESULTS
-            findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_learning_games
+            findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_learn
             // The fragment might already be active or being created
             Handler(Looper.getMainLooper()).postDelayed({
-                (supportFragmentManager.findFragmentByTag("flashcards") as? FlashcardFragment)?.handleGameResults(intent)
+                (supportFragmentManager.findFragmentByTag("learn") as? LearnFragment)?.handleGameResults(intent)
             }, 100)
         }
     }

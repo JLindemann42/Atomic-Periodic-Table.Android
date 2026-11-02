@@ -2,7 +2,7 @@
     <string name="app_name">Atomic</string>
 
     <string name="personalization_settings">Personalization</string>
-    <string name="app_version" translatable="false">v5.2.0m-Build.234</string>
+    <string name="app_version" translatable="false">v5.3.0m-Build.236</string>
     <string name="next_sale_start" translatable="false" >2024/08/05</string>
     <string name="next_sale_end" translatable="false" >2024/09/15</string>
 
@@ -1625,4 +1625,96 @@
     <string name="articles_title" translatable="false">Articles</string>
     <string name="search_guides_and_articles" translatable="false">Search guides and articles</string>
     <string name="subjects" translatable="false">Subjects</string>
+    <string name="continue_learning" translatable="false">Continue learning</string>
+    <string name="popular" translatable="false">Popular</string>
+    <string name="learn_tab_all" translatable="false">All</string>
+    <string name="learn_tab_practice" translatable="false">Practice</string>
+    <string name="learn_today" translatable="false">Today</string>
+    <string name="learn_see_all" translatable="false">See all</string>
+    <string name="learn_topics" translatable="false">Topics</string>
+    <string name="learn_new_articles" translatable="false">New articles</string>
+    <string name="learn_results" translatable="false">Results</string>
+    <string name="learn_no_results" translatable="false">Nothing matches that search yet.</string>
+    <string name="learn_clear_search" translatable="false">Clear search</string>
+    <string name="learn_content_loading" translatable="false">Loading…</string>
+    <string name="learn_content_empty" translatable="false">Nothing here yet.</string>
+    <string name="learn_content_failed" translatable="false">Couldn\'t load this. Tap to try again.</string>
+    <string name="learn_read" translatable="false">Read</string>
+    <string name="learn_all_games" translatable="false">All games</string>
+    <string name="learn_review" translatable="false">Review</string>
+    <string name="learn_kind_guide" translatable="false">Guide</string>
+    <string name="learn_kind_article" translatable="false">Article</string>
+    <string name="learn_start_reading" translatable="false">Start reading · %1$d min</string>
+    <string name="learn_continue_reading" translatable="false">Continue reading · section %1$d of %2$d</string>
+    <string name="learn_percent_completed" translatable="false">%1$d%% completed</string>
+    <string name="learn_cards_due_detail" translatable="false">From your flashcard answers</string>
+    <string name="learn_streak" translatable="false">%1$d-day streak</string>
+    <string name="learn_entry_meta" translatable="false">%1$s · %2$d min read</string>
+    <string name="learn_xp_of" translatable="false">%1$d / %2$d XP</string>
+    <string name="learn_bonus_xp" translatable="false">+%1$d%% bonus XP</string>
+    <string name="learn_lvl" translatable="false">LVL</string>
+    <string name="learn_tile_next_game" translatable="false">Next game</string>
+    <string name="learn_tile_play_again" translatable="false">Play again</string>
+    <string name="learn_tile_shuffle_label" translatable="false">Shuffle</string>
+    <string name="learn_guide_progress_title" translatable="false">Your guides</string>
+    <string name="learn_progress_percent" translatable="false">%1$d%%</string>
+    <string name="learn_progress_row_count" translatable="false">%1$d of %2$d</string>
+    <string name="learn_progress_start" translatable="false">Start your first guide to get going.</string>
+    <string name="learn_progress_done" translatable="false">Every guide finished. Well done!</string>
+    <string name="learn_show_breakdown" translatable="false">Show breakdown</string>
+    <string name="learn_hide_breakdown" translatable="false">Hide breakdown</string>
+    <string name="learn_by_subject" translatable="false">By subject</string>
+    <string name="learn_by_level" translatable="false">By level</string>
+    <plurals name="learn_guides_finished" translatable="false">
+        <item quantity="one">%1$d of %2$d guide finished</item>
+        <item quantity="other">%1$d of %2$d guides finished</item>
+    </plurals>
+    <plurals name="learn_guides_left" translatable="false">
+        <item quantity="one">Just %1$d guide left. Keep going!</item>
+        <item quantity="other">%1$d guides left. Keep going!</item>
+    </plurals>
+    <string name="learn_check_answer" translatable="false">Check answer</string>
+    <string name="learn_question_of" translatable="false">Question %1$d of %2$d</string>
+    <string name="learn_quiz_correct" translatable="false">Correct!</string>
+    <string name="learn_quiz_wrong" translatable="false">Not quite. Try another option.</string>
+    <string name="learn_view_all" translatable="false">View all</string>
+    <string name="learn_subject_introduction" translatable="false">Introduction</string>
+    <string name="learn_subject_chemistry" translatable="false">Chemistry</string>
+    <string name="learn_subject_physics" translatable="false">Physics</string>
+    <string name="learn_subject_mathematics" translatable="false">Mathematics</string>
+    <string name="learn_subject_biology" translatable="false">Biology</string>
+    <string name="learn_level_beginner" translatable="false">Beginner</string>
+    <string name="learn_level_intermediate" translatable="false">Intermediate</string>
+    <string name="learn_level_advanced" translatable="false">Advanced</string>
+    <string name="learn_level_none" translatable="false">More guides</string>
+    <string name="learn_level_read" translatable="false">%1$d of %2$d read</string>
+    <string name="learn_section_of" translatable="false">Section %1$d of %2$d</string>
+    <string name="learn_reader_title" translatable="false">%1$s · %2$s</string>
+    <string name="learn_next" translatable="false">Next: %1$s</string>
+    <string name="learn_previous" translatable="false">Previous</string>
+    <string name="learn_finish" translatable="false">Finish</string>
+    <string name="learn_quick_check" translatable="false">Quick check</string>
+    <string name="learn_card_of" translatable="false">Card %1$d of %2$d</string>
+    <string name="learn_show_answer" translatable="false">Show answer</string>
+    <string name="learn_skip" translatable="false">Skip</string>
+    <string name="learn_games" translatable="false">Games</string>
+    <string name="learn_shuffle_game" translatable="false">Shuffle game</string>
+    <string name="learn_streak_label" translatable="false">Streak</string>
+    <string name="learn_xp_to_next_level" translatable="false">%1$d XP to level %2$d</string>
+    <plurals name="learn_guide_count" translatable="false">
+        <item quantity="one">%1$d guide</item>
+        <item quantity="other">%1$d guides</item>
+    </plurals>
+    <plurals name="learn_cards_due" translatable="false">
+        <item quantity="one">%1$d card due</item>
+        <item quantity="other">%1$d cards due</item>
+    </plurals>
+    <plurals name="learn_games_played" translatable="false">
+        <item quantity="one">%1$d game played</item>
+        <item quantity="other">%1$d games played</item>
+    </plurals>
+    <plurals name="learn_streak_days" translatable="false">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>

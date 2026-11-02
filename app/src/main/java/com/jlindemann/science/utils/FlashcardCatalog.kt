@@ -100,6 +100,23 @@ object FlashcardCatalog {
         ))
     )
 
+    /** The categories someone at [level] can play, lives aside. */
+    fun unlockedCategories(level: Int, hasProPlus: Boolean): List<CategorySpec> =
+        levelBoxes.filter { level >= it.range.first }
+            .flatMap { it.categories }
+            .filter { !it.isPro || hasProPlus }
+
+    /**
+     * The game to suggest next: the first unlocked one not played yet, in curriculum order, or once
+     * they have all been played, the one played longest ago.
+     *
+     * @param played when each game was last played, by category key
+     */
+    fun nextGame(level: Int, hasProPlus: Boolean, played: Map<String, Long>): CategorySpec {
+        val unlocked = unlockedCategories(level, hasProPlus)
+        return unlocked.firstOrNull { it.key !in played } ?: unlocked.minByOrNull { played.getValue(it.key) }!!
+    }
+
     val exams = listOf(
         // All exams are PRO+: every one of them mixes in categories that are PRO+ on their own, so
         // a free exam would have handed out paid content.

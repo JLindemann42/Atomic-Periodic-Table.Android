@@ -48,6 +48,8 @@ object ProgressMerge {
             ultimate = local.ultimate || cloud.ultimate,
 
             study = mergeStudy(local.study, cloud.study),
+            learn = com.jlindemann.science.learn.LearnEntryState.merge(local.learn, cloud.learn),
+            gamesPlayed = com.jlindemann.science.utils.PlayedGames.merge(local.gamesPlayed, cloud.gamesPlayed),
         )
     }
 

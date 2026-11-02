@@ -29,6 +29,46 @@ class CurriculumWiringTest {
     }
 
     @Test
+    fun `the next game is the first unlocked one not played yet`() {
+        val free = FlashcardCatalog.unlockedCategories(level = 0, hasProPlus = false)
+        assertEquals(free[0], FlashcardCatalog.nextGame(0, false, emptyMap()))
+        assertEquals(free[1], FlashcardCatalog.nextGame(0, false, mapOf(free[0].key to 100L)))
+        // Out of order too: a game played by way of shuffle does not get suggested again.
+        assertEquals(free[0], FlashcardCatalog.nextGame(0, false, mapOf(free[1].key to 100L)))
+    }
+
+    @Test
+    fun `the next game skips what is locked`() {
+        val allFree = FlashcardCatalog.levelBoxes.first().categories.filter { !it.isPro }
+        val played = allFree.associate { it.key to 100L }
+        // A PRO+ game of the same box is next only for someone with PRO+.
+        val proGame = FlashcardCatalog.levelBoxes.first().categories.first { it.isPro }
+        assertEquals(proGame, FlashcardCatalog.nextGame(0, true, played))
+        assertTrue(FlashcardCatalog.nextGame(0, false, played) in allFree)
+    }
+
+    @Test
+    fun `once everything has been played the next game is the one played longest ago`() {
+        val free = FlashcardCatalog.unlockedCategories(level = 0, hasProPlus = false)
+        val played = free.mapIndexed { index, game -> game.key to 1000L - index }.toMap()
+        assertEquals(free.last(), FlashcardCatalog.nextGame(0, false, played))
+    }
+
+    @Test
+    fun `unlocked categories follow the level and PRO+`() {
+        val starter = FlashcardCatalog.levelBoxes.first().categories
+        val free = FlashcardCatalog.unlockedCategories(level = 4, hasProPlus = false)
+        assertEquals(starter.filter { !it.isPro }, free)
+
+        val paid = FlashcardCatalog.unlockedCategories(level = 4, hasProPlus = true)
+        assertEquals(starter, paid)
+
+        val nextBox = FlashcardCatalog.levelBoxes[1]
+        val levelFive = FlashcardCatalog.unlockedCategories(level = nextBox.range.first, hasProPlus = false)
+        assertTrue(nextBox.categories.filter { !it.isPro }.all { it in levelFive })
+    }
+
+    @Test
     fun `categories ranking PRO fields stay PRO+`() {
         val specs = FlashcardCatalog.levelBoxes.flatMap { it.categories }
         for (key in QuestionGenerators.proFieldKeys) {

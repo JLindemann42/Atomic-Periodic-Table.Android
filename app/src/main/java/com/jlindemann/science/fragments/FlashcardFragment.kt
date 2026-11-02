@@ -135,7 +135,6 @@ class FlashcardFragment : BaseFragment() {
         }
     }
 
-    private val createdCategoryRows = mutableListOf<Pair<View, String>>()
     private val createdExamRows = mutableListOf<Pair<View, ExamSpec>>()
     private val REWARD_LEVELS = listOf(10, 15, 20, 30, 40)
 
@@ -217,7 +216,7 @@ class FlashcardFragment : BaseFragment() {
         setupDifficultyToggles(view)
         buildLevelBoxes(view)
 
-        view.findViewById<ImageButton>(R.id.shuffle_btn).setOnClickListener {
+        view.findViewById<View>(R.id.shuffle_btn).setOnClickListener {
             launchRandomUnlockedGame()
         }
 
@@ -273,7 +272,6 @@ class FlashcardFragment : BaseFragment() {
     private fun buildLevelBoxes(view: View) {
         val container = view.findViewById<LinearLayout>(R.id.boxes_container)
         container.removeAllViews()
-        createdCategoryRows.clear()
         createdExamRows.clear()
 
         val inflater = LayoutInflater.from(requireContext())
@@ -309,7 +307,6 @@ class FlashcardFragment : BaseFragment() {
                     startActivity(intent)
                 }
                 categoriesContainer.addView(row)
-                createdCategoryRows.add(row to cat.key)
             }
 
             val rewardLevelsInBox = REWARD_LEVELS.filter { it in boxSpec.range }
@@ -468,8 +465,8 @@ class FlashcardFragment : BaseFragment() {
     private fun refreshStreakDisplay(view: View) {
         try {
             val streak = StreakManager.getCurrentStreak(requireContext())
-            // Need a way to find that dynamically added view... or just search for the id if I can.
-            // For now, let's just skip this or use a fixed ID.
+            view.findViewById<TextView>(R.id.streak_stat).text =
+                resources.getQuantityString(R.plurals.learn_streak_days, streak, streak)
         } catch (_: Exception) { }
     }
 
@@ -594,30 +591,38 @@ class FlashcardFragment : BaseFragment() {
         val multiplierPct = ((multiplier - 1.0f) * 100).toInt()
 
         view.findViewById<TextView>(R.id.completed_quizzes_stat).text = getCompletedQuizzes().toString()
-        view.findViewById<TextView>(R.id.total_xp_stat).text = getString(R.string.total_xp_stat, xp)
-        view.findViewById<TextView>(R.id.xp_bonus).text = getString(R.string.xp_bonus, multiplierPct)
+        view.findViewById<TextView>(R.id.total_xp_stat).text = xp.toString()
+        view.findViewById<TextView>(R.id.xp_bonus).apply {
+            text = getString(R.string.xp_bonus, multiplierPct)
+            visibility = if (multiplierPct > 0) View.VISIBLE else View.GONE
+        }
         view.findViewById<TextView>(R.id.level_stat).text = level.toString()
         val xpProgress = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.xp_progress)
         xpProgress.max = xpRequired
         xpProgress.setProgress(xpInLevel, true)
-        view.findViewById<TextView>(R.id.progress_text).text = getString(R.string.progress_xp, xpInLevel, xpRequired)
+        val xpRing = view.findViewById<com.google.android.material.progressindicator.CircularProgressIndicator>(R.id.xp_ring)
+        xpRing.max = xpRequired
+        xpRing.setProgress(xpInLevel, true)
+        view.findViewById<TextView>(R.id.progress_text).text =
+            getString(R.string.learn_xp_to_next_level, xpRequired - xpInLevel, level + 1)
     }
 
     private fun getCompletedQuizzes(): Int = requireContext().getSharedPreferences("game_stats", Context.MODE_PRIVATE).getInt("completed_quizzes", 0)
 
     private fun launchRandomUnlockedGame() {
-        val unlocked = createdCategoryRows.filter { (view, _) ->
-            val cat = view.tag as? CategorySpec
-            view.isEnabled && (cat?.isPro == false || checkProPlusStatus())
+        val level = XpManager.getLevel(XpManager.getXp(requireContext()))
+        val unlocked = if (LivesManager.getLives(requireContext()) > 0) {
+            FlashcardCatalog.unlockedCategories(level, checkProPlusStatus())
+        } else {
+            emptyList()
         }
         if (unlocked.isEmpty()) {
             Toast.makeText(requireContext(), getString(R.string.no_unlocked_games), Toast.LENGTH_SHORT).show()
             return
         }
-        val (_, category) = unlocked.random()
         startActivity(Intent(requireContext(), LearningGamesActivity::class.java).apply {
             putExtra("difficulty", getSelectedDifficulty())
-            putExtra("category", category)
+            putExtra("category", unlocked.random().key)
         })
     }
 
