@@ -137,7 +137,7 @@ object UnitCatalog {
     fun temperatureFormula(from: String, to: String): String = when {
         from == "Celsius" && to == "Fahrenheit" -> "Multiply with 9/5 and add 32"
         from == "Celsius" && to == "Kelvin" -> "Add 273.15"
-        from == "Fahrenheit" && to == "Celsius" -> "Subtract 32, divide with 5/9"
+        from == "Fahrenheit" && to == "Celsius" -> "Subtract 32, multiply with 5/9"
         from == "Fahrenheit" && to == "Kelvin" -> "Subtract 32, multiply with 5/9, add 273.15"
         from == "Kelvin" && to == "Celsius" -> "subtract 273.15"
         from == "Kelvin" && to == "Fahrenheit" -> "subtract 273.15, multiply with 9/5, add 32"

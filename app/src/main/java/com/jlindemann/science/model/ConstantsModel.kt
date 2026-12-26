@@ -9,7 +9,7 @@ object ConstantsModel {
         constants.add(Constants("Euler's number", "2.71828182845904523536", "-", "e", "mathematics"))
         constants.add(Constants("Euler's constant", "0.57721566490153286060", "-","γ", "mathematics"))
         constants.add(Constants("Golden ratio", "1.61803398874989484820", "-","φ", "mathematics"))
-        constants.add(Constants("Catalan constant", "0.57721566490153286060", "-","C", "mathematics"))
+        constants.add(Constants("Catalan constant", "0.91596559417721901505", "-","C", "mathematics"))
         constants.add(Constants("Square root of 2", "1.41421356237309504880", "-","√2", "mathematics"))
         constants.add(Constants("Square root of 10", "3.16227766016837950288", "-","√10", "mathematics"))
 

@@ -103,7 +103,7 @@ object ElementModel {
             Triple("actinium", "Ac", arrayOf(89, 1.1, 37)),
             Triple("thorium", "Th", arrayOf(90, 1.3, 34)),
             Triple("protactinium", "Pa", arrayOf(91, 1.5, 31)),
-            Triple("uranium", "U", arrayOf(92, 1.338, 29)),
+            Triple("uranium", "U", arrayOf(92, 1.38, 29)),
             Triple("neptunium", "Np", arrayOf(93, 1.36, 25)),
             Triple("plutonium", "Pu", arrayOf(94, 1.28, 17)),
             Triple("americium", "Am", arrayOf(95, 1.13, 17)),
