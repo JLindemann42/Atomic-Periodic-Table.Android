@@ -1373,7 +1373,15 @@
          "Ultimate", "PRO" and "PRO+" are product names and stay in Latin script everywhere. -->
     <string name="ultimate_version" translatable="false">PRO+ Ultimate</string>
     <string name="ultimate_badge" translatable="false">Ultimate</string>
-    <string name="ultimate_description">Unlock PRO+ on Android and Windows with a single purchase. Make sure your notes, achievements and progress are with you on all devices!</string>
+    <string name="ultimate_description">Unlock PRO+ on Android, Windows and the web with a single purchase. Make sure your notes, achievements and progress are with you on all devices!</string>
+    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <!-- The website, which signs in to the same account as the apps. -->
+    <string name="web_version_url" translatable="false">https://atomic.jlindemann.se</string>
+    <string name="web_version_host" translatable="false">atomic.jlindemann.se</string>
+    <string name="web_version_title">Atomic on the web</string>
+    <string name="web_version_description">Use Atomic in any browser at atomic.jlindemann.se. Sign in with this account and your synced notes, favorites, progress and Ask Atomic chats come with you.</string>
+    <string name="web_version_ultimate">PRO+ Ultimate includes PRO+ on the web too.</string>
+    <string name="web_version_open">Open Atomic on the web</string>
     <string name="ultimate_buy">Get PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">Upgrade to Ultimate</string>
     <string name="ultimate_coming_soon">Coming soon</string>
@@ -1381,6 +1389,7 @@
     <string name="ultimate_already_owned_account">You already own PRO+ Ultimate on this account.</string>
     <string name="license_platform_android" translatable="false">Android</string>
     <string name="license_platform_windows" translatable="false">Windows</string>
+    <string name="license_platform_web">Web</string>
     <string name="license_platform_ios" translatable="false">iOS</string>
     <string name="license_platform_macos" translatable="false">macOS</string>
 
@@ -1560,6 +1569,12 @@
     <string name="ai_quiz_run_scope_count">%1$d elements</string>
     <string name="ai_quiz_run_question">**Question %1$d of %2$d.** %3$s</string>
     <string name="ai_quiz_run_right">✨ Right! **+%1$d XP**.</string>
+    <string name="ai_quiz_stop_chip">Stop quiz</string>
+    <string name="ai_quiz_card_progress">Question %1$d of %2$d</string>
+    <string name="ai_quiz_result_perfect">Perfect score! 🏆</string>
+    <string name="ai_quiz_result_great">Great job! 🎉</string>
+    <string name="ai_quiz_result_keep">Keep practising! 💪</string>
+    <string name="ai_quiz_card_xp_earned">+%1$d XP earned</string>
     <string name="ai_quiz_run_wrong">Not quite: the answer was **%1$s**.</string>
     <string name="ai_quiz_run_done">That\'s the quiz: **%1$d of %2$d** right, **%3$d XP** earned.</string>
     <string name="ai_quiz_run_stopped">Quiz stopped: **%1$d of %2$d** right, **%3$d XP** earned.</string>
@@ -1690,9 +1705,9 @@
     <string name="learn_level_read" translatable="false">%1$d of %2$d read</string>
     <string name="learn_section_of" translatable="false">Section %1$d of %2$d</string>
     <string name="learn_reader_title" translatable="false">%1$s · %2$s</string>
-    <string name="learn_next" translatable="false">Next: %1$s</string>
-    <string name="learn_previous" translatable="false">Previous</string>
     <string name="learn_finish" translatable="false">Finish</string>
+    <string name="learn_contents" translatable="false">Contents</string>
+    <string name="learn_min_read" translatable="false">%1$d min read</string>
     <string name="learn_quick_check" translatable="false">Quick check</string>
     <string name="learn_card_of" translatable="false">Card %1$d of %2$d</string>
     <string name="learn_show_answer" translatable="false">Show answer</string>
@@ -1717,4 +1732,12 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">Read the guide: %1$s</string>
+    <string name="ai_guide_from">From the guide “%1$s”:</string>
+    <string name="ai_math_rounded">%1$s rounded to %2$d decimal places is **%3$s**.</string>
+    <string name="ai_math_substituted">With %1$s = %2$s, %3$s = **%4$s**.</string>
+    <string name="ai_math_solved">**%1$s = %2$s**. Check: putting it back in, both sides of %3$s come to %4$s.</string>
+    <string name="ai_math_decimal">%1$s as a decimal is **%2$s**.</string>
+    <string name="learn_ask_atomic_question">Ask Atomic: %1$s</string>
 </resources>

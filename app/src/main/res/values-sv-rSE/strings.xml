@@ -1244,6 +1244,12 @@
     <string name="ai_quiz_run_scope_count">%1$d grundämnen</string>
     <string name="ai_quiz_run_question">**Fråga %1$d av %2$d.** %3$s</string>
     <string name="ai_quiz_run_right">✨ Rätt! **+%1$d XP**.</string>
+    <string name="ai_quiz_stop_chip">Avbryt quiz</string>
+    <string name="ai_quiz_card_progress">Fråga %1$d av %2$d</string>
+    <string name="ai_quiz_result_perfect">Full pott! 🏆</string>
+    <string name="ai_quiz_result_great">Bra jobbat! 🎉</string>
+    <string name="ai_quiz_result_keep">Fortsätt öva! 💪</string>
+    <string name="ai_quiz_card_xp_earned">+%1$d XP intjänat</string>
     <string name="ai_quiz_run_wrong">Inte riktigt: svaret var **%1$s**.</string>
     <string name="ai_quiz_run_done">Quizet är klart: **%1$d av %2$d** rätt, **%3$d XP** intjänat.</string>
     <string name="ai_quiz_run_stopped">Quizet avbrutet: **%1$d av %2$d** rätt, **%3$d XP** intjänat.</string>
@@ -1316,7 +1322,13 @@
     <string name="composition_label">"Sammansättning: "</string>
     <string name="open_base_element">Öppna basgrundämnet</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Lås upp PRO+ på Android och Windows med ett enda köp. Se till att dina anteckningar, prestationer och framsteg finns med dig på alla enheter!</string>
+    <string name="ultimate_description">Lås upp PRO+ på Android, Windows och webben med ett enda köp. Se till att dina anteckningar, prestationer och framsteg finns med dig på alla enheter!</string>
+    <string name="ultimate_platforms">Android · Windows · Webb</string>
+    <string name="web_version_title">Atomic på webben</string>
+    <string name="web_version_description">Använd Atomic i valfri webbläsare på atomic.jlindemann.se. Logga in med det här kontot så följer dina synkade anteckningar, favoriter, framsteg och Ask Atomic-chattar med.</string>
+    <string name="web_version_ultimate">PRO+ Ultimate ger dig PRO+ på webben också.</string>
+    <string name="web_version_open">Öppna Atomic på webben</string>
+    <string name="license_platform_web">Webb</string>
     <string name="ultimate_buy">Skaffa PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">Uppgradera till Ultimate</string>
     <string name="ultimate_coming_soon">Kommer snart</string>
@@ -1336,4 +1348,12 @@
     <string name="ai_send_question_confirm">Skicka</string>
     <string name="ai_send_question_sent">Tack – frågan har skickats.</string>
     <string name="ai_send_question_failed">Frågan kunde inte skickas. Kontrollera anslutningen och försök igen.</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">Läs guiden: %1$s</string>
+    <string name="ai_guide_from">Från guiden ”%1$s”:</string>
+    <string name="ai_math_rounded">%1$s avrundat till %2$d decimaler är **%3$s**.</string>
+    <string name="ai_math_substituted">Med %1$s = %2$s blir %3$s = **%4$s**.</string>
+    <string name="ai_math_solved">**%1$s = %2$s**. Kontroll: sätter du in det blir båda leden i %3$s lika med %4$s.</string>
+    <string name="ai_math_decimal">%1$s i decimalform är **%2$s**.</string>
+    <string name="learn_ask_atomic_question">Fråga Atomic: %1$s</string>
 </resources>

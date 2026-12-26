@@ -1314,6 +1314,12 @@ I：不溶"</string>
     <string name="ai_quiz_run_scope_count">%1$d种元素</string>
     <string name="ai_quiz_run_question">**第%1$d题，共%2$d题。** %3$s</string>
     <string name="ai_quiz_run_right">✨ 答对了！**+%1$d XP**。</string>
+    <string name="ai_quiz_stop_chip">停止测验</string>
+    <string name="ai_quiz_card_progress">第 %1$d 题，共 %2$d 题</string>
+    <string name="ai_quiz_result_perfect">满分！🏆</string>
+    <string name="ai_quiz_result_great">做得好！🎉</string>
+    <string name="ai_quiz_result_keep">继续练习！💪</string>
+    <string name="ai_quiz_card_xp_earned">获得 +%1$d XP</string>
     <string name="ai_quiz_run_wrong">不太对：答案是**%1$s**。</string>
     <string name="ai_quiz_run_done">测验结束：答对**%1$d/%2$d**题，获得**%3$d XP**。</string>
     <string name="ai_quiz_run_stopped">测验已停止：答对**%1$d/%2$d**题，获得**%3$d XP**。</string>
@@ -1386,7 +1392,13 @@ I：不溶"</string>
     <string name="composition_label">成分：</string>
     <string name="open_base_element">打开基体元素</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">只需一次购买，即可在 Android 和 Windows 上解锁 PRO+。让您的笔记、成就和进度在所有设备上与您同在！</string>
+    <string name="ultimate_description">只需一次购买，即可在 Android、Windows 和网页版上解锁 PRO+。让您的笔记、成就和进度在所有设备上与您同在！</string>
+    <string name="ultimate_platforms">Android · Windows · 网页版</string>
+    <string name="web_version_title">网页版 Atomic</string>
+    <string name="web_version_description">在任意浏览器中访问 atomic.jlindemann.se 使用 Atomic。使用此账户登录，您同步的笔记、收藏、进度和 Ask Atomic 对话都会随之而来。</string>
+    <string name="web_version_ultimate">PRO+ Ultimate 也包含网页版 PRO+。</string>
+    <string name="web_version_open">打开网页版 Atomic</string>
+    <string name="license_platform_web">网页版</string>
     <string name="ultimate_buy">获取 PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">升级到 Ultimate</string>
     <string name="ultimate_coming_soon">即将推出</string>
@@ -1406,4 +1418,12 @@ I：不溶"</string>
     <string name="ai_send_question_confirm">发送</string>
     <string name="ai_send_question_sent">谢谢——你的问题已发送。</string>
     <string name="ai_send_question_failed">无法发送问题。请检查网络连接后重试。</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">阅读指南：%1$s</string>
+    <string name="ai_guide_from">来自指南“%1$s”：</string>
+    <string name="ai_math_rounded">%1$s 保留 %2$d 位小数是 **%3$s**。</string>
+    <string name="ai_math_substituted">当 %1$s = %2$s 时，%3$s = **%4$s**。</string>
+    <string name="ai_math_solved">**%1$s = %2$s**。验算：代回后，%3$s 两边都等于 %4$s。</string>
+    <string name="ai_math_decimal">%1$s 化成小数是 **%2$s**。</string>
+    <string name="learn_ask_atomic_question">问 Atomic：%1$s</string>
 </resources>

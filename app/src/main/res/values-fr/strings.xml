@@ -1316,6 +1316,12 @@ Ils partagent des comportements chimiques similaires grâce à leurs électrons 
     <string name="ai_quiz_run_scope_count">%1$d éléments</string>
     <string name="ai_quiz_run_question">**Question %1$d sur %2$d.** %3$s</string>
     <string name="ai_quiz_run_right">✨ Exact ! **+%1$d XP**.</string>
+    <string name="ai_quiz_stop_chip">Arrêter le quiz</string>
+    <string name="ai_quiz_card_progress">Question %1$d sur %2$d</string>
+    <string name="ai_quiz_result_perfect">Score parfait ! 🏆</string>
+    <string name="ai_quiz_result_great">Bravo ! 🎉</string>
+    <string name="ai_quiz_result_keep">Continue à t\'entraîner ! 💪</string>
+    <string name="ai_quiz_card_xp_earned">+%1$d XP gagnés</string>
     <string name="ai_quiz_run_wrong">Pas tout à fait : la réponse était **%1$s**.</string>
     <string name="ai_quiz_run_done">Quiz terminé : **%1$d sur %2$d** justes, **%3$d XP** gagnés.</string>
     <string name="ai_quiz_run_stopped">Quiz arrêté : **%1$d sur %2$d** justes, **%3$d XP** gagnés.</string>
@@ -1388,7 +1394,12 @@ Ils partagent des comportements chimiques similaires grâce à leurs électrons 
     <string name="composition_label">"Composition : "</string>
     <string name="open_base_element">Ouvrir l\'élément de base</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Débloquez PRO+ sur Android et Windows avec un seul achat. Vos notes, vos réalisations et votre progression vous suivent sur tous vos appareils !</string>
+    <string name="ultimate_description">Débloquez PRO+ sur Android, Windows et le Web avec un seul achat. Vos notes, vos réalisations et votre progression vous suivent sur tous vos appareils !</string>
+    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="web_version_title">Atomic sur le Web</string>
+    <string name="web_version_description">Utilisez Atomic dans n\'importe quel navigateur sur atomic.jlindemann.se. Connectez-vous avec ce compte et retrouvez vos notes, favoris, progrès et discussions Ask Atomic synchronisés.</string>
+    <string name="web_version_ultimate">PRO+ Ultimate inclut aussi PRO+ sur le Web.</string>
+    <string name="web_version_open">Ouvrir Atomic sur le Web</string>
     <string name="ultimate_buy">Obtenir PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">Passer à Ultimate</string>
     <string name="ultimate_coming_soon">Bientôt disponible</string>
@@ -1408,4 +1419,12 @@ Ils partagent des comportements chimiques similaires grâce à leurs électrons 
     <string name="ai_send_question_confirm">Envoyer</string>
     <string name="ai_send_question_sent">Merci – votre question a été envoyée.</string>
     <string name="ai_send_question_failed">Impossible d\'envoyer la question. Vérifiez votre connexion et réessayez.</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">Lire le guide : %1$s</string>
+    <string name="ai_guide_from">D’après le guide « %1$s » :</string>
+    <string name="ai_math_rounded">%1$s arrondi à %2$d décimales donne **%3$s**.</string>
+    <string name="ai_math_substituted">Avec %1$s = %2$s, %3$s = **%4$s**.</string>
+    <string name="ai_math_solved">**%1$s = %2$s**. Vérification : en le remplaçant, les deux membres de %3$s valent %4$s.</string>
+    <string name="ai_math_decimal">%1$s en décimal donne **%2$s**.</string>
+    <string name="learn_ask_atomic_question">Demander à Atomic : %1$s</string>
 </resources>

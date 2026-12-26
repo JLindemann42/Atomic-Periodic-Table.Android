@@ -676,7 +676,7 @@
     <string name="composition_label">"ترکیب: "</string>
     <string name="open_base_element">بنیادی عنصر کھولیں</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ اور ونڈوز پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
+    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ، ونڈوز اور ویب پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
     <string name="ultimate_buy">PRO+ Ultimate حاصل کریں</string>
     <string name="ultimate_upgrade_title">Ultimate پر اپ گریڈ کریں</string>
     <string name="ultimate_coming_soon">جلد آ رہا ہے</string>
@@ -690,4 +690,12 @@
     <string name="account_id_hint">یہ ونڈوز ایپ میں دکھائی گئی آئی ڈی سے مماثل ہونی چاہیے۔ اگر مختلف ہو تو دونوں آلات الگ اکاؤنٹس سے ہم آہنگ ہو رہے ہیں۔</string>
     <string name="last_synced">آخری بار ہم آہنگ کیا گیا</string>
     <string name="last_synced_never">کبھی نہیں</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">گائیڈ پڑھیں: %1$s</string>
+    <string name="ai_guide_from">گائیڈ “%1$s” سے:</string>
+    <string name="ai_math_rounded">%1$s کو %2$d اعشاری مقامات تک گول کرنے پر **%3$s**۔</string>
+    <string name="ai_math_substituted">%1$s = %2$s ہو تو %3$s = **%4$s**۔</string>
+    <string name="ai_math_solved">**%1$s = %2$s**۔ جانچ: واپس رکھنے پر %3$s کے دونوں طرف %4$s بنتے ہیں۔</string>
+    <string name="ai_math_decimal">%1$s اعشاریہ میں **%2$s** ہے۔</string>
+    <string name="learn_ask_atomic_question">Atomic سے پوچھیں: %1$s</string>
 </resources>

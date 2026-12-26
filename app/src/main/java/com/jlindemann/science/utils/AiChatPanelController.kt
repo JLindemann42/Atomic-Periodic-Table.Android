@@ -81,6 +81,8 @@ class AiChatPanelController(
     private lateinit var limitView: TextView
     private var limitResetView: TextView? = null
     private lateinit var suggestions: ChipGroup
+    /** A quiz answer has been sent and its reply has not arrived yet. */
+    private var awaitingReply = false
     private lateinit var inputContainer: View
     private lateinit var historyContainer: View
     private lateinit var historyRecycler: RecyclerView
@@ -116,6 +118,7 @@ class AiChatPanelController(
         const val SOURCE_SUGGESTION = "suggestion"
         const val SOURCE_ACTION_RESEND = "action_resend"
         const val SOURCE_LEARN = "learn"
+        const val SOURCE_QUIZ = "quiz_option"
     }
 
     // ---- Lifecycle -------------------------------------------------------------------------
@@ -158,7 +161,8 @@ class AiChatPanelController(
             // the chat reopened.
             isProPlusUser = { ProPlusVersion(activity).getValue() == PRO_PLUS_UNLOCKED },
             onUpgrade = { goToPro() },
-            onShare = { message, shown, card -> shareAnswer(message, shown, card) }
+            onShare = { message, shown, card -> shareAnswer(message, shown, card) },
+            onQuizPick = { option -> send(option, SOURCE_QUIZ) }
         )
         recycler.layoutManager = LinearLayoutManager(activity).apply { stackFromEnd = true }
         recycler.adapter = adapter
@@ -298,6 +302,10 @@ class AiChatPanelController(
     @JvmOverloads
     fun send(text: String, source: String = SOURCE_TYPED) {
         if (!isSetUp || text.isBlank()) return
+        // A quiz answer is for the question on screen: one already on its way answers it, and a
+        // second would be taken as the answer to the next question before the user has seen it.
+        if (source == SOURCE_QUIZ && awaitingReply) return
+        if (source == SOURCE_QUIZ) awaitingReply = true
         scope.launch {
             initJob?.join()
             deliver(text, source)
@@ -308,6 +316,10 @@ class AiChatPanelController(
         val userMsg = ChatMessage(UUID.randomUUID().toString(), text, true, System.currentTimeMillis())
         messages.add(userMsg)
         adapter?.notifyItemInserted(messages.size - 1)
+        // The answer before may be a quiz question: rebinding it marks its answers as given.
+        if (messages.size >= 2 && messages[messages.size - 2].quiz != null) {
+            adapter?.notifyItemChanged(messages.size - 2)
+        }
         recycler.scrollToPosition(messages.size - 1)
         input.text.clear()
         loading.visibility = View.VISIBLE
@@ -331,7 +343,11 @@ class AiChatPanelController(
         scope.launch {
             // Measured around the whole call, which is the wait the user actually sees.
             val startedAt = System.currentTimeMillis()
-            val response = agent.generateResponse(text, contextElement = contextElement())
+            val response = try {
+                agent.generateResponse(text, contextElement = contextElement())
+            } finally {
+                awaitingReply = false
+            }
             logResponse(agent.lastTurnStats, System.currentTimeMillis() - startedAt)
             loading.visibility = View.GONE
             messages.add(response)

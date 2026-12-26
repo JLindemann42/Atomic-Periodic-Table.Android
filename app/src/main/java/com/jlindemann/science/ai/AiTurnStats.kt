@@ -58,6 +58,9 @@ data class AiTurnStats(
         /** Two elements ordered by the reactivity heuristic, which no stored field can do. */
         const val REACTIVITY = "reactivity"
 
+        /** A question a guide asks, answered as the guide does, or maths as the guides ask it. */
+        const val GUIDE = "guide"
+
         /** Nothing could be said honestly, so the user got the decline. */
         const val FALLBACK = "fallback"
 

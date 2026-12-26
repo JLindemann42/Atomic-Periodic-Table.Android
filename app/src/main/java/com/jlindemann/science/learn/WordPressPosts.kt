@@ -145,6 +145,9 @@ object WordPressPosts {
         private var blocks = ArrayList<LearnBlock>()
         private var question: String? = null
 
+        /** The text of the heading the walk is under, of any level. */
+        private var lastHeading = ""
+
         /** Each multiple choice question's paragraph, with the block to show in its place. */
         private val quizzes = IdentityHashMap<Element, LearnBlock>()
 
@@ -237,7 +240,9 @@ object WordPressPosts {
             when {
                 tag.matches(HEADING) -> heading(tag, element.text())
                 tag == "p" -> paragraph(element)
+                tag == "ul" && splitSections && lastHeading.equals(ASK_HEADING, ignoreCase = true) -> askList(element)
                 tag == "ul" -> addHtml(element.outerHtml())
+                tag == "svg" -> drawing(element, null)
                 tag == "ol" -> orderedList(element)
                 tag == "blockquote" || tag == "pre" -> addHtml(element.html())
                 tag == "table" -> table(element)
@@ -255,6 +260,7 @@ object WordPressPosts {
 
         private fun heading(tag: String, text: String) {
             if (text.isBlank()) return
+            lastHeading = text.trim()
             if (splitSections && tag == SECTION_HEADING) {
                 closeSection()
                 sectionTitle = text
@@ -296,11 +302,39 @@ object WordPressPosts {
             return true
         }
 
+        /**
+         * The questions a guide suggests under its "Ask Atomic" heading, written in quotes so that they
+         * read as something to type on the website. In the app they are something to tap.
+         */
+        private fun askList(element: Element) {
+            val questions = element.children().filter { it.normalName() == "li" }
+                .map { it.text().trim().removePrefix("“").removePrefix("\"").removeSuffix("”").removeSuffix("\"").trim() }
+                .filter { it.isNotEmpty() }
+            if (questions.isEmpty()) return addHtml(element.outerHtml())
+            flushQuestion()
+            blocks.add(LearnBlock(LearnBlock.ASK, options = questions))
+        }
+
+        /** An illustration drawn in the post, with the caption under it. */
+        private fun drawing(svg: Element, caption: String?) {
+            val drawing = SvgMarkup.drawing(svg) ?: return
+            flushQuestion()
+            blocks.add(
+                LearnBlock(
+                    LearnBlock.SVG, svg = drawing.markup, ratio = drawing.ratio, text = drawing.label,
+                    caption = caption?.trim()?.takeIf { it.isNotEmpty() }
+                )
+            )
+        }
+
         private fun figure(element: Element) {
             val table = element.selectFirst("table")
             val images = element.select("img")
             val link = element.selectFirst("a[href]")
+            val drawings = element.select("svg")
             when {
+                // The guides' illustrations: an SVG drawing in a figure, with its caption under it.
+                drawings.isNotEmpty() -> drawings.forEach { drawing(it, element.selectFirst("figcaption")?.text()) }
                 table != null -> table(table)
                 images.isNotEmpty() -> images.forEach { image(it, element.selectFirst("figcaption")?.text()) }
                 // An embed: what it shows stays on the website, but where it points is still useful.
@@ -337,6 +371,7 @@ object WordPressPosts {
     private const val QUESTION_MARK = "Q:"
     private const val ANSWER_MARK = "A:"
     private const val ORBITALS_MARK = "[orbitals]"
+    private const val ASK_HEADING = "Ask Atomic"
 
     private val ANSWER_KEY = Regex("(\\d+)\\s*[.):]\\s*([A-Z])\\b")
     private val QUESTION_NUMBER = Regex("^(\\d+)[.)]\\s*")

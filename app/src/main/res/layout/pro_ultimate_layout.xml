@@ -58,6 +58,21 @@
             android:textColor="?attr/colorOnSecondaryContainer"
             android:alpha="0.8" />
 
+        <!-- The three places one purchase unlocks PRO+: the apps and the website. -->
+        <TextView
+            android:id="@+id/ultimate_platforms"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            android:text="@string/ultimate_platforms"
+            android:textColor="?attr/colorOnSecondaryContainer"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:drawableStartCompat="@drawable/ic_language"
+            app:drawableTint="?attr/colorOnSecondaryContainer" />
+
         <TextView
             android:id="@+id/ultimate_price"
             android:layout_width="match_parent"

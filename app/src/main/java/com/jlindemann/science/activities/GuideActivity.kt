@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.PictureDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
@@ -27,6 +28,8 @@ import androidx.core.view.children
 import androidx.core.widget.NestedScrollView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
+import com.caverock.androidsvg.SVG
+import com.caverock.androidsvg.SVGParseException
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -38,6 +41,7 @@ import com.jlindemann.science.learn.LearnProgress
 import com.jlindemann.science.learn.LearnStore
 import com.jlindemann.science.learn.OrbitalFill
 import com.jlindemann.science.learn.Subshell
+import com.jlindemann.science.learn.WordPressPosts
 import com.jlindemann.science.preferences.ThemePreference
 
 /** Reads a guide one section at a time, or an article in one go, and remembers where the user is. */
@@ -45,19 +49,41 @@ class GuideActivity : BaseActivity() {
 
     private lateinit var entry: LearnEntry
     private lateinit var progress: LearnProgress
+
+    /** The section the reader is in: the one whose header has passed the middle of the window. */
     private var section = 0
 
-    /** The blocks of this section that have not been scrolled to yet, and are hidden until they are. */
+    /** Whether the end has been reached, now or before: the place is then no longer kept, as on the website. */
+    private var finished = false
+
+    /**
+     * The section the page opened at, kept in view while the header image and the pictures above it load and push
+     * it down; null once there, or once the reader has touched the page.
+     */
+    private var resuming: Int? = null
+
+    /** Where each section starts on the page: its header, or its first block for an entry of one section. */
+    private val sectionStarts = ArrayList<View>()
+
+    /** The blocks that have not been scrolled to yet, and are hidden until they are. */
     private val unrevealed = mutableListOf<View>()
 
     /** What a block does once it is seen. */
     private val onReveal = HashMap<View, () -> Unit>()
 
-    /** The side the section's first blocks come in from; afterwards they rise as they are scrolled to. */
-    private var arrivalSide = 0
-
     /** How each multiple choice question stands, by section and position, for as long as this reader is open. */
     private val quizAnswers = HashMap<String, IntArray>()
+
+    /** The illustrations drawn so far, by their markup, so that the same one is not drawn twice. */
+    private val drawings = HashMap<String, PictureDrawable?>()
+
+    /**
+     * Ask Atomic opens over the reader, from the questions a guide suggests; the page has no button of its own for it.
+     * Not one of [com.jlindemann.science.ai.chat.Screens]: the guide's own questions are its chips, so the chat
+     * offers the general ones.
+     */
+    override val chatScreen: String get() = CHAT_SCREEN
+    override val chatButton: Boolean get() = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,47 +106,45 @@ class GuideActivity : BaseActivity() {
             finish()
             return
         }
+        finished = progress.isFinished(entry.id)
 
         findViewById<View>(R.id.guide_back_btn).setOnClickListener { finish() }
-        findViewById<View>(R.id.guide_previous_btn).setOnClickListener { showSection(section - 1, side = -1) }
-        findViewById<View>(R.id.guide_next_btn).setOnClickListener {
-            if (section < entry.sections.lastIndex) {
-                showSection(section + 1, side = 1)
-            } else {
-                progress.finish(entry.id)
-                finish()
-            }
+        findViewById<View>(R.id.guide_finish_btn).setOnClickListener {
+            progress.finish(entry.id)
+            finish()
+        }
+        findViewById<View>(R.id.guide_contents_btn).apply {
+            visibility = if (entry.isGuide && entry.sections.size > 1) View.VISIBLE else View.GONE
+            setOnClickListener { showContents() }
         }
 
         val kind = getString(if (entry.isGuide) R.string.learn_kind_guide else R.string.learn_kind_article)
         findViewById<TextView>(R.id.guide_top_title).text =
             entry.topic?.let { getString(R.string.learn_reader_title, it, kind) } ?: kind
 
-        findViewById<NestedScrollView>(R.id.guide_scroll).setOnScrollChangeListener(
-            NestedScrollView.OnScrollChangeListener { view, _, _, _, _ ->
-                // An article is read when its end has been reached. A guide's end is the Finish button,
-                // since reaching the bottom of the last section still leaves its quick check to do.
-                if (!entry.isGuide && !view.canScrollVertically(1) && !progress.isFinished(entry.id)) {
-                    progress.finish(entry.id)
-                }
-                revealDue()
-                showReadingProgress()
-            }
-        )
+        val scroll = findViewById<NestedScrollView>(R.id.guide_scroll)
+        scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> onScrolled() })
+        scroll.setOnTouchListener { _, _ ->
+            resuming = null
+            false
+        }
         // Images arrive late and quick checks close, both of which move what is in view without a scroll.
-        findViewById<View>(R.id.guide_blocks).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            revealDue()
-            showReadingProgress()
+        findViewById<View>(R.id.guide_content).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            resuming?.let { scroll.scrollTo(0, sectionTop(it)) }
+            onScrolled()
         }
 
         savedInstanceState?.getBundle(KEY_QUIZ)?.let { saved ->
             for (key in saved.keySet()) saved.getIntArray(key)?.let { quizAnswers[key] = it }
         }
-        val resumeAt = savedInstanceState?.getInt(KEY_SECTION) ?: progress.section(entry.id)
-        showSection(resumeAt.coerceIn(0, entry.sections.lastIndex))
-        if (savedInstanceState == null) {
-            LearnMotion.enter(findViewById(R.id.guide_footer), dy = dp(FOOTER_SHIFT_DP).toFloat(), delay = FOOTER_DELAY_MS)
-        }
+        buildPage()
+
+        // Where the reader left off, or the top: a finished guide, and an article, open at the start.
+        val resumeAt = savedInstanceState?.getInt(KEY_SECTION)
+            ?: if (entry.isGuide && !finished) progress.section(entry.id) else 0
+        section = resumeAt.coerceIn(0, entry.sections.lastIndex)
+        progress.open(entry.id, if (finished) 0 else section)
+        if (section > 0) resuming = section
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -131,113 +155,219 @@ class GuideActivity : BaseActivity() {
 
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
         findViewById<View>(R.id.guide_top_bar).setPadding(left, top, right, 0)
-        findViewById<View>(R.id.guide_footer).setPadding(left + dp(16), dp(8), right + dp(16), bottom + dp(8))
+        findViewById<View>(R.id.guide_content).setPadding(left + dp(20), dp(16), right + dp(20), bottom + dp(24))
     }
 
     /**
-     * Move to a section, which has already happened as far as the saved place and the footer go. On
-     * a second tap in quick succession the first section's end action is dropped, and only the last
-     * one is built.
-     *
-     * @param side 1 on the way forward, -1 on the way back, 0 for the section the reader opens at
+     * The whole entry, as the website shows it: the header image, what it is, its title and reading time, and then
+     * every section under its number and title.
      */
-    private fun showSection(index: Int, side: Int = 0) {
-        section = index
-        progress.open(entry.id, index)
-        findViewById<LinearProgressIndicator>(R.id.guide_progress).max = entry.sections.size * PROGRESS_PER_SECTION
-
-        val footer = findViewById<ViewGroup>(R.id.guide_footer)
-        if (side != 0) TransitionManager.beginDelayedTransition(footer, LearnMotion.layoutChange())
-        findViewById<View>(R.id.guide_previous_btn).visibility = if (index > 0) View.VISIBLE else View.GONE
-        findViewById<MaterialButton>(R.id.guide_next_btn).text =
-            entry.sections.getOrNull(index + 1)?.let { getString(R.string.learn_next, it.title) }
-                ?: getString(R.string.learn_finish)
-
-        val content = findViewById<View>(R.id.guide_content)
-        content.animate().cancel()
-        if (side == 0) {
-            buildSection(side)
-        } else {
-            LearnMotion.leave(content, -side * dp(SECTION_SHIFT_DP).toFloat()) { buildSection(side) }
+    private fun buildPage() {
+        val hero = showHero()
+        val overline = findViewById<TextView>(R.id.guide_overline).apply {
+            text = listOfNotNull(
+                getString(if (entry.isGuide) R.string.learn_kind_guide else R.string.learn_kind_article),
+                subjectName(entry.subject), levelName(entry.level)
+            ).joinToString(" · ")
         }
-    }
-
-    private fun buildSection(side: Int) {
-        val index = section
-        val current = entry.sections[index]
-        val count = entry.sections.size
-        val content = findViewById<View>(R.id.guide_content)
-        content.alpha = 1f
-        content.translationX = 0f
-
-        val label = findViewById<TextView>(R.id.guide_section_label).apply {
-            visibility = if (count > 1) View.VISIBLE else View.GONE
-            text = getString(R.string.learn_section_of, index + 1, count)
+        val title = findViewById<TextView>(R.id.guide_title).apply { text = entry.title }
+        // An article with the day it was published, as in the lists.
+        val meta = findViewById<TextView>(R.id.guide_meta).apply {
+            val published = entry.published?.takeUnless { entry.isGuide }
+                ?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) }
+            text = if (published != null) getString(R.string.learn_entry_meta, published, entry.minutes)
+            else getString(R.string.learn_min_read, entry.minutes)
         }
-        val title = findViewById<TextView>(R.id.guide_section_title)
-        title.text = current.title
 
         val blocks = findViewById<LinearLayout>(R.id.guide_blocks)
         blocks.removeAllViews()
         onReveal.clear()
-        val checks = current.blocks.count { it.type == LearnBlock.CHECK }
-        var checkNumber = 0
-        val quizzes = current.blocks.count { it.type == LearnBlock.QUIZ }
-        var quizNumber = 0
-        entry.imageUrl?.takeIf { !entry.isGuide }?.let { addImage(blocks, it, null) }
-        for ((position, block) in current.blocks.withIndex()) {
-            when (block.type) {
-                LearnBlock.TEXT -> addText(blocks, block)
-                LearnBlock.HEADING -> addHeading(blocks, block)
-                LearnBlock.IMAGE -> block.url?.let { addImage(blocks, it, block.caption) }
-                LearnBlock.TABLE -> addTable(blocks, block)
-                LearnBlock.ORBITALS -> addOrbitals(blocks, block)
-                LearnBlock.CHECK -> addCheck(blocks, block, ++checkNumber, checks)
-                LearnBlock.QUIZ -> addQuiz(blocks, block, "$index:$position", ++quizNumber, quizzes)
+        sectionStarts.clear()
+        val count = entry.sections.size
+        for ((index, current) in entry.sections.withIndex()) {
+            val firstView = blocks.childCount
+            // Numbered only where there is more than one; the first section's title is the entry's own.
+            if (entry.isGuide && count > 1) {
+                val header = LayoutInflater.from(this).inflate(R.layout.item_guide_section, blocks, false)
+                header.findViewById<View>(R.id.section_rule).visibility = if (index > 0) View.VISIBLE else View.GONE
+                header.findViewById<TextView>(R.id.section_label).text = getString(R.string.learn_section_of, index + 1, count)
+                header.findViewById<TextView>(R.id.section_title).apply {
+                    text = current.title
+                    visibility = if (index == 0 && current.title == entry.title) View.GONE else View.VISIBLE
+                }
+                blocks.addView(header)
             }
+            val checks = current.blocks.count { it.type == LearnBlock.CHECK }
+            var checkNumber = 0
+            val quizzes = current.blocks.count { it.type == LearnBlock.QUIZ }
+            var quizNumber = 0
+            for ((position, block) in current.blocks.withIndex()) {
+                when (block.type) {
+                    LearnBlock.TEXT -> addText(blocks, block)
+                    LearnBlock.HEADING -> addHeading(blocks, block)
+                    LearnBlock.IMAGE -> block.url?.let { addImage(blocks, it, block.caption) }
+                    LearnBlock.SVG -> addDrawing(blocks, block)
+                    LearnBlock.ASK -> addAsk(blocks, block)
+                    LearnBlock.TABLE -> addTable(blocks, block)
+                    LearnBlock.ORBITALS -> addOrbitals(blocks, block)
+                    LearnBlock.CHECK -> addCheck(blocks, block, ++checkNumber, checks)
+                    LearnBlock.QUIZ -> addQuiz(blocks, block, "$index:$position", ++quizNumber, quizzes)
+                }
+            }
+            sectionStarts.add(blocks.getChildAt(firstView) ?: blocks)
         }
-        findViewById<NestedScrollView>(R.id.guide_scroll).scrollTo(0, 0)
 
-        arrivalSide = side
         LearnMotion.cascade(
-            listOf(label, title).filter { it.visibility == View.VISIBLE },
-            dx = side * dp(SECTION_SHIFT_DP).toFloat(),
-            dy = if (side == 0) dp(RISE_DP).toFloat() else 0f
+            listOfNotNull(hero, overline, title, meta).filter { it.visibility == View.VISIBLE },
+            dy = dp(RISE_DP).toFloat()
         )
         // Only the layout can tell which of these are in view: revealDue sees to them after it.
         unrevealed.clear()
         unrevealed.addAll(blocks.children)
+        unrevealed.add(findViewById(R.id.guide_finish_btn))
         unrevealed.forEach(LearnMotion::hide)
     }
 
-    /** Bring in the blocks that have come into view, all of them at the first call for a section. */
-    private fun revealDue() {
-        if (unrevealed.isEmpty()) return
-        val scroll = findViewById<NestedScrollView>(R.id.guide_scroll)
-        val blocks = findViewById<View>(R.id.guide_blocks)
-        val bottom = scroll.scrollY + scroll.height
-        val due = unrevealed.filter { it.top + blocks.top < bottom || !scroll.canScrollVertically(1) }
-        if (due.isEmpty()) return
-        unrevealed.removeAll(due)
-
-        val first = arrivalSide != NO_ARRIVAL
-        LearnMotion.cascade(
-            due,
-            dx = if (first) arrivalSide * dp(SECTION_SHIFT_DP).toFloat() else 0f,
-            dy = if (first && arrivalSide != 0) 0f else dp(RISE_DP).toFloat(),
-            first = if (first) HEADER_VIEWS else 0
-        )
-        arrivalSide = NO_ARRIVAL
-        due.forEach { onReveal.remove(it)?.invoke() }
+    private fun subjectName(subject: String): String? = when (subject) {
+        LearnEntry.INTRODUCTION -> getString(R.string.learn_subject_introduction)
+        "chemistry" -> getString(R.string.learn_subject_chemistry)
+        "physics" -> getString(R.string.learn_subject_physics)
+        "mathematics" -> getString(R.string.learn_subject_mathematics)
+        "biology" -> getString(R.string.learn_subject_biology)
+        else -> null
     }
 
-    /** How far through the whole entry the reader is, sections and scrolling together. */
-    private fun showReadingProgress() {
+    private fun levelName(level: String?): String? = when (level) {
+        LearnEntry.BEGINNER -> getString(R.string.learn_level_beginner)
+        LearnEntry.INTERMEDIATE -> getString(R.string.learn_level_intermediate)
+        LearnEntry.ADVANCED -> getString(R.string.learn_level_advanced)
+        else -> null
+    }
+
+    /** Where section [index] starts, as a scroll position: its header just under the top bar. */
+    private fun sectionTop(index: Int): Int {
+        val start = sectionStarts.getOrNull(index) ?: return 0
+        val blocks = findViewById<View>(R.id.guide_blocks)
+        val content = findViewById<View>(R.id.guide_content)
+        return (content.top + blocks.top + start.top - dp(SECTION_GAP_DP)).coerceAtLeast(0)
+    }
+
+    /**
+     * After a scroll, or anything that moves the page: reveal what has come into view, show how far down the
+     * reader is, keep the section they are in (the one at the top of the window, as on the website), and
+     * finish the entry when its end is reached.
+     */
+    private fun onScrolled() {
+        revealDue()
         val scroll = findViewById<NestedScrollView>(R.id.guide_scroll)
         val range = scroll.getChildAt(0).height - scroll.height
         val scrolled = if (range > 0) scroll.scrollY.toFloat() / range else 1f
         findViewById<LinearProgressIndicator>(R.id.guide_progress)
-            .setProgressCompat(((section + scrolled) * PROGRESS_PER_SECTION).toInt(), true)
+            .setProgressCompat((scrolled.coerceIn(0f, 1f) * PROGRESS_MAX).toInt(), true)
+
+        val line = scroll.scrollY + dp(READING_LINE_DP)
+        // While the page is still settling at the section it opened at, that is the section being read.
+        val reading = resuming ?: sectionStarts.indices.lastOrNull { sectionTop(it) <= line } ?: 0
+        if (reading != section) {
+            section = reading
+            if (!finished) progress.open(entry.id, reading)
+        }
+        if (!finished && resuming == null && range > 0 && !scroll.canScrollVertically(1)) {
+            finished = true
+            progress.finish(entry.id)
+        }
+    }
+
+    /** The sections, numbered, the one being read marked: a tap scrolls to it. */
+    private fun showContents() {
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_guide_contents, null)
+        val list = view.findViewById<LinearLayout>(R.id.contents_list)
+        val primary = getColorFromAttr(R.attr.colorPrimary)
+        for ((index, part) in entry.sections.withIndex()) {
+            val row = LayoutInflater.from(this).inflate(R.layout.item_guide_contents_row, list, false) as MaterialCardView
+            val current = index == section
+            row.findViewById<TextView>(R.id.contents_number).apply {
+                text = (index + 1).toString()
+                if (current) {
+                    backgroundTintList = ColorStateList.valueOf(primary)
+                    setTextColor(getColorFromAttr(R.attr.colorOnPrimary))
+                }
+            }
+            row.findViewById<TextView>(R.id.contents_title).apply {
+                text = part.title
+                if (current) {
+                    setTextColor(primary)
+                    setTypeface(typeface, Typeface.BOLD)
+                }
+            }
+            if (current) row.setCardBackgroundColor(getColorFromAttr(R.attr.colorSurfaceVariant))
+            row.setOnClickListener {
+                sheet.dismiss()
+                resuming = null
+                findViewById<NestedScrollView>(R.id.guide_scroll).smoothScrollTo(0, sectionTop(index))
+            }
+            list.addView(row)
+        }
+        sheet.setContentView(view)
+        sheet.show()
+    }
+
+    /**
+     * The post's featured image as the header of the guide or article, as on the website: whole, in its own
+     * shape, above the title.
+     *
+     * @return the header, when there is one
+     */
+    private fun showHero(): View? {
+        val hero = findViewById<ImageView>(R.id.guide_hero)
+        val url = entry.imageUrl
+        hero.visibility = if (url != null) View.VISIBLE else View.GONE
+        if (url == null) return null
+        Glide.with(this)
+            .load(WordPressPosts.thumbnail(url, HERO_WIDTH))
+            .transition(DrawableTransitionOptions.withCrossFade())
+            .listener(object : com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
+                override fun onLoadFailed(
+                    e: com.bumptech.glide.load.engine.GlideException?, model: Any?,
+                    target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>, isFirstResource: Boolean
+                ): Boolean {
+                    hero.visibility = View.GONE
+                    return false
+                }
+
+                override fun onResourceReady(
+                    resource: android.graphics.drawable.Drawable, model: Any,
+                    target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>?,
+                    dataSource: com.bumptech.glide.load.DataSource, isFirstResource: Boolean
+                ): Boolean = false
+            })
+            .into(hero)
+        return hero
+    }
+
+    /** Bring in the blocks that have come into view, rising as they arrive. */
+    private fun revealDue() {
+        if (unrevealed.isEmpty()) return
+        val scroll = findViewById<NestedScrollView>(R.id.guide_scroll)
+        val content = findViewById<View>(R.id.guide_content)
+        val bottom = scroll.scrollY + scroll.height
+        val due = unrevealed.filter { pageTop(it, content) < bottom || !scroll.canScrollVertically(1) }
+        if (due.isEmpty()) return
+        unrevealed.removeAll(due)
+        LearnMotion.cascade(due, dy = dp(RISE_DP).toFloat())
+        due.forEach { onReveal.remove(it)?.invoke() }
+    }
+
+    /** Where [view] is on the page, counted from the top of [content]. */
+    private fun pageTop(view: View, content: View): Int {
+        var top = 0
+        var at: View? = view
+        while (at != null && at !== content) {
+            top += at.top
+            at = at.parent as? View
+        }
+        return top + content.top
     }
 
     private fun addText(parent: ViewGroup, block: LearnBlock) {
@@ -284,6 +414,46 @@ class GuideActivity : BaseActivity() {
         view.findViewById<TextView>(R.id.guide_image_caption).apply {
             text = caption
             visibility = if (caption != null) View.VISIBLE else View.GONE
+        }
+        parent.addView(view)
+    }
+
+    /**
+     * One of the guide's illustrations, drawn as a picture: it scales to any width without blurring, and
+     * nothing in it can run (see [com.jlindemann.science.learn.SvgMarkup]). One that cannot be drawn is left out.
+     */
+    private fun addDrawing(parent: ViewGroup, block: LearnBlock) {
+        val markup = block.svg ?: return
+        val picture = drawings.getOrPut(markup) { drawingOf(markup) } ?: return
+        val view = LayoutInflater.from(this).inflate(R.layout.item_guide_drawing, parent, false)
+        view.findViewById<ImageView>(R.id.guide_drawing).apply {
+            setImageDrawable(picture)
+            contentDescription = block.text ?: block.caption
+        }
+        view.findViewById<TextView>(R.id.guide_drawing_caption).apply {
+            text = block.caption
+            visibility = if (block.caption != null) View.VISIBLE else View.GONE
+        }
+        parent.addView(view)
+    }
+
+    private fun drawingOf(markup: String): PictureDrawable? = try {
+        PictureDrawable(SVG.getFromString(markup).renderToPicture())
+    } catch (e: SVGParseException) {
+        null
+    } catch (e: RuntimeException) {
+        null
+    }
+
+    /** The questions the guide suggests asking: a tap asks Ask Atomic, which answers each of them. */
+    private fun addAsk(parent: ViewGroup, block: LearnBlock) {
+        val view = LayoutInflater.from(this).inflate(R.layout.item_guide_ask, parent, false) as LinearLayout
+        for (question in block.options.orEmpty()) {
+            val button = LayoutInflater.from(this).inflate(R.layout.item_guide_ask_question, view, false) as MaterialButton
+            button.text = question
+            button.contentDescription = getString(R.string.learn_ask_atomic_question, question)
+            button.setOnClickListener { askAtomic(question) }
+            view.addView(button)
         }
         parent.addView(view)
     }
@@ -519,23 +689,29 @@ class GuideActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_ENTRY_ID = "learn_entry_id"
+        private const val CHAT_SCREEN = "guide"
         private const val KEY_SECTION = "guide_section"
         private const val KEY_QUIZ = "guide_quiz"
 
         private const val NOTHING_CHOSEN = -1
         private const val QUIZ_STROKE_DP = 2
 
-        private const val PROGRESS_PER_SECTION = 100
-        private const val SECTION_SHIFT_DP = 32
+        /** The progress bar's steps, from the top of the page to its end. */
+        private const val PROGRESS_MAX = 1000
+
+        /**
+         * How near the top of the window a section's header has to come for it to be the one being read. Near the
+         * top rather than the middle, so that a short section scrolled to is not passed over for the one after it,
+         * already in view below it.
+         */
+        private const val READING_LINE_DP = 96
+
+        /** The room left above a section's header when it is scrolled to. */
+        private const val SECTION_GAP_DP = 8
+
+        /** The width the header image is asked for, from the site's image service. */
+        private const val HERO_WIDTH = 1200
         private const val RISE_DP = 16
-        private const val FOOTER_SHIFT_DP = 24
-        private const val FOOTER_DELAY_MS = 120L
-
-        /** The section's label and title, which come in just ahead of its blocks. */
-        private const val HEADER_VIEWS = 2
-
-        /** In place of [arrivalSide], once the section's first blocks are in. */
-        private const val NO_ARRIVAL = 2
 
         private const val ORBITALS_DELAY_MS = 200L
         private const val ELECTRON_MS = 70L

@@ -25,7 +25,7 @@ object LearnStore {
     private const val TAG = "LearnStore"
 
     /** Bump when [LearnEntry] changes shape: a stale file is then simply fetched again. */
-    private const val CACHE = "learn_posts_v5.json"
+    private const val CACHE = "learn_posts_v6.json"
 
     private const val POSTS_URL = "https://jlindemann.se/homepage/?rest_route=/wp/v2/posts" +
         "&per_page=100&_fields=id,date_gmt,title,content,jetpack_featured_media_url,_links&_embed=wp:term"

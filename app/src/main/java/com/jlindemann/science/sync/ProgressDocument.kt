@@ -48,6 +48,7 @@ object ProgressDocument {
 
     const val ANDROID_TIER = "android"
     const val WINDOWS_TIER = "windows"
+    const val WEB_TIER = "web"
     const val ULTIMATE = "ultimate"
 
     // ---- Reading -----------------------------------------------------------------------------
@@ -74,6 +75,7 @@ object ProgressDocument {
             notes = snapshot.getString(NOTES),
             androidTier = entitlements?.get(ANDROID_TIER) as? String,
             windowsTier = entitlements?.get(WINDOWS_TIER) as? String,
+            webTier = entitlements?.get(WEB_TIER) as? String,
             ultimate = entitlements?.get(ULTIMATE) as? Boolean ?: false,
             study = readStudy(snapshot.get(STUDY)),
             learn = readLearn(snapshot.get(LEARN)),

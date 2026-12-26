@@ -64,4 +64,7 @@ http://developer.android.com/guide/topics/appwidgets/index.html#CreatingLayout
 
     <!-- Extra breathing room between the chat input and the top of the keyboard. -->
     <dimen name="ai_input_keyboard_gap">8dp</dimen>
+
+    <!-- The header image of a guide or an article: whole, in its own shape, up to this high. -->
+    <dimen name="learn_hero_max_height">360dp</dimen>
 </resources>

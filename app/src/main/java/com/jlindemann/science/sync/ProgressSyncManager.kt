@@ -185,6 +185,7 @@ object ProgressSyncManager {
             // from two separate stores.
             androidTier = EntitlementManager.currentTier(context).wire,
             windowsTier = WindowsTierPreference(context).getValue().ifEmpty { null },
+            webTier = com.jlindemann.science.preferences.WebTierPreference(context).getValue().ifEmpty { null },
             ultimate = EntitlementManager.hasUltimate(context),
             study = com.jlindemann.science.study.StudyStore.deck(context).snapshot(),
             learn = com.jlindemann.science.learn.LearnProgress(context).snapshot(),
@@ -273,6 +274,9 @@ object ProgressSyncManager {
     private fun applyEntitlements(context: Context, snapshot: ProgressSnapshot) {
         snapshot.windowsTier?.takeIf { it.isNotEmpty() }?.let {
             WindowsTierPreference(context).setValue(it)
+        }
+        snapshot.webTier?.takeIf { it.isNotEmpty() }?.let {
+            com.jlindemann.science.preferences.WebTierPreference(context).setValue(it)
         }
 
         // Ultimate crosses stores: bought on the PC, it unlocks PRO+ here, and Google Play has no

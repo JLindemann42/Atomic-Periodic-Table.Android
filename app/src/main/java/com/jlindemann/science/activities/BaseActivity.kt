@@ -48,7 +48,20 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
     /** The element this screen is showing, if any, so the chat can focus it. */
     protected open fun chatElement(): String? = null
 
+    /**
+     * Whether the chat gets its own button. A screen whose bottom edge is taken by its own buttons
+     * opens the chat from its content instead, with [askAtomic].
+     */
+    protected open val chatButton: Boolean = true
+
     private var chatPanel: AiChatPanelController? = null
+
+    /** Open the chat and ask [question] in it, as if typed: a question a screen suggests. */
+    protected fun askAtomic(question: String) {
+        val panel = chatPanel ?: return
+        panel.open(AiChatPanelController.SOURCE_LEARN)
+        panel.send(question, AiChatPanelController.SOURCE_SUGGESTION)
+    }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
@@ -80,7 +93,7 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
                 imageTintList = android.content.res.ColorStateList.valueOf(typedValue.data)
             }
         }
-        content.addView(fab, FrameLayout.LayoutParams(
+        if (chatButton) content.addView(fab, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             android.view.Gravity.BOTTOM or android.view.Gravity.END
         ).apply { setMargins(margin, margin, margin, margin) })
@@ -112,7 +125,7 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
             contextElement = { chatElement() },
             screen = screen,
             onPanelOpened = { back.isEnabled = true; fab.hide() },
-            onPanelHidden = { back.isEnabled = false; fab.show() }
+            onPanelHidden = { back.isEnabled = false; if (chatButton) fab.show() }
         ).also { it.setup() }
         fab.setOnClickListener { chatPanel?.open() }
     }

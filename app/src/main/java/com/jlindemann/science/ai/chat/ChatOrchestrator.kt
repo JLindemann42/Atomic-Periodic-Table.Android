@@ -10,6 +10,7 @@ import com.jlindemann.science.ai.core.DialogueState
 import com.jlindemann.science.ai.core.Entitlements
 import com.jlindemann.science.ai.core.QueryPlan
 import com.jlindemann.science.ai.core.StringProvider
+import com.jlindemann.science.ai.data.DeepLinkTarget
 import com.jlindemann.science.ai.data.ElementRecord
 import com.jlindemann.science.ai.data.FieldValue
 import com.jlindemann.science.ai.data.ReactivityScale
@@ -31,6 +32,9 @@ enum class ReplySource {
     /** Two elements the reactivity heuristic can order, which no stored field can. */
     REACTIVITY,
 
+    /** A question a guide asks, answered as the guide does, or maths as the guides ask it ([GuideAnswers], [GuideMaths]). */
+    GUIDE,
+
     /** Nothing could be said honestly. */
     DECLINED
 }
@@ -48,7 +52,11 @@ data class ChatReply(
     val card: ChatCard? = null,
     val suggestions: List<String> = emptyList(),
     val plan: QueryPlan? = null,
-    val declineReason: DeclineReason? = null
+    val declineReason: DeclineReason? = null,
+    /** A quiz step drawn as a card with tappable answers, its verdict and XP (see [QuizView]). */
+    val quiz: QuizView? = null,
+    /** The element an overview is about, drawn as a periodic-table tile. */
+    val tile: ElementTile? = null
 )
 
 /**
@@ -79,7 +87,9 @@ class ChatOrchestrator(
     /** Receives the XP a right answer in a quiz run earns (roadmap 2.5); the app adds it to the user's. */
     private val onXp: (Int) -> Unit = {},
     /** The study coach's deck (roadmap 2.6), or null where there is none. Used only with PRO. */
-    private val study: com.jlindemann.science.study.StudyAccess? = null
+    private val study: com.jlindemann.science.study.StudyAccess? = null,
+    /** The questions the guides ask, with their answers; null while there are no guides. */
+    private val guides: () -> GuideAnswers? = { null }
 ) {
 
     private val store = retrieval.store
@@ -123,9 +133,17 @@ class ChatOrchestrator(
         val strings = stringsFor(language)
         val engine = engineFor(language)
 
+        // What the guides ask, and maths, before everything else: the engine would read "In DNA" as
+        // indium and the quiz "Which has the shortest wavelength?" as a request for a quiz, and a
+        // guide's own question is better answered as the guide does, with the guide a tap away. While
+        // a quiz waits for its answer, the answer comes first.
+        val quizWaiting = quizRun != null || state.pendingQuizAnswer != null
+        if (!quizWaiting) guide(message, strings)?.let { return it }
+
         // A quiz question already on the table. Before the engine: the expected reply is an element
         // name, and the engine would answer it as a lookup rather than marking it right or wrong.
         quiz(message, strings)?.let { return it }
+        if (quizWaiting) guide(message, strings)?.let { return it }
 
         engine.answer(message, state)?.let { answered ->
             // The element the answer was about, taken from the plan rather than the message so
@@ -214,6 +232,23 @@ class ChatOrchestrator(
         return ChatReply(text, ReplySource.REACTIVITY, suggestions = suggestions(strings, null))
     }
 
+    /**
+     * A question one of the guides asks, or a sum. Only a question that says the same as the guide's is
+     * taken (see [GuideAnswers.match]); everything else goes on to the engine.
+     */
+    private fun guide(message: String, strings: StringProvider): ChatReply? {
+        GuideMaths.answer(message, strings)?.let {
+            return ChatReply(it, ReplySource.GUIDE, suggestions = suggestions(strings, null))
+        }
+        val found = guides()?.match(message) ?: return null
+        val open = ChatAction(
+            strings.get(R.string.ai_guide_read, found.title), DeepLinkTarget.GUIDE, mapOf("id" to found.entryId)
+        )
+        val text = if (found.kind == GuideQuestion.ASK) found.answer
+        else "${strings.get(R.string.ai_guide_from, found.title)} **${found.answer}**"
+        return ChatReply(text, ReplySource.GUIDE, listOf(open), suggestions = suggestions(strings, null))
+    }
+
     /** Ask a quiz question, or judge the answer to the one outstanding. */
     private fun quiz(message: String, strings: StringProvider): ChatReply? {
         val normalized = TextMatching.normalizeForLookup(message)
@@ -226,9 +261,14 @@ class ChatOrchestrator(
         quizRun?.let { run ->
             if (QuizRun.stops(normalized)) {
                 quizRun = null
+                val stopped = strings.get(R.string.ai_quiz_run_stopped, run.correct, run.index, run.xp)
                 return ChatReply(
-                    strings.get(R.string.ai_quiz_run_stopped, run.correct, run.index, run.xp),
-                    ReplySource.PERSONALITY, suggestions = suggestions(strings, null)
+                    stopped, ReplySource.PERSONALITY, suggestions = suggestions(strings, null),
+                    quiz = QuizView(
+                        lead = "", verdict = null, verdictText = null, gainedXp = 0,
+                        index = run.index, total = run.questions.size, question = null, options = emptyList(),
+                        answer = null, correct = run.correct, xp = run.xp, summary = stopped, answered = run.index
+                    )
                 )
             }
             QuizRun.choice(normalized, run.current.alternatives)?.let { return answerRun(run, it, strings) }
@@ -288,7 +328,10 @@ class ChatOrchestrator(
         state.pendingQuizAnswer = null
         val intro = if (scope == null) strings.get(R.string.ai_quiz_run_start_all, questions.size)
         else strings.get(R.string.ai_quiz_run_start_scoped, questions.size, scopeLabel(scope, strings))
-        return ChatReply("$intro\n\n${runQuestion(run, strings)}", ReplySource.PERSONALITY, suggestions = run.current.alternatives)
+        return ChatReply(
+            "$intro\n\n${runQuestion(run, strings)}", ReplySource.PERSONALITY,
+            suggestions = run.current.alternatives, quiz = questionView(run, intro, null, null, 0)
+        )
     }
 
     /**
@@ -343,7 +386,10 @@ class ChatOrchestrator(
         quizRun = run
         state.pendingQuizAnswer = null
         val intro = strings.get(R.string.ai_study_start, questions.size)
-        return ChatReply("$intro\n\n${runQuestion(run, strings)}", ReplySource.PERSONALITY, suggestions = run.current.alternatives)
+        return ChatReply(
+            "$intro\n\n${runQuestion(run, strings)}", ReplySource.PERSONALITY,
+            suggestions = run.current.alternatives, quiz = questionView(run, intro, null, null, 0)
+        )
     }
 
     /** Judge a pick, award its XP, and ask the next question or close the run. */
@@ -362,14 +408,63 @@ class ChatOrchestrator(
         } else {
             strings.get(R.string.ai_quiz_run_wrong, question.correctAnswer)
         }
+        val judged = if (right) QuizVerdict.RIGHT else QuizVerdict.WRONG
+        val gained = if (right) question.baseXp else 0
         run.index++
         if (run.finished) {
             quizRun = null
             val done = strings.get(R.string.ai_quiz_run_done, run.correct, run.questions.size, run.xp)
-            return ChatReply("$verdict\n\n$done", ReplySource.PERSONALITY, suggestions = suggestions(strings, null))
+            return ChatReply(
+                "$verdict\n\n$done", ReplySource.PERSONALITY, suggestions = suggestions(strings, null),
+                quiz = QuizView(
+                    lead = "", verdict = judged, verdictText = verdict, gainedXp = gained,
+                    index = run.questions.size, total = run.questions.size, question = null, options = emptyList(),
+                    answer = question.correctAnswer, correct = run.correct, xp = run.xp, summary = done,
+                    answered = run.questions.size
+                )
+            )
         }
-        return ChatReply("$verdict\n\n${runQuestion(run, strings)}", ReplySource.PERSONALITY, suggestions = run.current.alternatives)
+        return ChatReply(
+            "$verdict\n\n${runQuestion(run, strings)}", ReplySource.PERSONALITY,
+            suggestions = run.current.alternatives, quiz = questionView(run, "", judged, verdict, gained)
+        )
     }
+
+    /** The run's current question as a [QuizView], after [verdictText] on the previous pick if any. */
+    private fun questionView(
+        run: QuizRunState,
+        lead: String,
+        verdict: QuizVerdict?,
+        verdictText: String?,
+        gainedXp: Int
+    ): QuizView = QuizView(
+        lead = lead, verdict = verdict, verdictText = verdictText, gainedXp = gainedXp,
+        index = run.index, total = run.questions.size, question = run.current.question,
+        options = run.current.alternatives, answer = run.current.correctAnswer,
+        correct = run.correct, xp = run.xp, summary = null, answered = run.index
+    )
+
+    /** The tile an overview of [element] is drawn with, in the reader's language. */
+    private fun tileFor(element: ElementRecord, language: String): ElementTile {
+        val localized = retrieval.localized(language)?.elements?.get(element.key)
+        val facts = listOfNotNull(
+            element.quantity("atomic_mass")?.let { q -> formatTileNumber(q.value) + " u" },
+            localized?.phase?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.titlecase(Locale.ROOT) }
+        )
+        return ElementTile(
+            key = element.key,
+            atomicNumber = element.atomicNumber,
+            symbol = element.symbol,
+            name = display(element),
+            series = element.series.name,
+            seriesLabel = localized?.seriesName?.takeIf { it.isNotBlank() }
+                ?.replaceFirstChar { it.titlecase(Locale.ROOT) }.orEmpty(),
+            facts = facts
+        )
+    }
+
+    private fun formatTileNumber(v: Double): String =
+        String.format(Locale.ROOT, if (v >= 100) "%.2f" else "%.3f", v).trimEnd('0').trimEnd('.')
 
     /** What an element does when it meets water, oxygen, an acid, or another element. */
     private fun reactions(message: String, strings: StringProvider): ChatReply? {
@@ -436,7 +531,10 @@ class ChatOrchestrator(
         profile.track(key)
         // The overview states the atomic mass, so "tell me more" must not offer it as news.
         state.noteShared(key, listOf("atomic_mass"))
-        return ChatReply(text, ReplySource.PERSONALITY, suggestions = suggestions(strings, null))
+        return ChatReply(
+            text, ReplySource.PERSONALITY, suggestions = suggestions(strings, null),
+            tile = tileFor(element, language)
+        )
     }
 
     /** Whether the element name is effectively the whole message — "tell me about this". */

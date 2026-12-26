@@ -5,10 +5,13 @@ package com.jlindemann.science.learn
  * - [TEXT]: [text], or [html] for rich text
  * - [HEADING]: [text]
  * - [IMAGE]: [url] and [caption]
+ * - [SVG]: an illustration drawn in the post, [svg] its markup (see [SvgMarkup]), [ratio] its height to its
+ *   width, [text] what it shows and [caption]
  * - [TABLE]: [rows], the first of them the header
  * - [ORBITALS]: [element], [name], [config] and [note]
  * - [CHECK]: [question] and [answer]
  * - [QUIZ]: [question] and [options] as html, with [correct] the position of the right option
+ * - [ASK]: the questions a guide suggests asking Ask Atomic, as plain text in [options]
  */
 data class LearnBlock(
     val type: String,
@@ -24,16 +27,20 @@ data class LearnBlock(
     val question: String? = null,
     val answer: String? = null,
     val options: List<String>? = null,
-    val correct: Int? = null
+    val correct: Int? = null,
+    val svg: String? = null,
+    val ratio: Float? = null
 ) {
     companion object {
         const val TEXT = "text"
         const val HEADING = "heading"
         const val IMAGE = "image"
+        const val SVG = "svg"
         const val TABLE = "table"
         const val ORBITALS = "orbitals"
         const val CHECK = "check"
         const val QUIZ = "quiz"
+        const val ASK = "ask"
     }
 }
 

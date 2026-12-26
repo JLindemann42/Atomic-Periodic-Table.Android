@@ -65,6 +65,15 @@ object DeepLinkNavigator {
             return
         }
 
+        if (action.target == DeepLinkTarget.GUIDE) {
+            val id = action.args["id"] ?: return
+            activity.startActivity(
+                Intent(activity, com.jlindemann.science.activities.GuideActivity::class.java)
+                    .putExtra(com.jlindemann.science.activities.GuideActivity.EXTRA_ENTRY_ID, id)
+            )
+            return
+        }
+
         val destination = activityFor(action.target) ?: return
         val intent = Intent(activity, destination)
         // Harmless if the destination ignores it; lets a table scroll to the cited row later.
@@ -104,6 +113,6 @@ object DeepLinkNavigator {
         DeepLinkTarget.LEARNING_GAMES -> LearningGamesActivity::class.java
         DeepLinkTarget.FLASHCARDS -> FlashCardActivity::class.java
         DeepLinkTarget.ELEMENT_INFO, DeepLinkTarget.RESEND_QUERY, DeepLinkTarget.PRO_PAGE,
-        DeepLinkTarget.REPORT_QUESTION -> null
+        DeepLinkTarget.REPORT_QUESTION, DeepLinkTarget.GUIDE -> null
     }
 }

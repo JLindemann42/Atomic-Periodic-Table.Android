@@ -408,4 +408,72 @@ class WordPressPostsTest {
         val entry = single(post("P", """<h2>Head</h2><p>Text</p><figure class="wp-block-table"><table><tr><td>A</td></tr></table></figure>"""))
         assertEquals(entry, Gson().fromJson(Gson().toJson(entry), LearnEntry::class.java))
     }
+
+    // ---- Illustrations and Ask Atomic ---------------------------------------------------------
+
+    private val drawing = """<figure class="atomic-figure" style="margin:1.5em 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 380" width="700" role="img" aria-label="The four blocks" style="max-width:100%;height:auto;font-family:system-ui" onload="alert(1)"><title>The four blocks</title><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8c959f"/></marker></defs><script>alert(2)</script><foreignObject><p>x</p></foreignObject><a href="https://example.com"><rect x="1" y="1" width="5" height="5"/></a><rect x="60" y="50" width="27" height="27" rx="3" fill="#dc2626" fill-opacity="0.4" stroke="url(https://evil/x)"/><line x1="0" y1="0" x2="5" y2="5" marker-start="url(#m)" marker-end="url(#m)"/><text x="16" y="26" font-size="16" fill="#1f2328">s &amp; p</text></svg><figcaption>Blocks of the table</figcaption></figure>"""
+
+    @Test
+    fun `an illustration is kept as a drawing, with nothing in it that runs or fetches`() {
+        val block = single(post("G", "<h2>One</h2>$drawing", categories = listOf("guides"))).sections[0].blocks.single()
+        assertEquals(LearnBlock.SVG, block.type)
+        assertEquals("Blocks of the table", block.caption)
+        assertEquals("The four blocks", block.text)
+        assertEquals(380f / 700f, block.ratio!!, 0.0001f)
+        val svg = block.svg!!
+        // The names the HTML parser lowercased, back as SVG has them.
+        assertTrue(svg, svg.startsWith("<svg xmlns=\"http://www.w3.org/2000/svg\" font-family=\"sans-serif\" viewBox=\"0 0 700 380\""))
+        assertTrue(svg, svg.contains("refX=\"9\"") && svg.contains("markerWidth=\"7\""))
+        assertTrue(svg, svg.contains("width=\"700\" height=\"380\""))
+        for (gone in listOf("onload", "script", "alert", "foreignObject", "example.com", "evil", "max-width", "<a")) {
+            assertFalse(gone, svg.contains(gone))
+        }
+        assertTrue(svg, svg.contains("<text x=\"16\" y=\"26\" font-size=\"16\" fill=\"#1f2328\">s &amp; p</text>"))
+        // A marker that turns round at the start of a line: a turned copy at the start, as it is at the end.
+        assertTrue(svg, svg.contains("marker-start=\"url(#m-start)\" marker-end=\"url(#m)\""))
+        assertTrue(svg, svg.contains("<marker id=\"m-start\""))
+        assertTrue(svg, svg.contains("rotate(180 9 5)"))
+        assertFalse(svg, svg.contains("auto-start-reverse"))
+    }
+
+    @Test
+    fun `an illustration in an article is kept too`() {
+        val block = single(post("A", drawing)).sections[0].blocks.single()
+        assertEquals(LearnBlock.SVG, block.type)
+    }
+
+    @Test
+    fun `the questions a guide suggests for Ask Atomic are something to tap`() {
+        val entry = single(
+            post(
+                "G",
+                "<h2>Ask Atomic</h2><ul><li>“Is germanium a metal or a nonmetal?”</li><li>\"Why is fluorine so reactive?\"</li></ul><h2>Check yourself</h2><ul><li>Not a question</li><li>Two</li></ul>",
+                categories = listOf("guides")
+            )
+        )
+        val ask = entry.sections[0].blocks.single()
+        assertEquals(LearnBlock.ASK, ask.type)
+        assertEquals(listOf("Is germanium a metal or a nonmetal?", "Why is fluorine so reactive?"), ask.options)
+        assertEquals(LearnBlock.TEXT, entry.sections[1].blocks.single().type)
+    }
+
+    @Test
+    fun `every illustration in the homepage's guides is kept`() {
+        val saved = File("../../Atomic-Periodic-Table.Web/data/learn-posts.json")
+        org.junit.Assume.assumeTrue("The web repository is not next to this one", saved.isFile)
+        // The web build saves the posts with their terms beside them rather than embedded.
+        val posts = com.google.gson.JsonParser.parseString(saved.readText()).asJsonArray.map { element ->
+            val post = element.asJsonObject
+            post.add("_embedded", com.google.gson.JsonObject().apply {
+                add("wp:term", com.google.gson.JsonArray().apply { add(post.get("terms")) })
+            })
+            post
+        }
+        val entries = WordPressPosts.parse(Gson().toJson(posts))
+        val inPosts = posts.sumOf { Regex("<svg").findAll(it.getAsJsonObject("content").get("rendered").asString).count() }
+        val drawings = entries.flatMap { it.sections }.flatMap { it.blocks }.filter { it.type == LearnBlock.SVG }
+        assertEquals(inPosts, drawings.size)
+        assertTrue(drawings.all { it.ratio != null && it.svg!!.contains("viewBox") })
+        assertTrue(entries.flatMap { it.sections }.flatMap { it.blocks }.count { it.type == LearnBlock.ASK } > 40)
+    }
 }

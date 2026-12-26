@@ -65,7 +65,10 @@ enum class DeepLinkTarget {
     REPORT_QUESTION,
 
     /** The PRO page, for an answer withheld behind the paywall. */
-    PRO_PAGE
+    PRO_PAGE,
+
+    /** A guide in Learn, for an answer taken from one; args carry its entry id as `id`. */
+    GUIDE
 }
 
 /**

@@ -1311,6 +1311,12 @@ Nagbabahagi sila ng mga katulad na gawi sa kemikal dahil sa kanilang mga valence
     <string name="ai_quiz_run_scope_count">%1$d elemento</string>
     <string name="ai_quiz_run_question">**Tanong %1$d ng %2$d.** %3$s</string>
     <string name="ai_quiz_run_right">✨ Tama! **+%1$d XP**.</string>
+    <string name="ai_quiz_stop_chip">Itigil ang quiz</string>
+    <string name="ai_quiz_card_progress">Tanong %1$d sa %2$d</string>
+    <string name="ai_quiz_result_perfect">Perpektong iskor! 🏆</string>
+    <string name="ai_quiz_result_great">Magaling! 🎉</string>
+    <string name="ai_quiz_result_keep">Patuloy na magsanay! 💪</string>
+    <string name="ai_quiz_card_xp_earned">+%1$d XP ang nakuha</string>
     <string name="ai_quiz_run_wrong">Hindi pa: ang sagot ay **%1$s**.</string>
     <string name="ai_quiz_run_done">Tapos na ang quiz: **%1$d sa %2$d** tama, **%3$d XP** ang nakuha.</string>
     <string name="ai_quiz_run_stopped">Itinigil ang quiz: **%1$d sa %2$d** tama, **%3$d XP** ang nakuha.</string>
@@ -1383,7 +1389,12 @@ Nagbabahagi sila ng mga katulad na gawi sa kemikal dahil sa kanilang mga valence
     <string name="composition_label">"Komposisyon: "</string>
     <string name="open_base_element">Buksan ang batayang elemento</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">I-unlock ang PRO+ sa Android at Windows sa isang bayad lang. Siguraduhing kasama mo ang iyong mga tala, nakamit, at progress sa lahat ng device!</string>
+    <string name="ultimate_description">I-unlock ang PRO+ sa Android, Windows at web sa isang bayad lang. Siguraduhing kasama mo ang iyong mga tala, nakamit, at progress sa lahat ng device!</string>
+    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="web_version_title">Atomic sa web</string>
+    <string name="web_version_description">Gamitin ang Atomic sa kahit anong browser sa atomic.jlindemann.se. Mag-sign in gamit ang account na ito at kasama ang iyong naka-sync na mga tala, paborito, progress at mga chat sa Ask Atomic.</string>
+    <string name="web_version_ultimate">Kasama rin sa PRO+ Ultimate ang PRO+ sa web.</string>
+    <string name="web_version_open">Buksan ang Atomic sa web</string>
     <string name="ultimate_buy">Kunin ang PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">I-upgrade sa Ultimate</string>
     <string name="ultimate_coming_soon">Malapit na</string>
@@ -1403,4 +1414,12 @@ Nagbabahagi sila ng mga katulad na gawi sa kemikal dahil sa kanilang mga valence
     <string name="ai_send_question_confirm">Ipadala</string>
     <string name="ai_send_question_sent">Salamat – naipadala na ang tanong mo.</string>
     <string name="ai_send_question_failed">Hindi maipadala ang tanong. Tingnan ang iyong koneksyon at subukang muli.</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">Basahin ang gabay: %1$s</string>
+    <string name="ai_guide_from">Mula sa gabay na “%1$s”:</string>
+    <string name="ai_math_rounded">Ang %1$s na ni-round sa %2$d decimal place ay **%3$s**.</string>
+    <string name="ai_math_substituted">Kung %1$s = %2$s, ang %3$s = **%4$s**.</string>
+    <string name="ai_math_solved">**%1$s = %2$s**. Suriin: kapag ibinalik ito, parehong panig ng %3$s ay %4$s.</string>
+    <string name="ai_math_decimal">Ang %1$s bilang decimal ay **%2$s**.</string>
+    <string name="learn_ask_atomic_question">Tanungin ang Atomic: %1$s</string>
 </resources>

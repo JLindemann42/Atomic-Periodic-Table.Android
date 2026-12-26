@@ -626,7 +626,7 @@
     <string name="composition_label">"Composición: "</string>
     <string name="open_base_element">Abrir elemento base</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Desbloquea PRO+ en Android y Windows con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
+    <string name="ultimate_description">Desbloquea PRO+ en Android, Windows y la web con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
     <string name="ultimate_buy">Obtener PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">Mejorar a Ultimate</string>
     <string name="ultimate_coming_soon">Próximamente</string>
@@ -640,4 +640,12 @@
     <string name="account_id_hint">Debe coincidir con el ID que aparece en la app de Windows. Si es distinto, los dos dispositivos se sincronizan con cuentas separadas.</string>
     <string name="last_synced">Última sincronización</string>
     <string name="last_synced_never">Nunca</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">Leer la guía: %1$s</string>
+    <string name="ai_guide_from">De la guía «%1$s»:</string>
+    <string name="ai_math_rounded">%1$s redondeado a %2$d decimales es **%3$s**.</string>
+    <string name="ai_math_substituted">Con %1$s = %2$s, %3$s = **%4$s**.</string>
+    <string name="ai_math_solved">**%1$s = %2$s**. Comprobación: al sustituirlo, los dos lados de %3$s dan %4$s.</string>
+    <string name="ai_math_decimal">%1$s en decimal es **%2$s**.</string>
+    <string name="learn_ask_atomic_question">Preguntar a Atomic: %1$s</string>
 </resources>

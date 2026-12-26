@@ -45,6 +45,7 @@ import com.jlindemann.science.model.StatisticsModel
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.preferences.LastSyncPreference
 import com.jlindemann.science.preferences.WindowsTierPreference
+import com.jlindemann.science.preferences.WebTierPreference
 import com.jlindemann.science.sync.ProgressSyncManager
 import com.jlindemann.science.sync.AutoSync
 import com.jlindemann.science.utils.EntitlementManager
@@ -193,6 +194,15 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
 
         // PRO badge text
         updateAccountCard()
+
+        // The website signs in to the same account; this card says so and opens it.
+        findViewById<View>(R.id.web_version_btn)?.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.web_version_url))))
+            } catch (_: android.content.ActivityNotFoundException) {
+                // No browser on the device: the address is on the card to type in.
+            }
+        }
 
         // Replace user title views with user's name (they will be updated from updateUi)
         // initialize with a default placeholder
@@ -444,6 +454,17 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
             else -> EntitlementRules.tierName(windowsTier) ?: getString(R.string.free)
         }
 
+        // The website writes its key only when something is bought there, so after a sync an
+        // absent key is free on the web; before any sync it is not known yet.
+        val webWire = WebTierPreference(this).getValue()
+        val webTier = EntitlementRules.fromWire(webWire)
+        findViewById<TextView>(R.id.license_web_value)?.text = when {
+            ultimate -> EntitlementRules.ULTIMATE_PRODUCT_NAME
+            webWire.isNotEmpty() -> EntitlementRules.tierName(webTier) ?: getString(R.string.free)
+            LastSyncPreference(this).getValue() > 0L -> getString(R.string.free)
+            else -> getString(R.string.account_tier_unknown)
+        }
+
         // The Ultimate row and the offer are the two halves of one state: you own it, or you are
         // being sold it.
         findViewById<View>(R.id.license_ultimate_row)?.visibility =
@@ -457,7 +478,7 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
             // The upgrade when PRO+ is already owned on either platform, the full product
             // otherwise - the two products the PRO page sells.
             setText(
-                if (androidTier == Tier.PRO_PLUS || windowsTier == Tier.PRO_PLUS)
+                if (androidTier == Tier.PRO_PLUS || windowsTier == Tier.PRO_PLUS || webTier == Tier.PRO_PLUS)
                     R.string.ultimate_upgrade_title
                 else R.string.ultimate_buy
             )

@@ -719,6 +719,12 @@
     <string name="ai_quiz_run_scope_count">%1$d elementos</string>
     <string name="ai_quiz_run_question">**Pregunta %1$d de %2$d.** %3$s</string>
     <string name="ai_quiz_run_right">✨ ¡Correcto! **+%1$d XP**.</string>
+    <string name="ai_quiz_stop_chip">Parar el quiz</string>
+    <string name="ai_quiz_card_progress">Pregunta %1$d de %2$d</string>
+    <string name="ai_quiz_result_perfect">¡Puntuación perfecta! 🏆</string>
+    <string name="ai_quiz_result_great">¡Buen trabajo! 🎉</string>
+    <string name="ai_quiz_result_keep">¡Sigue practicando! 💪</string>
+    <string name="ai_quiz_card_xp_earned">+%1$d XP ganados</string>
     <string name="ai_quiz_run_wrong">No exactamente: la respuesta era **%1$s**.</string>
     <string name="ai_quiz_run_done">Fin del quiz: **%1$d de %2$d** correctas, **%3$d XP** ganados.</string>
     <string name="ai_quiz_run_stopped">Quiz detenido: **%1$d de %2$d** correctas, **%3$d XP** ganados.</string>
@@ -791,7 +797,12 @@
     <string name="composition_label">"Composición: "</string>
     <string name="open_base_element">Abrir elemento base</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Desbloquea PRO+ en Android y Windows con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
+    <string name="ultimate_description">Desbloquea PRO+ en Android, Windows y la web con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
+    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="web_version_title">Atomic en la web</string>
+    <string name="web_version_description">Usa Atomic en cualquier navegador en atomic.jlindemann.se. Inicia sesión con esta cuenta y tus notas, favoritos, progreso y chats de Ask Atomic sincronizados te acompañan.</string>
+    <string name="web_version_ultimate">PRO+ Ultimate también incluye PRO+ en la web.</string>
+    <string name="web_version_open">Abrir Atomic en la web</string>
     <string name="ultimate_buy">Obtener PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">Mejorar a Ultimate</string>
     <string name="ultimate_coming_soon">Próximamente</string>
@@ -811,4 +822,12 @@
     <string name="ai_send_question_confirm">Enviar</string>
     <string name="ai_send_question_sent">Gracias: tu pregunta se envió.</string>
     <string name="ai_send_question_failed">No se pudo enviar la pregunta. Revisa tu conexión e inténtalo de nuevo.</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">Leer la guía: %1$s</string>
+    <string name="ai_guide_from">De la guía «%1$s»:</string>
+    <string name="ai_math_rounded">%1$s redondeado a %2$d decimales es **%3$s**.</string>
+    <string name="ai_math_substituted">Con %1$s = %2$s, %3$s = **%4$s**.</string>
+    <string name="ai_math_solved">**%1$s = %2$s**. Comprobación: al sustituirlo, los dos lados de %3$s dan %4$s.</string>
+    <string name="ai_math_decimal">%1$s en decimal es **%2$s**.</string>
+    <string name="learn_ask_atomic_question">Preguntar a Atomic: %1$s</string>
 </resources>

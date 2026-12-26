@@ -21,6 +21,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.AttrRes
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.view.children
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
@@ -738,6 +739,13 @@ class LearnFragment : BaseFragment() {
             val (tile, onTile) = subjectColors(entry.subject)
             tint(this, tile, onTile)
         }
+        // The header image whole, in a 4:3 thumbnail (the shape the homepage's featured images have) rather
+        // than a square that cut it off, as on the website; the tile stays square.
+        row.findViewById<View>(R.id.entry_tile_box).updateLayoutParams<ViewGroup.LayoutParams> {
+            val density = resources.displayMetrics.density
+            width = ((if (entry.imageUrl != null) THUMBNAIL_BOX_WIDTH_DP else TILE_DP) * density).toInt()
+            height = ((if (entry.imageUrl != null) THUMBNAIL_BOX_HEIGHT_DP else TILE_DP) * density).toInt()
+        }
         row.findViewById<ImageView>(R.id.entry_image).apply {
             visibility = visibleIf(entry.imageUrl != null)
             entry.imageUrl?.let { url ->
@@ -895,8 +903,13 @@ class LearnFragment : BaseFragment() {
             R.id.card_continue
         )
 
-        /** Pixels, for a 56dp tile on the densest screens. */
-        const val THUMBNAIL_WIDTH = 224
+        /** Pixels, for an 80dp thumbnail on the densest screens. */
+        const val THUMBNAIL_WIDTH = 320
+
+        /** A row's tile, square, and its header image, 4:3. */
+        const val TILE_DP = 56
+        const val THUMBNAIL_BOX_WIDTH_DP = 80
+        const val THUMBNAIL_BOX_HEIGHT_DP = 60
 
         /**
          * Every subject, in the order they are listed. A new one needs a line here, with `onGuides = false`

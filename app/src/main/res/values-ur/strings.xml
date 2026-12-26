@@ -706,6 +706,12 @@
     <string name="ai_quiz_run_scope_count">%1$d عناصر</string>
     <string name="ai_quiz_run_question">**سوال %1$d از %2$d۔** %3$s</string>
     <string name="ai_quiz_run_right">✨ درست! **+%1$d XP**۔</string>
+    <string name="ai_quiz_stop_chip">کوئز روکو</string>
+    <string name="ai_quiz_card_progress">سوال %1$d از %2$d</string>
+    <string name="ai_quiz_result_perfect">پورے نمبر! 🏆</string>
+    <string name="ai_quiz_result_great">شاباش! 🎉</string>
+    <string name="ai_quiz_result_keep">مشق جاری رکھیں! 💪</string>
+    <string name="ai_quiz_card_xp_earned">+%1$d XP حاصل</string>
     <string name="ai_quiz_run_wrong">بالکل نہیں: جواب تھا **%1$s**۔</string>
     <string name="ai_quiz_run_done">کوئز مکمل: **%2$d میں سے %1$d** درست، **%3$d XP** حاصل۔</string>
     <string name="ai_quiz_run_stopped">کوئز روکا گیا: **%2$d میں سے %1$d** درست، **%3$d XP** حاصل۔</string>
@@ -778,7 +784,13 @@
     <string name="composition_label">"ترکیب: "</string>
     <string name="open_base_element">بنیادی عنصر کھولیں</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ اور ونڈوز پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
+    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ، ونڈوز اور ویب پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
+    <string name="ultimate_platforms">اینڈرائیڈ · ونڈوز · ویب</string>
+    <string name="web_version_title">ویب پر Atomic</string>
+    <string name="web_version_description">atomic.jlindemann.se پر کسی بھی براؤزر میں Atomic استعمال کریں۔ اسی اکاؤنٹ سے سائن ان کریں اور آپ کے سنک شدہ نوٹس، پسندیدہ، پیش رفت اور Ask Atomic چیٹس ساتھ رہیں گے۔</string>
+    <string name="web_version_ultimate">PRO+ Ultimate میں ویب پر PRO+ بھی شامل ہے۔</string>
+    <string name="web_version_open">ویب پر Atomic کھولیں</string>
+    <string name="license_platform_web">ویب</string>
     <string name="ultimate_buy">PRO+ Ultimate حاصل کریں</string>
     <string name="ultimate_upgrade_title">Ultimate پر اپ گریڈ کریں</string>
     <string name="ultimate_coming_soon">جلد آ رہا ہے</string>
@@ -798,4 +810,12 @@
     <string name="ai_send_question_confirm">بھیجیں</string>
     <string name="ai_send_question_sent">شکریہ – آپ کا سوال بھیج دیا گیا۔</string>
     <string name="ai_send_question_failed">سوال نہیں بھیجا جا سکا۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">گائیڈ پڑھیں: %1$s</string>
+    <string name="ai_guide_from">گائیڈ “%1$s” سے:</string>
+    <string name="ai_math_rounded">%1$s کو %2$d اعشاری مقامات تک گول کرنے پر **%3$s**۔</string>
+    <string name="ai_math_substituted">%1$s = %2$s ہو تو %3$s = **%4$s**۔</string>
+    <string name="ai_math_solved">**%1$s = %2$s**۔ جانچ: واپس رکھنے پر %3$s کے دونوں طرف %4$s بنتے ہیں۔</string>
+    <string name="ai_math_decimal">%1$s اعشاریہ میں **%2$s** ہے۔</string>
+    <string name="learn_ask_atomic_question">Atomic سے پوچھیں: %1$s</string>
 </resources>

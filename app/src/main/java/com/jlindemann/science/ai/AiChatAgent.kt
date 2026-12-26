@@ -72,6 +72,28 @@ class AiChatAgent(private val context: Context) {
     var initError: String? = null
         private set
 
+    /** The curated answers to what the guides suggest asking, read once; empty if the file cannot be read. */
+    private val curatedGuideAnswers: Map<String, String> by lazy {
+        try {
+            context.assets.open(com.jlindemann.science.ai.chat.GuideAnswers.ASSET).bufferedReader().use {
+                com.jlindemann.science.ai.chat.GuideAnswers.curated(it.readText())
+            }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    /** The guides' questions, built again only when Learn has fetched other posts. */
+    private var guideAnswersFor: Pair<List<com.jlindemann.science.learn.LearnEntry>, com.jlindemann.science.ai.chat.GuideAnswers>? = null
+
+    private fun guideAnswers(): com.jlindemann.science.ai.chat.GuideAnswers? {
+        // The same list until a fetch replaces it, so asking it is enough.
+        val entries = com.jlindemann.science.learn.LearnStore.content(context).entries
+        guideAnswersFor?.takeIf { it.first === entries }?.let { return it.second }
+        if (entries.none { it.isGuide }) return null
+        return com.jlindemann.science.ai.chat.GuideAnswers.build(entries, curatedGuideAnswers).also { guideAnswersFor = entries to it }
+    }
+
     /** Build the index and the conversation. Runs on IO while the panel shows its spinner. */
     suspend fun initialize() {
         val startedAt = System.currentTimeMillis()
@@ -94,7 +116,9 @@ class AiChatAgent(private val context: Context) {
                         com.jlindemann.science.study.StudyAccess(deck, save = {
                             com.jlindemann.science.study.StudyStore.save(context, deck)
                         })
-                    }
+                    },
+                    // What the guides in Learn ask, answered as they answer it.
+                    guides = ::guideAnswers
                 ).also { it.profile.load(loadInterests()) }
                 lastSuggestions = orchestrator?.suggestions().orEmpty()
                 initError = null
@@ -139,7 +163,13 @@ class AiChatAgent(private val context: Context) {
                     engineError = e.javaClass.simpleName
                 )
             }
-            lastSuggestions = answer.suggestions
+            // While a quiz question is open its answers are buttons in the message, so the chips
+            // below offer only a way out instead of repeating them.
+            lastSuggestions = if (answer.quiz?.asking == true) {
+                listOf(stringsFor(chat.language).get(R.string.ai_quiz_stop_chip))
+            } else {
+                answer.suggestions
+            }
             saveInterests(chat.profile.elements)
 
             message(answer, userMessage, chat.language)
@@ -235,7 +265,9 @@ class AiChatAgent(private val context: Context) {
         isFromUser = false,
         timestamp = System.currentTimeMillis(),
         actions = ChatActionCodec.encode(answer.actions + listOfNotNull(reportAction(answer, userMessage, language))),
-        cards = ChatCardCodec.encode(answer.card)
+        cards = ChatCardCodec.encode(answer.card),
+        quiz = com.jlindemann.science.ai.chat.RichReplyCodec.encode(answer.quiz),
+        tile = com.jlindemann.science.ai.chat.RichReplyCodec.encode(answer.tile)
     )
 
     /**
@@ -272,6 +304,7 @@ class AiChatAgent(private val context: Context) {
             ReplySource.ENGINE -> AiTurnStats.Path.ENGINE
             ReplySource.PERSONALITY -> AiTurnStats.Path.PERSONALITY
             ReplySource.REACTIVITY -> AiTurnStats.Path.REACTIVITY
+            ReplySource.GUIDE -> AiTurnStats.Path.GUIDE
             ReplySource.DECLINED -> AiTurnStats.Path.FALLBACK
         }
         lastTurnStats = stats(

@@ -29,5 +29,13 @@ data class ChatMessage(
      * It holds a *reference* to what to draw, not the data, so a 42-isotope chart costs about thirty
      * bytes here rather than two kilobytes through a Parcel and into Firestore.
      */
-    val cards: String? = null
+    val cards: String? = null,
+    /**
+     * A quiz step drawn as a card with tappable answers, from
+     * [com.jlindemann.science.ai.chat.RichReplyCodec]. Not persisted, like [actions]: a restored
+     * chat shows the text, which says the same.
+     */
+    val quiz: String? = null,
+    /** The element tile of an overview, from [com.jlindemann.science.ai.chat.RichReplyCodec]. */
+    val tile: String? = null
 ) : Parcelable

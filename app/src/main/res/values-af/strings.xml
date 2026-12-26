@@ -1310,6 +1310,12 @@ Hulle deel soortgelyke chemiese gedrag as gevolg van hul valenselektrone!</strin
     <string name="ai_quiz_run_scope_count">%1$d elemente</string>
     <string name="ai_quiz_run_question">**Vraag %1$d van %2$d.** %3$s</string>
     <string name="ai_quiz_run_right">✨ Reg! **+%1$d XP**.</string>
+    <string name="ai_quiz_stop_chip">Hou op</string>
+    <string name="ai_quiz_card_progress">Vraag %1$d van %2$d</string>
+    <string name="ai_quiz_result_perfect">Perfekte telling! 🏆</string>
+    <string name="ai_quiz_result_great">Goed gedoen! 🎉</string>
+    <string name="ai_quiz_result_keep">Hou aan oefen! 💪</string>
+    <string name="ai_quiz_card_xp_earned">+%1$d XP verdien</string>
     <string name="ai_quiz_run_wrong">Nie heeltemal nie: die antwoord was **%1$s**.</string>
     <string name="ai_quiz_run_done">Dis die vasvra: **%1$d uit %2$d** reg, **%3$d XP** verdien.</string>
     <string name="ai_quiz_run_stopped">Vasvra gestop: **%1$d uit %2$d** reg, **%3$d XP** verdien.</string>
@@ -1382,7 +1388,12 @@ Hulle deel soortgelyke chemiese gedrag as gevolg van hul valenselektrone!</strin
     <string name="composition_label">"Samestelling: "</string>
     <string name="open_base_element">Open basiselement</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Ontsluit PRO+ op Android en Windows met \'n enkele aankoop. Maak seker jou aantekeninge, prestasies en vordering is op alle toestelle by jou!</string>
+    <string name="ultimate_description">Ontsluit PRO+ op Android, Windows en die web met \'n enkele aankoop. Maak seker jou aantekeninge, prestasies en vordering is op alle toestelle by jou!</string>
+    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="web_version_title">Atomic op die web</string>
+    <string name="web_version_description">Gebruik Atomic in enige blaaier by atomic.jlindemann.se. Meld aan met hierdie rekening en jou gesinkroniseerde aantekeninge, gunstelinge, vordering en Ask Atomic-geselskappe gaan saam.</string>
+    <string name="web_version_ultimate">PRO+ Ultimate sluit ook PRO+ op die web in.</string>
+    <string name="web_version_open">Maak Atomic op die web oop</string>
     <string name="ultimate_buy">Kry PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">Gradeer op na Ultimate</string>
     <string name="ultimate_coming_soon">Kom binnekort</string>
@@ -1402,4 +1413,12 @@ Hulle deel soortgelyke chemiese gedrag as gevolg van hul valenselektrone!</strin
     <string name="ai_send_question_confirm">Stuur</string>
     <string name="ai_send_question_sent">Dankie – jou vraag is gestuur.</string>
     <string name="ai_send_question_failed">Die vraag kon nie gestuur word nie. Gaan jou verbinding na en probeer weer.</string>
+    <!-- Ask Atomic and the guides: their questions, answered (GuideAnswers, GuideMaths), and asked from a guide. -->
+    <string name="ai_guide_read">Lees die gids: %1$s</string>
+    <string name="ai_guide_from">Uit die gids “%1$s”:</string>
+    <string name="ai_math_rounded">%1$s afgerond tot %2$d desimale plekke is **%3$s**.</string>
+    <string name="ai_math_substituted">Met %1$s = %2$s is %3$s = **%4$s**.</string>
+    <string name="ai_math_solved">**%1$s = %2$s**. Toets: as jy dit terugsit, kom albei kante van %3$s op %4$s uit.</string>
+    <string name="ai_math_decimal">%1$s as ’n desimaal is **%2$s**.</string>
+    <string name="learn_ask_atomic_question">Vra Atomic: %1$s</string>
 </resources>

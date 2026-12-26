@@ -18,7 +18,9 @@
         android:orientation="horizontal"
         android:padding="12dp">
 
+        <!-- 56 dp square for the tile; 80 × 60 dp (4:3, the featured images' shape) for a header image. -->
         <FrameLayout
+            android:id="@+id/entry_tile_box"
             android:layout_width="56dp"
             android:layout_height="56dp">
 
@@ -38,7 +40,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"
-                android:scaleType="centerCrop"
+                android:scaleType="fitCenter"
                 android:visibility="gone"
                 app:shapeAppearanceOverlay="@style/ShapeAppearance.Learn.Tile" />
         </FrameLayout>

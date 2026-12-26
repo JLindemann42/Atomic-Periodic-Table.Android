@@ -35,7 +35,8 @@ object ChatFixture {
         language: String = "en",
         entitlements: Entitlements = Entitlements.FULL,
         onXp: (Int) -> Unit = {},
-        study: com.jlindemann.science.study.StudyAccess? = null
+        study: com.jlindemann.science.study.StudyAccess? = null,
+        guides: GuideAnswers? = null
     ) =
         ChatOrchestrator(
             retrieval = service,
@@ -44,7 +45,8 @@ object ChatFixture {
             language = language,
             random = seed?.let { Random(it) } ?: Random.Default,
             onXp = onXp,
-            study = study
+            study = study,
+            guides = { guides }
         )
 
     val noData: String get() = strings().get(com.jlindemann.science.R.string.ai_no_data)

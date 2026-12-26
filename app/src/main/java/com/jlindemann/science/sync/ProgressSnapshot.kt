@@ -37,6 +37,8 @@ data class ProgressSnapshot(
     val statistics: Map<Int, Long> = emptyMap(),
     val notes: String? = null,
     val windowsTier: String? = null,
+    /** The website's plan, `entitlements.web`: "pro" or "pro+". Read only; the website writes it. */
+    val webTier: String? = null,
     val androidTier: String? = null,
     val ultimate: Boolean = false,
     /** The study coach's cards, `study.cards` (roadmap 2.6; shared data `sync/study.md`). */
