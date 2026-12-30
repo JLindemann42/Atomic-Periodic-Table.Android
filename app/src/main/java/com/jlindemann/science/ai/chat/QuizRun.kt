@@ -134,7 +134,7 @@ object QuizRun {
         "ripassare", "ripasso", "cosa devo studiare",
         "revisar", "revisao", "o que devo estudar",
         "hersien", "hersiening", "wat moet ek leer",
-        "balik aral", "ano ang dapat kong pag aralan",
+        "balikan", "balik aral", "ano ang dapat kong pag aralan",
         "दोहराना", "दोहराओ", "पुनरावृत्ति", "क्या पढ़ूँ",
         "دہرائی", "دہرانا", "کیا پڑھوں",
         "复习", "该学什么"

@@ -137,7 +137,8 @@ sealed class ExecutionResult {
      * lets the answer show the picture while saying plainly that it cannot name a line.
      */
     data class EmissionSpectrum(
-        val element: ElementRecord,
+        /** Every element whose spectrum is shown: "the spectra of hydrogen and helium". */
+        val elements: List<ElementRecord>,
         override val citations: List<Citation>
     ) : ExecutionResult()
 
@@ -192,7 +193,14 @@ sealed class ExecutionResult {
          * untouched.
          */
         val grams: Double? = null,
-        override val citations: List<Citation> = emptyList()
+        override val citations: List<Citation> = emptyList(),
+        /** What that many moles of a named substance weigh, in grams. */
+        val mass: Double? = null,
+        val molarMass: Double? = null,
+        /** Whether the mass is what was asked for, so it is said before the count. */
+        val massFirst: Boolean = false,
+        /** Whether [substance] is a formula, whose particles are not atoms. */
+        val compound: Boolean = false
     ) : ExecutionResult()
 
     /**
@@ -352,6 +360,8 @@ sealed class ExecutionResult {
      * table, or one element's ionization series.
      *
      * @property language the language [text] is in, so an English fallback can be disclosed
+     * @property about the element the text is about, which can be opened
+     * @property picture an element's card that illustrates it
      */
     data class Explanation(
         val key: String,
@@ -359,13 +369,31 @@ sealed class ExecutionResult {
         val language: String,
         val trend: Trend?,
         val ionization: ElementRecord?,
+        override val citations: List<Citation>,
+        val about: ElementRecord? = null,
+        val picture: Picture? = null
+    ) : ExecutionResult() {
+        /** The card an explanation names an element for. */
+        data class Picture(val kind: com.jlindemann.science.ai.cards.ChatCardKind, val element: ElementRecord)
+    }
+
+    /** How many electrons an ion has, beside the neutral atom's. */
+    data class IonElectrons(
+        val element: ElementRecord,
+        val charge: Int,
+        val electrons: Int,
         override val citations: List<Citation>
     ) : ExecutionResult()
 
-    /** A row from one of the app's tables. */
+    /**
+     * A row from one of the app's tables.
+     *
+     * @property more what an explanation of the same term says, shown before the row
+     */
     data class Dataset(
         val row: DatasetRow,
-        override val citations: List<Citation>
+        override val citations: List<Citation>,
+        val more: Explanation? = null
     ) : ExecutionResult()
 
     /**

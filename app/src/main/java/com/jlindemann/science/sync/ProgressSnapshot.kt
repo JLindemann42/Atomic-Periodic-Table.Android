@@ -47,6 +47,10 @@ data class ProgressSnapshot(
     val learn: Map<String, com.jlindemann.science.learn.LearnEntryState> = emptyMap(),
     /** When each Learning Game was last played, epoch ms by category key, `gamesPlayed`. */
     val gamesPlayed: Map<String, Long> = emptyMap(),
+    /** Learning Games played to the end, on every device together, `gamesCompleted`. */
+    val gamesCompleted: Int = 0,
+    /** The best score of each exam in percent, by exam key, `examScores`. */
+    val examScores: Map<String, Int> = emptyMap(),
 ) {
     companion object {
         val EMPTY = ProgressSnapshot()

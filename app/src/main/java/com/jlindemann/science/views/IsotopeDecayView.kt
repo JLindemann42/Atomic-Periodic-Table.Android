@@ -4,111 +4,129 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
-import android.view.View
+import com.jlindemann.science.ai.cards.ChartTicks
 import com.jlindemann.science.ai.cards.DecadeLabels
+import com.jlindemann.science.ai.cards.DecayMark
+import com.jlindemann.science.ai.cards.IsotopePoint
 import com.jlindemann.science.ai.cards.IsotopeSeries
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 
 /**
- * Half-life against mass number, coloured by decay mode.
+ * Half-life against mass number, with a colour and a shape for each kind of decay.
  *
  * The valley of stability shows as a peak: the stable isotopes sit at the top and half-lives fall
  * away on both sides. `decay_type` is in the shipped JSON and read by nothing else in the app, so
  * this chart shows data the app has always carried and never displayed.
  *
  * The one thing that must not be got wrong: a stable isotope has **no** finite half-life. It is
- * drawn in a pinned band above the plot rather than at the top of the axis, because placing it on
- * the axis would assert a number the data does not contain.
+ * drawn on a line of its own above the plot, marked ∞, rather than at the top of the axis, because
+ * placing it on the axis would assert a number the data does not contain. An isotope that decays but
+ * has no recorded half-life is left out for the same reason: on that line it would read as stable.
  */
 class IsotopeDecayView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : ChatChartView(context, attrs, defStyleAttr) {
 
     private var series: IsotopeSeries? = null
-    private val palette = ChartPalette.from(context)
+    private var points: List<IsotopePoint> = emptyList()
 
-    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1f
-        color = palette.outline
-        alpha = 90
-    }
-    private val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.tertiary
-        alpha = 40
-    }
-    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.onSurface
-        textSize = 22f
-    }
+    /** Where each point was drawn, for reading them by touch. */
+    private var spots: List<Pair<Float, Float>> = emptyList()
+
+    private val gridPaint = stroke(palette.grid, .75f)
+    private val markPaint = fill(palette.primary)
+    private val labelPaint = text(align = Paint.Align.RIGHT)
+    private val massPaint = text(align = Paint.Align.CENTER)
 
     fun setSeries(series: IsotopeSeries?) {
         this.series = series
-        invalidate()
+        points = series?.points.orEmpty().filter { it.stable || it.logSeconds != null }
+        spots = emptyList()
+        contentChanged(points.joinToString { "${it.name}: ${it.halfLifeDisplay}" }.ifEmpty { null })
     }
+
+    private val hasStable: Boolean get() = points.any { it.stable }
+
+    override fun contentHeight(width: Float): Float =
+        if (series == null) 0f
+        else readingHeight + (if (hasStable) dp(STABLE_DP) else 0f) + dp(PLOT_DP) + dp(6f) + lineHeight(massPaint)
+
+    override fun nearest(x: Float, y: Float): Int? =
+        spots.indices.minByOrNull { hypot(spots[it].first - x, spots[it].second - y) }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val data = series ?: return
-        if (data.points.isEmpty() || width == 0 || height == 0) return
+        if (points.isEmpty() || width == 0 || height == 0) return
 
-        val left = 72f
-        val right = width - 16f
-        val top = 20f
-        val bottom = height - 34f
-        // The band for stable isotopes, above the plot area and visually separate from it.
-        val bandBottom = top + 26f
+        val forever = readingHeight + dp(8f)
+        val top = readingHeight + if (hasStable) dp(STABLE_DP) else 0f
+        val bottom = top + dp(PLOT_DP)
 
-        val masses = data.points.map { it.massNumber }
-        val minMass = masses.min()
-        val maxMass = masses.max()
-        val massSpan = (maxMass - minMass).takeIf { it > 0 } ?: 1
-
-        val lowLog = floor(data.minLogSeconds) - 0.5
-        val highLog = ceil(data.maxLogSeconds) + 0.5
-        val logSpan = (highLog - lowLog).takeIf { it > 0 } ?: 1.0
-
-        fun x(mass: Int): Float = left + (right - left) * (mass - minMass) / massSpan
+        val low = floor(data.minLogSeconds)
+        val high = ceil(data.maxLogSeconds).coerceAtLeast(low + 1)
+        val room = (high - low) * .04
         fun y(log: Double): Float =
-            (bottom - (bottom - bandBottom - 12f) * ((log - lowLog) / logSpan)).toFloat()
+            (bottom - (bottom - top) * ((log - low + room) / (high - low + room * 2))).toFloat()
 
-        canvas.drawRect(left, top, right, bandBottom, bandPaint)
-        canvas.drawText(STABLE_BAND_LABEL, 4f, bandBottom - 6f, textPaint)
-
-        // Decade gridlines, labelled in human time units rather than powers of ten.
-        var decade = ceil(lowLog).toInt()
-        while (decade <= highLog.toInt()) {
-            val gridY = y(decade.toDouble())
-            canvas.drawLine(left, gridY, right, gridY, gridPaint)
-            canvas.drawText(DecadeLabels.timeLabel(decade), 2f, gridY - 3f, textPaint)
-            decade += DECADE_STEP
+        // Half-lives run over dozens of powers of ten, so only some are lines.
+        val step = ceil((high - low) / DECADE_LINES).toInt().coerceAtLeast(1)
+        val ticks = (low.toInt()..high.toInt() step step).map { y(it.toDouble()) to timeLabel(it) }
+        val left = ticks.maxOf { labelPaint.measureText(it.second) } + dp(6f)
+        for ((at, label) in ticks) {
+            canvas.drawLine(left, at, width.toFloat(), at, gridPaint)
+            canvas.drawText(label, left - dp(6f), at + centred(labelPaint), labelPaint)
+        }
+        if (hasStable) {
+            canvas.drawLine(left, forever, width.toFloat(), forever, gridPaint)
+            canvas.drawText("∞", left - dp(6f), forever + centred(labelPaint), labelPaint)
         }
 
-        for (point in data.points) {
-            markerPaint.color = palette.forDecay(point.decayGroup)
-            val markerX = x(point.massNumber)
-            if (point.stable || point.logSeconds == null) {
-                // A square in the stable band: a different shape as well as a different place, so
-                // it does not read as a data point that happens to be very high.
-                val half = 5f
-                canvas.drawRect(
-                    markerX - half, top + 6f, markerX + half, bandBottom - 6f, markerPaint
-                )
-            } else {
-                canvas.drawCircle(markerX, y(point.logSeconds), 5f, markerPaint)
-            }
+        val lightest = data.points.minOf { it.massNumber }
+        val heaviest = data.points.maxOf { it.massNumber }
+        val inset = dp(8f)
+        fun x(mass: Int): Float =
+            left + inset + (width - left - inset * 2) * (mass - lightest) / (heaviest - lightest).coerceAtLeast(1)
+
+        for (mass in ChartTicks.whole(lightest, heaviest)) {
+            canvas.drawText(mass.toString(), x(mass), bottom + dp(6f) - massPaint.ascent(), massPaint)
         }
 
-        canvas.drawText(minMass.toString(), left, height - 8f, textPaint)
-        canvas.drawText(maxMass.toString(), right - 34f, height - 8f, textPaint)
+        val radius = dp(if (points.size > MANY) 3f else 4f)
+        spots = points.map { x(it.massNumber) to if (it.stable) forever else y(it.logSeconds ?: low) }
+        for ((index, point) in points.withIndex()) {
+            val kind = DecayMark.of(point.decayGroup)
+            markPaint.color = palette.forDecay(kind)
+            val (markX, markY) = spots[index]
+            canvas.drawMark(kind.shape, markX, markY, if (index == picked) radius * 1.7f else radius, markPaint)
+        }
+        drawReading(canvas, picked?.let(points::getOrNull)?.let { "${it.name}: ${it.halfLifeDisplay}" })
     }
+
+    /** "3 y", or a power of ten where the units run out. */
+    private fun timeLabel(decade: Int): String =
+        if (decade < -15) "${DecadeLabels.sciLabel(decade)} s" else DecadeLabels.timeLabel(decade)
 
     private companion object {
-        const val STABLE_BAND_LABEL = "stable"
+        const val PLOT_DP = 160f
 
-        /** Every third decade; fifty gridlines in a 200 dp card is unreadable. */
-        const val DECADE_STEP = 3
+        /** The room above the plot for the stable isotopes' own line. */
+        const val STABLE_DP = 24f
+        const val DECADE_LINES = 6.0
+
+        /** Beyond this many isotopes the marks are drawn smaller. */
+        const val MANY = 24
     }
 }
+
+/** A shape for each kind of decay, so that they differ in more than colour. */
+val DecayMark.shape: ChartMark
+    get() = when (this) {
+        DecayMark.STABLE -> ChartMark.CIRCLE
+        DecayMark.ALPHA -> ChartMark.SQUARE
+        DecayMark.BETA_MINUS -> ChartMark.TRIANGLE
+        DecayMark.BETA_PLUS -> ChartMark.DIAMOND
+        DecayMark.OTHER -> ChartMark.CROSS
+    }

@@ -119,7 +119,7 @@ object OperatorExtractor {
             Lexicon.NATURAL_WORDS.any { mentions(query, it) } -> subsets.add(Filter.IsSynthetic(false))
             Lexicon.SYNTHETIC_WORDS.any { mentions(query, it) } -> subsets.add(Filter.IsSynthetic(true))
         }
-        periodOrGroup(query)?.let { subsets.add(it) }
+        subsets.addAll(periodOrGroup(query))
 
         // ---- Aggregation ------------------------------------------------------------------
         // Suffix-tolerant for the same reason superlatives are: German "durchschnittliche" carries
@@ -130,7 +130,8 @@ object OperatorExtractor {
             Lexicon.MEDIAN.any { marksStatistic(query, it) } -> Aggregation.MEDIAN
             Lexicon.AVERAGE.any { marksStatistic(query, it) } -> Aggregation.AVG
             Lexicon.SUM.any { mentionsFamily(query, it) } -> Aggregation.SUM
-            Lexicon.COUNT.any { mentionsFamily(query, it) } -> Aggregation.COUNT
+            // "Elements named after countries" counts nothing.
+            query.replace("countr", " ").let { counted -> Lexicon.COUNT.any { mentionsFamily(counted, it) } } -> Aggregation.COUNT
             else -> Aggregation.NONE
         }
 
@@ -400,11 +401,11 @@ object OperatorExtractor {
      * Ported from the structural-query handler this replaced. The number may come after the word
      * or before it, since Chinese writes 第6周期 with the number first.
      */
-    private fun periodOrGroup(query: String): Filter? {
-        numberNear(query, PERIOD_WORDS)?.let { if (it in 1..7) return Filter.InPeriod(it) }
-        numberNear(query, GROUP_WORDS)?.let { if (it in 1..18) return Filter.InGroup(it) }
-        return null
-    }
+    private fun periodOrGroup(query: String): List<Filter> = listOfNotNull(
+        // Both, for "the element in group 17 and period 4".
+        numberNear(query, PERIOD_WORDS)?.takeIf { it in 1..7 }?.let { Filter.InPeriod(it) },
+        numberNear(query, GROUP_WORDS)?.takeIf { it in 1..18 }?.let { Filter.InGroup(it) }
+    )
 
     private fun numberNear(query: String, words: List<String>): Int? {
         for (word in words) {

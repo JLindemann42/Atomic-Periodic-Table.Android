@@ -18,7 +18,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
@@ -30,6 +29,7 @@ import com.jlindemann.science.preferences.MostUsedPreference
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.ElementDataLoader
 import com.jlindemann.science.utils.Utils
+import com.jlindemann.science.utils.WideScreen
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.squareup.picasso.Picasso
 import org.json.JSONObject
@@ -144,7 +144,7 @@ class EmissionActivity : BaseActivity(), EmissionAdapter.OnEmissionClickListener
                 val hUrl = "https://www.jlindemann.se/atomic/emission_lines/"
                 val extg = ".gif"
                 val fURL = hUrl + url + extg
-                findViewById<TextView>(R.id.emi_title).text = "${item.element} - Emission spectrum"
+                findViewById<TextView>(R.id.emi_title).text = getString(R.string.emission_of_name, item.element)
                 try {
                     Picasso.get().load(fURL).into(findViewById<ImageView>(R.id.sp_img_detail))
                 }
@@ -165,7 +165,7 @@ class EmissionActivity : BaseActivity(), EmissionAdapter.OnEmissionClickListener
         val recyclerView = findViewById<RecyclerView>(R.id.emi_view)
         val emiList = ArrayList<Element>()
         ElementModel.getList(emiList, this)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val adapter = EmissionAdapter(emiList, this, this)
         recyclerView.adapter = adapter
         adapter.notifyDataSetChanged()

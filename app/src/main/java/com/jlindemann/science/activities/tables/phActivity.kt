@@ -1,6 +1,11 @@
 package com.jlindemann.science.activities.tables
 
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.graphics.drawable.PaintDrawable
+import android.graphics.drawable.ShapeDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.view.View
@@ -9,12 +14,10 @@ import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.RelativeLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.content.ContextCompat
 import androidx.core.view.marginTop
 import com.google.android.material.button.MaterialButton
 import com.jlindemann.science.R
@@ -97,34 +100,45 @@ class phActivity : BaseActivity()  {
     private fun indicatorListener() {
         val indicatorList = ArrayList<Indicator>()
         IndicatorModel.getList(indicatorList)
-        val acidText = "[H+]>[OH-] pH<"
-        val neutralText = "[H+]=[OH-] pH="
-        val alkalineText = "[H+]<[OH-] pH>"
+        // Not in the shared list: a mixture turns gradually, so it has no pair of turning points.
+        val universal = Indicator("universal", "6.0", "red", "7.0", "green", "8", "purple")
 
-        val updateUi = { item: Indicator ->
-            findViewById<TextView>(R.id.acid_info).text = acidText + item.acid
-            findViewById<TextView>(R.id.neutral_info).text = neutralText + item.neutral
-            findViewById<TextView>(R.id.alkaline_info).text = alkalineText + item.alkali
+        val updateUi = { item: Indicator, info: Int ->
+            findViewById<TextView>(R.id.acid_info).text = "pH 0–${item.acid}"
+            findViewById<TextView>(R.id.neutral_info).text = "pH ${item.neutral.replace('-', '–')}"
+            findViewById<TextView>(R.id.alkaline_info).text = "pH ${item.alkali}–14"
+            findViewById<TextView>(R.id.ph_indicator_info).setText(info)
             updatePhColor(item)
         }
 
         // Initialize with first indicator
-        updateUi(indicatorList[0])
+        updateUi(indicatorList[0], R.string.ph_info_bromothymol_blue)
 
-        findViewById<com.google.android.material.chip.Chip>(R.id.bromothymol_blue_btn).setOnClickListener { updateUi(indicatorList[0]) }
-        findViewById<com.google.android.material.chip.Chip>(R.id.methyl_orange_btn).setOnClickListener { updateUi(indicatorList[1]) }
-        findViewById<com.google.android.material.chip.Chip>(R.id.congo_red_btn).setOnClickListener { updateUi(indicatorList[2]) }
-        findViewById<com.google.android.material.chip.Chip>(R.id.phenolphthalein_btn).setOnClickListener { updateUi(indicatorList[3]) }
+        findViewById<com.google.android.material.chip.Chip>(R.id.bromothymol_blue_btn).setOnClickListener { updateUi(indicatorList[0], R.string.ph_info_bromothymol_blue) }
+        findViewById<com.google.android.material.chip.Chip>(R.id.universal_btn).setOnClickListener { updateUi(universal, R.string.ph_info_universal) }
+        findViewById<com.google.android.material.chip.Chip>(R.id.methyl_orange_btn).setOnClickListener { updateUi(indicatorList[1], R.string.ph_info_methyl_orange) }
+        findViewById<com.google.android.material.chip.Chip>(R.id.congo_red_btn).setOnClickListener { updateUi(indicatorList[2], R.string.ph_info_congo_red) }
+        findViewById<com.google.android.material.chip.Chip>(R.id.phenolphthalein_btn).setOnClickListener { updateUi(indicatorList[3], R.string.ph_info_phenolphthalein) }
     }
 
+    /** The indicator's colours along the scale from pH 0 to 14: the same as on the website and Windows. */
     private fun updatePhColor(item: Indicator) {
-        val leftColor = resources.getIdentifier(item.acidColor, "color", packageName)
-        val centerColor = resources.getIdentifier(item.neutralColor, "color", packageName)
-        val rightColor = resources.getIdentifier(item.alkaliColor, "color", packageName)
-
-        findViewById<ImageView>(R.id.left).setColorFilter(ContextCompat.getColor(this, leftColor), android.graphics.PorterDuff.Mode.SRC_IN)
-        findViewById<ImageView>(R.id.center).setColorFilter(ContextCompat.getColor(this, centerColor), android.graphics.PorterDuff.Mode.SRC_IN)
-        findViewById<ImageView>(R.id.right).setColorFilter(ContextCompat.getColor(this, rightColor), android.graphics.PorterDuff.Mode.SRC_IN)
+        val stops = when (item.name) {
+            "bromothymol_blue" -> listOf("#ffe600" to 0f, "#9eb22c" to 0.43f, "#88bd44" to 0.5f, "#0177a0" to 0.75f, "#0032e7" to 1f)
+            "universal" -> listOf("#ff2100" to 0f, "#ffae00" to 0.25f, "#00a600" to 0.5f, "#2200ff" to 0.75f, "#7000a0" to 1f)
+            "methyl_orange" -> listOf("#f63136" to 0f, "#ffff31" to 0.35f, "#ffff31" to 1f)
+            "congo_red" -> listOf("#002ac1" to 0f, "#672fda" to 0.2f, "#ff0000" to 0.4f, "#ff0000" to 1f)
+            else -> listOf("#cfcfcf" to 0f, "#cfcfcf" to 0.59f, "#f6528a" to 0.71f, "#f6528a" to 1f)
+        }
+        val colors = stops.map { Color.parseColor(it.first) }.toIntArray()
+        val positions = stops.map { it.second }.toFloatArray()
+        findViewById<View>(R.id.ph_bar).background = PaintDrawable().apply {
+            setCornerRadius(8 * resources.displayMetrics.density)
+            shaderFactory = object : ShapeDrawable.ShaderFactory() {
+                override fun resize(width: Int, height: Int): Shader =
+                    LinearGradient(0f, 0f, width.toFloat(), 0f, colors, positions, Shader.TileMode.CLAMP)
+            }
+        }
     }
 
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {

@@ -25,7 +25,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
@@ -40,6 +39,7 @@ import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.ToastUtil
 import com.jlindemann.science.utils.UnifiedTitleBarController
 import com.jlindemann.science.utils.Utils
+import com.jlindemann.science.utils.WideScreen
 import java.util.*
 import kotlin.collections.ArrayList
 
@@ -104,7 +104,7 @@ class DictionaryActivity : BaseActivity(), DictionaryAdapter.OnDictionaryClickLi
         setupChips(itemse)
 
         val recyclerView = findViewById<RecyclerView>(R.id.rc_view)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val adapter = DictionaryAdapter(itemse, this, this)
         recyclerView.adapter = adapter
         mAdapter = adapter

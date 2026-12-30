@@ -1,125 +1,72 @@
 package com.jlindemann.science
 
-import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.os.Bundle
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
-import com.jlindemann.science.activities.MainActivity
 import com.jlindemann.science.ai.AIPersonality
 import com.jlindemann.science.utils.ElementDataLoader
+import com.jlindemann.science.widgets.DailyWidget
+import com.jlindemann.science.widgets.WidgetLayout
+import com.jlindemann.science.widgets.WidgetSize
 
 /**
  * Science Daily Fact Widget.
- * Displays a random science fact that refreshes daily.
+ * One science fact a day, which a tap asks Ask Atomic about.
  */
-class ScienceDailyWidget : AppWidgetProvider() {
+class ScienceDailyWidget : DailyWidget<ScienceDailyWidget.Fact>() {
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (appWidgetId in appWidgetIds) {
-            updateWidget(context, appWidgetManager, appWidgetId)
-        }
-    }
+    /** In the app's language, which need not be the launcher's. */
+    class Fact(val title: String, val text: String, val ask: String)
 
-    /** Re-lay the fact out when the user resizes the widget. */
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: Bundle
-    ) {
-        updateWidget(context, appWidgetManager, appWidgetId)
-    }
+    override val defaultSize = WidgetSize(300, 150)
 
-    private fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-        val views = RemoteViews(context.packageName, R.layout.science_daily_widget)
-
-        // Get a random fact
+    override fun today(context: Context): Fact {
         val language = ElementDataLoader.getAppLanguage(context)
-        val fact = AIPersonality.getDailyFact(context, language)
-
-        // The fact sits in a weighted row, so anything taller than the widget would be
-        // clipped mid-word. Size the text to the space we actually have and trim the
-        // fact to fit, so it always ends on a whole word with an ellipsis.
-        val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-        val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, DEFAULT_WIDTH_DP)
-            .takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
-        val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, DEFAULT_HEIGHT_DP)
-            .takeIf { it > 0 } ?: DEFAULT_HEIGHT_DP
-
-        val textSizeSp = factTextSizeSp(heightDp)
-        views.setTextViewTextSize(R.id.widget_fact_text, TypedValue.COMPLEX_UNIT_SP, textSizeSp)
-        views.setTextViewText(R.id.widget_fact_text, fitToBox(fact, widthDp, heightDp, textSizeSp))
-
-        // Intent to open AI Chat with the fact
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = "OPEN_AI_CHAT"
-            putExtra("initial_query", fact)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        val pendingIntent = PendingIntent.getActivity(context, appWidgetId, intent, flags)
-        views.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
-
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        val texts = AIPersonality.getLocalizedContext(context, language)
+        return Fact(
+            texts.getString(R.string.science_daily_title),
+            AIPersonality.getDailyFact(context, language),
+            texts.getString(R.string.widget_ask_science_ai)
+        )
     }
 
-    private fun factTextSizeSp(heightDp: Int): Float {
-        val available = factAreaHeightDp(heightDp)
-        return when {
-            available >= 96 -> 16f
-            available >= 64 -> 15f
-            available >= 40 -> 14f
-            else -> 13f
+    override fun draw(context: Context, content: Fact, size: WidgetSize): RemoteViews {
+        val fontScale = context.resources.configuration.fontScale
+        // The whole widget is the button, so in a low one the fact can have its room.
+        val hasButton = size.height >= BUTTON_FROM * fontScale
+        val hasTitle = size.height >= TITLE_FROM * fontScale
+        val chromeDp = PADDING + (if (hasTitle) TITLE_GAP else 0) + (if (hasButton) BUTTON_CHROME else 0)
+        val chromeSp = (if (hasTitle) SMALL_LINE else 0) + (if (hasButton) SMALL_LINE else 0)
+        val textSp = when {
+            size.height >= 200 && size.width >= 220 -> 18f
+            size.height >= 130 -> 16f
+            else -> 14f
         }
-    }
-
-    /** Height left for the fact once the title, the button and the padding are taken out. */
-    private fun factAreaHeightDp(heightDp: Int): Int =
-        (heightDp - CHROME_HEIGHT_DP).coerceAtLeast(MIN_FACT_AREA_DP)
-
-    /**
-     * Trims [fact] to roughly what fits in the fact area, cutting on a word boundary.
-     * The estimate is deliberately conservative: a slightly short fact reads better than
-     * one whose last line is sliced in half by the widget edge.
-     */
-    private fun fitToBox(fact: String, widthDp: Int, heightDp: Int, textSizeSp: Float): String {
-        val lines = (factAreaHeightDp(heightDp) / (textSizeSp * LINE_HEIGHT_FACTOR)).toInt().coerceAtLeast(1)
-        val usableWidthDp = (widthDp - HORIZONTAL_PADDING_DP).coerceAtLeast(MIN_USABLE_WIDTH_DP)
-        val charsPerLine = (usableWidthDp / (textSizeSp * AVERAGE_CHAR_WIDTH_FACTOR)).toInt().coerceAtLeast(8)
-        val capacity = lines * charsPerLine
-
-        if (fact.length <= capacity) return fact
-
-        val cut = fact.take(capacity - 1)
-        val lastSpace = cut.lastIndexOf(' ')
-        val trimmed = if (lastSpace > capacity / 2) cut.substring(0, lastSpace) else cut
-        return trimmed.trimEnd(' ', ',', ';', ':', '-') + "…"
+        return RemoteViews(context.packageName, R.layout.science_daily_widget).apply {
+            setTextViewText(R.id.widget_title, content.title)
+            setTextViewText(R.id.widget_fact_text, content.text)
+            setTextViewText(R.id.widget_ask_ai, content.ask)
+            setTextViewTextSize(R.id.widget_fact_text, TypedValue.COMPLEX_UNIT_SP, textSp)
+            setInt(R.id.widget_fact_text, "setMaxLines", size.linesOf(textSp, chromeDp, chromeSp, fontScale))
+            setViewVisibility(R.id.widget_title, if (hasTitle) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.widget_ask_ai, if (hasButton) View.VISIBLE else View.GONE)
+            setOnClickPendingIntent(R.id.widget_container, WidgetLayout.open(context, "fact", "OPEN_AI_CHAT") {
+                putExtra("initial_query", content.text)
+            })
+        }
     }
 
     private companion object {
-        /** Matches targetCellWidth/Height in science_daily_widget_info.xml. */
-        const val DEFAULT_WIDTH_DP = 250
-        const val DEFAULT_HEIGHT_DP = 150
+        /** science_daily_widget.xml: the padding and the gap under the title, and the button's padding and gap, in dp. */
+        const val PADDING = 2 * 14
+        const val TITLE_GAP = 6
+        const val BUTTON_CHROME = 2 * 7 + 8
 
-        /** Title + button + vertical padding, as laid out in science_daily_widget.xml. */
-        const val CHROME_HEIGHT_DP = 84
-        const val MIN_FACT_AREA_DP = 20
-        const val HORIZONTAL_PADDING_DP = 32
-        const val MIN_USABLE_WIDTH_DP = 80
+        /** The title's line, and the button's, in sp. */
+        const val SMALL_LINE = 15
 
-        /** sp -> dp line height, including the layout's 1.15 line spacing multiplier. */
-        const val LINE_HEIGHT_FACTOR = 1.4f
-        /** Average glyph advance as a fraction of the text size, for Latin text. */
-        const val AVERAGE_CHAR_WIDTH_FACTOR = 0.52f
+        const val TITLE_FROM = 80
+        const val BUTTON_FROM = 120
     }
 }

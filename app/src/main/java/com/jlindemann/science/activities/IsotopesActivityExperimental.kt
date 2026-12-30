@@ -19,7 +19,6 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
@@ -36,6 +35,7 @@ import com.jlindemann.science.preferences.*
 import com.jlindemann.science.utils.ElementDataLoader
 import com.jlindemann.science.utils.ToastUtil
 import com.jlindemann.science.utils.Utils
+import com.jlindemann.science.utils.WideScreen
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -132,7 +132,7 @@ class IsotopesActivityExperimental : BaseActivity(), IsotopeAdapter.OnElementCli
             }
         })
 
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this) { it == 0 }
         
         ElementModel.getList(elementList, this)
         mAdapter = IsotopeAdapter(elementList, this, this)
@@ -230,8 +230,8 @@ class IsotopesActivityExperimental : BaseActivity(), IsotopeAdapter.OnElementCli
 
     private fun clickSearch() {
         findViewById<MaterialButton>(R.id.search_btn).setOnClickListener {
-            Utils.fadeInAnim(findViewById<FrameLayout>(R.id.search_bar_iso), 300)
-            Utils.fadeOutAnim(findViewById<FrameLayout>(R.id.title_box), 300)
+            Utils.fadeInAnim(findViewById<View>(R.id.search_bar_iso), 300)
+            Utils.fadeOutAnim(findViewById<View>(R.id.title_box), 300)
 
             findViewById<EditText>(R.id.edit_iso).requestFocus()
             val imm: InputMethodManager = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -241,8 +241,8 @@ class IsotopesActivityExperimental : BaseActivity(), IsotopeAdapter.OnElementCli
             setBackInterceptionEnabled(true)
         }
         findViewById<MaterialButton>(R.id.close_iso_search).setOnClickListener {
-            Utils.fadeOutAnim(findViewById<FrameLayout>(R.id.search_bar_iso), 300)
-            Utils.fadeInAnim(findViewById<FrameLayout>(R.id.title_box), 300)
+            Utils.fadeOutAnim(findViewById<View>(R.id.search_bar_iso), 300)
+            Utils.fadeInAnim(findViewById<View>(R.id.title_box), 300)
 
             val view = this.currentFocus
             if (view != null) {
@@ -329,8 +329,7 @@ class IsotopesActivityExperimental : BaseActivity(), IsotopeAdapter.OnElementCli
                 val fLayout: View = inflater.inflate(R.layout.row_iso_panel_title_item, aLayout, false)
 
                 val iTitle = fLayout.findViewById(R.id.iso_title) as TextView
-                val iExt = " Isotopes"
-                iTitle.text = "${nameVal.replaceFirstChar { it.uppercase() }}$iExt"
+                iTitle.text = getString(R.string.isotopes_of_name, item.element)
 
                 aLayout.addView(fLayout)
 
@@ -342,8 +341,6 @@ class IsotopesActivityExperimental : BaseActivity(), IsotopeAdapter.OnElementCli
                     val a = "iso_A_"
                     val half = "iso_half_"
                     val mass = "iso_mass_"
-                    val halfText = "Half-Time: "
-                    val massText = "Mass: "
 
                     val isoName = jsonObject.optString("$name$i", "")
                     if (isoName.isEmpty() || isoName == "---") continue
@@ -365,14 +362,14 @@ class IsotopesActivityExperimental : BaseActivity(), IsotopeAdapter.OnElementCli
                     iZ.text = isoZ
                     iN.text = isoN
                     iA.text = isoA
-                    iHalf.text = "$halfText$isoHalf"
-                    iMass.text = "$massText$isoMass"
+                    iHalf.text = "${getString(R.string.iso_half_life_colon)} $isoHalf"
+                    iMass.text = "${getString(R.string.isotope_mass_colon)} $isoMass"
 
                     aLayout.addView(myLayout)
                 }
             }
         } catch (e: Exception) {
-            ToastUtil.showToast(this, "Couldn't load Data")
+            ToastUtil.showToast(this, getString(R.string.element_load_failed))
         }
     }
 
@@ -486,7 +483,7 @@ class IsotopesActivityExperimental : BaseActivity(), IsotopeAdapter.OnElementCli
         // If search bar visible, close it
         if (searchBar.visibility == View.VISIBLE) {
             Utils.fadeOutAnim(searchBar, 300)
-            Utils.fadeInAnim(findViewById<FrameLayout>(R.id.title_box), 300)
+            Utils.fadeInAnim(findViewById<View>(R.id.title_box), 300)
             val view = this.currentFocus
             if (view != null) {
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager

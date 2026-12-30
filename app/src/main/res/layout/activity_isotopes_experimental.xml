@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="64dp"
+            android:paddingTop="@dimen/isotopes_title_space"
             android:paddingBottom="80dp"
             android:background="?attr/backgroundColor"
             android:scrollbarStyle="insideOverlay"

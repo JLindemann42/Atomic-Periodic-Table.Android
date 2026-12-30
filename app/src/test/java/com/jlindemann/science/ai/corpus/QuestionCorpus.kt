@@ -95,6 +95,7 @@ object QuestionCorpus {
         "focus_sets",
         "trends",
         "explanations",
+        "concepts",
         "calculators"
     )
 
@@ -148,7 +149,7 @@ object QuestionCorpus {
         return single.map { listOf(it) } + grouped
     }
 
-    private fun read(folder: String, name: String): String? {
+    fun read(folder: String, name: String): String? {
         val candidates = listOf(
             File("../shared/$folder/$name.tsv"),
             File("shared/$folder/$name.tsv")

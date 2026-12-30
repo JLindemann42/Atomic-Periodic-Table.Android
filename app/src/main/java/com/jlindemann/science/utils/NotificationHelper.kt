@@ -11,7 +11,7 @@ import androidx.annotation.RequiresPermission
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.jlindemann.science.R
-import com.jlindemann.science.activities.tools.FlashCardActivity
+import com.jlindemann.science.activities.MainActivity
 
 object NotificationHelper {
     private const val CHANNEL_ID = "lives_refill_channel"
@@ -31,9 +31,7 @@ object NotificationHelper {
     fun sendLivesRefilledNotification(context: Context) {
         try {
             ensureChannel(context)
-            val intent = Intent(context, FlashCardActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
+            val intent = MainActivity.flashcards(context)
             val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             } else {

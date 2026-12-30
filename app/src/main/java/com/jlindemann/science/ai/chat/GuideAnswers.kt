@@ -38,7 +38,7 @@ class GuideAnswers(questions: List<GuideQuestion>) {
 
     private val index = questions.map { question ->
         val words = tokens(question.question)
-        Indexed(question, words.toSet(), words.filter { it in ELEMENTS }.toSet(), words.filter { it.first().isDigit() }.toSet())
+        Indexed(question, words.toSet(), words.filter { it in ELEMENTS }.toSet(), words.filter { it.any(Char::isDigit) }.toSet())
     }
 
     val size: Int get() = index.size
@@ -49,11 +49,13 @@ class GuideAnswers(questions: List<GuideQuestion>) {
         if (words.isEmpty()) return null
         val set = words.toSet()
         val elements = set.filter { it in ELEMENTS }.toSet()
-        val numbers = set.filter { it.first().isDigit() }.toSet()
+        val numbers = set.filter { it.any(Char::isDigit) }.toSet()
         var best: GuideQuestion? = null
         var bestScore = 0.0
         for (entry in index) {
             if (elements != entry.elements || numbers != entry.numbers) continue
+            // "What is an acid and a base" is not "Is ammonia an acid or a base?".
+            if (set.size < 3 && elements.isEmpty() && entry.words.size > set.size) continue
             val both = set.count { it in entry.words }
             val score = 2.0 * both / (set.size + entry.words.size) + if (entry.question.kind == GuideQuestion.ASK) 0.001 else 0.0
             if (score > bestScore) {
@@ -122,6 +124,8 @@ class GuideAnswers(questions: List<GuideQuestion>) {
                 .filter { it.isNotEmpty() && it !in STOP }
                 .map { word ->
                     when {
+                        // "Phosphorus" is no plural.
+                        word in ELEMENTS -> word
                         word.length > 6 && word.endsWith("ing") -> word.dropLast(3)
                         word.length > 4 && Regex("[^s]s$").containsMatchIn(word) -> word.dropLast(1)
                         else -> word

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day nothing was played. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20z"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.35"
+        android:strokeColor="@color/widget_accent"
+        android:strokeLineCap="round" />
+</vector>

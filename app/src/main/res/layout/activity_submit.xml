@@ -24,7 +24,7 @@
                 android:layout_height="wrap_content"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
-                android:paddingTop="32dp"
+                android:paddingTop="@dimen/submit_title_space"
                 android:paddingBottom="24dp"
                 android:text="@string/submit_activity_title"
                 android:textColor="?attr/colorOnSurface"

@@ -126,7 +126,9 @@ class QueryExecutor(
         Intent.DECAY_CALC -> decay(plan)
         // PRO+, as the other calculators are (roadmap 2.8).
         Intent.GAS_LAW, Intent.PH_CALC, Intent.ION_CONFIG, Intent.EMPIRICAL_FORMULA, Intent.STOICHIOMETRY ->
-            if (!entitlements.allows(com.jlindemann.science.ai.data.Tier.PRO_PLUS)) {
+            // How many electrons an ion has is its charge read off, not the configuration worked out.
+            if (plan.intent == Intent.ION_CONFIG && plan.literal?.endsWith(":electrons") == true) ionElectrons(plan)
+            else if (!entitlements.allows(com.jlindemann.science.ai.data.Tier.PRO_PLUS)) {
                 ExecutionResult.Locked(tier = com.jlindemann.science.ai.data.Tier.PRO_PLUS, fieldIds = emptyList(), element = null)
             } else when (plan.intent) {
                 Intent.GAS_LAW -> gasLaw(plan)
@@ -647,11 +649,23 @@ class QueryExecutor(
                 citations = listOfNotNull(citation("atomic_mass", element))
             )
         }
+        // Named, the substance has a molar mass, and that many moles of it a mass.
+        val compound = plan.literal?.let { written ->
+            com.jlindemann.science.ai.data.ChemistryMath.parseFormula(written) { store.bySymbol(it)?.quantity("atomic_mass")?.value }
+        }
+        val perMole = compound?.molarMass ?: element?.quantity("atomic_mass")?.value
         return ExecutionResult.MoleConversion(
             moles = moles,
             particles = com.jlindemann.science.ai.data.ChemistryMath.molesToParticles(moles),
-            substance = plan.elementKeys.firstOrNull()?.let { store.element(it) }?.let { displayName(it) },
-            toParticles = true
+            substance = compound?.formula ?: element?.let { displayName(it) },
+            toParticles = true,
+            citations = if (element != null && compound == null && perMole != null) listOf(citation("atomic_mass", element)) else emptyList(),
+            mass = perMole?.let { moles * it },
+            molarMass = perMole,
+            massFirst = com.jlindemann.science.ai.retrieval.TextMatching.mentionsAny(
+                com.jlindemann.science.ai.retrieval.TextMatching.normalizeForLookup(plan.rawQuery), com.jlindemann.science.ai.nlu.Lexicon.MASS_WORDS
+            ),
+            compound = compound != null
         )
     }
 
@@ -705,14 +719,14 @@ class QueryExecutor(
      * table, which is where the same image lives in the rest of the app.
      */
     private fun emissionSpectrum(plan: QueryPlan): ExecutionResult {
-        val element = plan.elementKeys.firstOrNull()?.let { store.element(it) }
-            ?: return ExecutionResult.Empty(emptyList())
+        val elements = plan.elementKeys.mapNotNull { store.element(it) }
+        if (elements.isEmpty()) return ExecutionResult.Empty(emptyList())
         val label = runCatching { strings.get(com.jlindemann.science.R.string.emission_spectrum_colon) }
-            .getOrNull()?.replace(":", "")?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("str:") }
+            .getOrNull()?.replace(":", "")?.replace("：", "")?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("str:") }
             ?: "Emission spectrum"
         return ExecutionResult.EmissionSpectrum(
-            element = element,
-            citations = listOf(
+            elements = elements,
+            citations = elements.map { element ->
                 Citation(
                     label = label,
                     source = displayName(element),
@@ -720,7 +734,7 @@ class QueryExecutor(
                     args = mapOf("id" to element.symbol),
                     fromTable = true
                 )
-            )
+            }
         )
     }
 
@@ -872,7 +886,8 @@ class QueryExecutor(
             row = row,
             citations = listOf(
                 Citation(row.title, ref.dataset, row.deepLink, mapOf("id" to row.id), fromTable = true)
-            )
+            ),
+            more = if (plan.literal == null) null else explanation(plan)
         )
     }
 
@@ -948,7 +963,7 @@ class QueryExecutor(
         val spec = FieldRegistry.byId[fieldId]
         val label = spec?.let { runCatching { strings.get(it.labelRes) }.getOrNull() } ?: fieldId
         return Citation(
-            label = label.replace(":", "").trim(),
+            label = label.replace(":", "").replace("：", "").trim(),
             source = displayName(element),
             deepLink = spec?.deepLink ?: com.jlindemann.science.ai.data.DeepLinkTarget.ELEMENT_INFO,
             args = mapOf("key" to element.key)
@@ -986,7 +1001,7 @@ class QueryExecutor(
      * trend it describes, or the element whose ionization series shows it. The text says why; the
      * card shows that it is so.
      */
-    private fun explanation(plan: QueryPlan): ExecutionResult? {
+    private fun explanation(plan: QueryPlan): ExecutionResult.Explanation? {
         val explanation = plan.literal?.let { explanations.byKey(it) } ?: return null
         // The text is free; a PRO field's values are not, so its card is left off for a free user.
         val trend = (explanation.card as? com.jlindemann.science.ai.data.ExplanationCard.Trend)
@@ -1003,7 +1018,11 @@ class QueryExecutor(
             language = explanation.language,
             trend = trend,
             ionization = ionization,
-            citations = trend?.citations.orEmpty()
+            citations = trend?.citations.orEmpty(),
+            about = explanation.about?.let { store.element(it) },
+            picture = (explanation.card as? com.jlindemann.science.ai.data.ExplanationCard.Picture)?.let { picture ->
+                store.element(picture.elementKey)?.let { ExecutionResult.Explanation.Picture(picture.kind, it) }
+            }
         )
     }
 
@@ -1112,6 +1131,16 @@ class QueryExecutor(
         val neutral = com.jlindemann.science.ai.data.IonConfig.ion(element.atomicNumber, outer, 0) ?: return null
         val ion = com.jlindemann.science.ai.data.IonConfig.ion(element.atomicNumber, outer, charge) ?: return null
         return ExecutionResult.IonConfiguration(element, charge, neutral, ion, listOf(citation("electron_configuration", element)))
+    }
+
+    /** How many electrons an ion has; the literal is "symbol:charge:electrons". */
+    private fun ionElectrons(plan: QueryPlan): ExecutionResult? {
+        val (symbol, written) = plan.literal!!.split(':')
+        val charge = written.toIntOrNull() ?: return null
+        val element = store.bySymbol(symbol) ?: return null
+        val electrons = element.atomicNumber - charge
+        if (electrons < 0) return null
+        return ExecutionResult.IonElectrons(element, charge, electrons, listOf(citation("protons", element)))
     }
 
     private fun describeFilters(plan: QueryPlan): List<String> =

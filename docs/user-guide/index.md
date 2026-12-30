@@ -14,13 +14,14 @@ that this guide doubles as an index into the codebase.
 
 The app opens on `SplashActivity`, which routes first-time users through
 `IntroductionActivity` and everyone else into `MainActivity`. `MainActivity` is
-the shell: a bottom navigation bar switching between five fragments, with the
-search bar, filter controls and the AI chat panel layered on top.
+the shell: a bottom navigation bar, or a rail at the side on wide windows,
+switching between five fragments, with the search bar, filter controls and the
+AI chat panel layered on top.
 
 ```
 SplashActivity
   └─ IntroductionActivity   (first run only)
-       └─ MainActivity      (bottom navigation, 5 tabs)
+       └─ MainActivity      (navigation bar or rail, 5 tabs)
             ├─ HomeFragment       — the periodic table
             ├─ TablesFragment     — 12 reference tables
             ├─ ToolsFragment      — 4 calculators

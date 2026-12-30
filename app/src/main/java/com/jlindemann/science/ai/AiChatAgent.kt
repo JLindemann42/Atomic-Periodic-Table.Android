@@ -110,7 +110,7 @@ class AiChatAgent(private val context: Context) {
                     cardPolicy = ::currentCardPolicy,
                     language = appLanguage,
                     // A right answer in a chat quiz run earns XP like the Learning Games (roadmap 2.5).
-                    onXp = { com.jlindemann.science.util.XpManager.addGameXp(context, it) },
+                    onXp = { com.jlindemann.science.util.XpManager.addXp(context, it) },
                     // The study coach's deck, shared with the Learning Games (roadmap 2.6).
                     study = com.jlindemann.science.study.StudyStore.deck(context).let { deck ->
                         com.jlindemann.science.study.StudyAccess(deck, save = {
@@ -118,7 +118,8 @@ class AiChatAgent(private val context: Context) {
                         })
                     },
                     // What the guides in Learn ask, answered as they answer it.
-                    guides = ::guideAnswers
+                    guides = ::guideAnswers,
+                    withXpBonus = { com.jlindemann.science.util.XpManager.withBonus(context, it) }
                 ).also { it.profile.load(loadInterests()) }
                 lastSuggestions = orchestrator?.suggestions().orEmpty()
                 initError = null
@@ -265,9 +266,9 @@ class AiChatAgent(private val context: Context) {
         isFromUser = false,
         timestamp = System.currentTimeMillis(),
         actions = ChatActionCodec.encode(answer.actions + listOfNotNull(reportAction(answer, userMessage, language))),
-        cards = ChatCardCodec.encode(answer.card),
+        cards = ChatCardCodec.encodeAll(answer.cards),
         quiz = com.jlindemann.science.ai.chat.RichReplyCodec.encode(answer.quiz),
-        tile = com.jlindemann.science.ai.chat.RichReplyCodec.encode(answer.tile)
+        tile = com.jlindemann.science.ai.chat.RichReplyCodec.encodeTiles(answer.tiles)
     )
 
     /**

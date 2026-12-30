@@ -22,7 +22,15 @@
             style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:checked="true"
             android:text="@string/activity_ph_bromothymol_blue" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/universal_btn"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ph_universal_indicator" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/methyl_orange_btn"

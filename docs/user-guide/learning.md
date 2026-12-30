@@ -17,10 +17,20 @@ and streak layer to structure repeated practice.
 
 ## The Learn tab
 
-The tab has four sections under its chips: All, Guides, Articles and Practice.
-Practice holds the flashcard games described below. Guides and articles share one
+The tab has four sections under its chips: All, Flashcards, Guides and Articles.
+Flashcards holds the flashcard games described below. Guides and articles share one
 reader. What has been read is kept by `learn/LearnStore.kt` and synced with the
 rest of the user's progress.
+
+It is laid out as the website's Learn page and the Windows app's. All opens with a
+band that has the subject to go on with on top, two tiles wide, and the next four
+subjects under it. Show all subjects brings in the rest and a tile for every guide. It is followed by the
+flashcards, Today and Your guides (with the flashcards on the right where there is room
+for two columns), a shelf of covers from one subject, the topics, and the five
+newest articles. Guides has the band with every subject and all their covers by level, and Articles
+the articles' covers. How many covers, tiles and cards
+are beside each other follows the width (`views/TileGrid.kt`): two covers on a phone,
+up to five on the widest screens.
 
 On All, the Your guides card shows how far through the guides the user is, counting
 part-read ones; articles are not included. Show breakdown splits that by subject and
@@ -58,31 +68,52 @@ Put the post in a category called `Guides`, and write it with these:
 | A paragraph `Q: How many electrons fit in 3d?`, followed by a paragraph `A: Ten.` | A quick check card |
 | Paragraphs numbered `1.`, `2.`, each followed by a list of `A)`, `B)`, `C)`, then a **Details** block holding `1. B · 2. C` | One multiple choice card per question, whose options are tapped and then checked. Without the Details block they stay as plain lists |
 | A paragraph `[orbitals] O \| Oxygen \| 1s2 2s2 2p4 \| two unpaired electrons` | An orbital diagram; the last part is optional |
-| A tag `introduction`, `chemistry`, `physics`, `mathematics` or `biology` | The subject it is listed under (chemistry if none, Introduction if it is one of several) |
+| A tag `introduction`, `chemistry`, `physics`, `mathematics`, `biology` or `water` | The subject it is listed under (chemistry if none, Introduction if it is one of several) |
 | A tag `beginner`, `intermediate` or `advanced` | The level it is listed under on its subject's and topic's pages. Without one it goes under More guides, after the levels |
-| Any other tag, such as `Atoms` | The topic it is listed under, named as the tag is. A topic appears on the tab once a guide uses it, and the first four are shown |
+| Any other tag, such as `Atoms` | The topic it is listed under, named as the tag is. A topic appears on the tab once a guide uses it, and the first twelve are shown |
 
 Images, lists, links and tables work as they do in an article.
 
 ### Subjects, topics and levels
 
-The Guides section shows a card for each subject, with Introduction as a wide one
-above the rest. Once every introduction guide has been read its card leaves the
-section, and it stays first under View all, which lists every subject. A new
-introduction guide brings the card back. A subject that should appear only under
-View all is added to `SUBJECTS` in `fragments/LearnFragment.kt` with
-`onGuides = false`.
+The headline of the band on All moves on with the share of guides read: at the first one,
+a quarter, half, three quarters and all of them (`GuideProgress.journey`).
 
-Tapping a subject on the Guides section, or a topic on All, opens a page of its
-guides in groups: Beginner, Intermediate, Advanced, and then any without a level.
+The band has a tile for each subject in `SUBJECTS` in `fragments/LearnFragment.kt`,
+and the page shown is marked in it. On All it starts at the subject of the shelf below, under
+Continue learning or, when none of its guides has been opened, Up next, and goes on in the order
+of `SUBJECTS` (`LearnContent.bandOrder`). The shelf on
+All shows only the subject of the guide being read, or of the one read last, starting
+with what is not read yet. Once all of it is read, the next subject in `SUBJECTS` that
+is not takes its place (`LearnContent.currentSubject`). Today suggests the next guide
+of the same subject.
+
+Guides has a row for each subject, as many covers as fit and never more than five. They
+are from the easiest level with something left to read, what is not read yet first
+(`LearnContent.currentLevel`).
+
+Tapping a subject in the band, See all on its row, or a topic on All, opens a page
+of its guides in groups: Beginner, Intermediate, Advanced, and then any without a level.
 Back returns to the section it was opened from. A level with no guides is left out. Within a level the oldest post comes first, so a series
-reads in the order it was published; changing a post's date moves it.
+reads in the order it was published; changing a post's date moves it. Guides published
+at the same time go by the number they give themselves ("Guide 4 of 20").
+
+### The reader's header
+
+A guide opens with a band in its subject's colour, with the title and the illustration
+from its cover. `learn/CoverPanel.kt` finds the illustration by its white panel, in
+the same way as the website and the Windows app. An article shows its whole image.
 
 ## Flashcards
 
 Decks are organised into levels and category rows. Some decks unlock as rewards
 for progress rather than being available immediately. The deck catalogue lives in
 `utils/FlashcardCatalog.kt`.
+
+Levels 10, 15, 20, 30 and 40 each add 5% to the XP a game gives, for PRO+. Their
+boxes have a badge saying so: a gift, or a check once the bonus counts
+(`utils/LevelRewardBadge.kt`). A level reached during a game counts from the next
+game. The rule is in `utils/BonusTrack.kt` and is the same on Windows and the website.
 
 ## The quiz
 

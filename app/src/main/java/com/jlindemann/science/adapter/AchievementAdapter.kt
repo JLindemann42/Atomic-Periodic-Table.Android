@@ -32,8 +32,8 @@ class AchievementAdapter(var list: ArrayList<Achievement>, var clickListener: Us
         private val progressBar: ProgressBar = itemView.findViewById(R.id.achievement_progress)
 
         fun initialize(achievement: Achievement, action: OnAchievementClickListener, context: Context) {
-            title.text = achievement.title
-            description.text = achievement.description
+            title.setText(achievement.nameRes)
+            description.setText(achievement.goalRes)
             progressBar.max = achievement.maxProgress
             progressBar.progress = achievement.progress
 

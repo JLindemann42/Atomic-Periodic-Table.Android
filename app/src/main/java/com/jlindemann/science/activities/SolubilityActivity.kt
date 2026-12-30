@@ -89,7 +89,7 @@ class SolubilityActivity : BaseActivity() {
         val inflater = LayoutInflater.from(this)
         for (anion in SolubilityData.anions) {
             val view = inflater.inflate(R.layout.item_solubility_anion, container, false) as TextView
-            view.text = anion
+            view.text = SolubilityData.label(anion)
             container.addView(view)
         }
     }
@@ -99,6 +99,9 @@ class SolubilityActivity : BaseActivity() {
         recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         recyclerView.adapter = SolubilityAdapter(SolubilityData.getColumns())
     }
+
+    /** A table, which uses all of the width there is. */
+    override fun pageScroll(): ViewGroup? = null
 
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
         val params = titleBar.container.layoutParams as ViewGroup.LayoutParams

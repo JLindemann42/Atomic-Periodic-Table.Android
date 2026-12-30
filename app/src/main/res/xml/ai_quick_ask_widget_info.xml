@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- previewLayout is what the widget picker of Android 12 and later draws, in the wallpaper's colours. WidgetPreviews
+     puts today's content in its place from Android 15. previewImage is for the versions before. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialKeyguardLayout="@layout/ai_quick_ask_widget"
-    android:initialLayout="@layout/ai_quick_ask_widget"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:description="@string/ai_quick_ask_description"
     android:minWidth="250dp"
     android:minHeight="40dp"
+    android:minResizeWidth="180dp"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
     android:resizeMode="horizontal"
     android:updatePeriodMillis="0"
+    android:initialLayout="@layout/ai_quick_ask_widget"
+    android:previewImage="@drawable/widget_preview_ai_quick_ask"
+    android:previewLayout="@layout/ai_quick_ask_widget"
     android:widgetCategory="home_screen"
-    android:description="@string/ai_quick_ask_description"
-    android:previewImage="@drawable/element_of_day_thmb">
-</appwidget-provider>
+    tools:targetApi="31" />

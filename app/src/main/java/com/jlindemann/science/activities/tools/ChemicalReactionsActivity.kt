@@ -56,7 +56,7 @@ class ChemicalReactionsActivity : BaseActivity() {
         }
 
         setContentView(R.layout.activity_chemical_reactions)
-        findViewById<FrameLayout>(R.id.view_rec).systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        findViewById<View>(R.id.view_rec).systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 
         titleBar = UnifiedTitleBarController(findViewById(R.id.unified_titlebar_include))
         titleBar.setTitle(R.string.balancer_title)
@@ -301,7 +301,7 @@ class ChemicalReactionsActivity : BaseActivity() {
                     elementNames[shortEl] = fullName
                 }
             } catch (e: IOException) {
-                ToastUtil.showToast(this, "Error")
+                ToastUtil.showToast(this, getString(R.string.element_load_failed))
             }
         }
     }

@@ -44,10 +44,9 @@ class IonAdapter(var list: ArrayList<Ion>, var clickListener: IonActivity, val c
                 textViewVoltage.text = ionization1
             }
             catch (e: IOException) { }
-            textViewName.text = item.name
-            textViewName.text = item.name.capitalize()
+            textViewName.text = item.displayName
             textViewShort.text = item.short
-            textViewCharge.text = "View all" + " " + item.count.toString()
+            textViewCharge.text = context.getString(R.string.view_all) + " " + item.count.toString()
 
             cardView.foreground = ContextCompat.getDrawable(context, R.drawable.toast_card_ripple)
             cardView.isClickable = true

@@ -113,6 +113,8 @@ users/{uid}
 ├── chats          : [ ChatSession ]          — capped at 20
 ├── learn          : { entries: { id: { section, finished, opened } } }
 ├── gamesPlayed    : { category: lastPlayedMs }
+├── gamesCompleted : Int      (games played to the end)
+├── examScores     : { examKey: bestPercent }
 └── entitlements   : { android, windows, ultimate }
 ```
 
@@ -170,14 +172,16 @@ so it is **pure**, has no Android imports, and is unit tested
 (`app/src/test/java/com/jlindemann/science/sync/ProgressMergeTest.kt`).
 `ProgressSyncManager` is transport and local read/write only.
 
-Every rule is monotonic — a merge can only ever move a counter forward — which is
-what makes it safe to run on every launch and safe to run twice.
+Every counter is monotonic — a merge can only ever move one forward — which is
+what makes it safe to run on every launch and safe to run twice. The streak is
+the exception, since a streak can end.
 
 | Field | Rule |
 |:--|:--|
-| `xp`, `streak` | Higher value wins |
+| `xp`, `gamesCompleted` | What was earned here since the last sync is **added** to the cloud's (`mergeCounter`); before a first sync, higher value wins |
 | `level` | **Derived** from merged XP via `XpManager.getLevel`, not max of the stored levels |
-| `streakLastPlay` | Later of the two **parsed** dates, independently of the streak count |
+| `streak`, `streakLastPlay` | The later day; the two runs of days are joined where they overlap or follow on from each other (`mergeStreak`) |
+| `examScores` | Union by exam, higher score |
 | `achievements` | Union by id; higher `progress`, higher `maxProgress`, non-blank title wins |
 | `statistics` | Union by id, higher progress |
 | `notes` | Union by element code, longer note wins (`sync/NotesCodec.kt`) |
@@ -202,9 +206,18 @@ Two details that look like nitpicks and are not:
   for `yyyy-MM-dd`, but it also silently "works" for malformed input, sorting a
   non-date after every real day — and that value would then be written back to
   both devices.
-- **The date is independent of the streak count.** The rule used to take the date
-  belonging to whichever side had the higher streak, which disagreed with Windows
-  and let the last-play date flip between devices.
+- **The streak is worked out from its days.** The larger number used to be paired
+  with the later day, which brought back a streak that had ended long ago as soon
+  as a game was played on another device.
+
+The streak reminder is for the evening after the last day played, on whichever
+platform that was (`StreakManager.reminderAt`). It is set again after every sync,
+and `StreakReminderReceiver` syncs once more before it says anything.
+
+What counts as "since the last sync" is kept per account in `sync/SyncBaseline.kt`.
+It also remembers a write that was sent but never confirmed, so that one that did
+arrive is not counted twice. The merge reads the document from the server, never
+from Firestore's offline cache, which may be behind what another device added.
 
 After merging, the result is reconciled *back into local state* — writing to
 `XpManager`, `Achievement.incrementProgress`, `Statistics.incrementProgress`,
@@ -216,6 +229,9 @@ devices, and makes a deliberate reset impossible too. A user who resets on one
 device gets their old numbers back from the other.
 
 ### `sync/AutoSync.kt`
+
+Screens that show progress register with `AutoSync.addListener` while they are
+resumed, since the sync at launch ends after they are first drawn.
 
 Signing in is the only thing the user should have to do; there is no sync button,
 because a button that must be pressed for progress to be safe is a button that
@@ -257,6 +273,11 @@ shortening would undo their deletion as they typed.
 Chat sessions are stored as an **array field** on the user document
 (`users/{uid}.chats`), capped at 20, rather than as a subcollection. Only for
 signed-in users; otherwise history is in-memory for the session.
+
+The array is shared with the website and the Windows app. `ai/ChatHistoryDocument.kt`
+reads and writes it: an answer's buttons (`actions`) and visual (`cards`) are stored
+with the names Windows writes (`ElementInfo`), Android's older `ELEMENT_INFO` is read
+too, and a save keeps fields and messages another platform added.
 
 ### `unanswered_questions` (create-only)
 

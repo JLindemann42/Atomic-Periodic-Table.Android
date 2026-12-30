@@ -6,8 +6,8 @@ import org.junit.Test
 class SeriesCanonTest {
 
     /**
-     * The 15 distinct `element_group` spellings the shipped English data actually uses, with the
-     * number of elements carrying each. The legacy agent filtered with
+     * The `element_group` spellings the English data has used. It has one name per group today, but
+     * older copies mixed these. The legacy agent filtered with
      * `group.contains("Lanthanide")`, which never matched `"Lanthanoids"`, so "densest lanthanide"
      * style queries silently dropped all 15 lanthanoids.
      */
@@ -15,7 +15,7 @@ class SeriesCanonTest {
         "Transition Metals", "Actinide", "Lanthanoids", "Metalloids", "Noble Gases",
         "Post-Transition Metals", "Alkali Metals", "Halogens", "Alkaline Earth Metals",
         "Other Nonmetal", "Other Nonmetals", "Post-transition Metals", "Alkaline earth metal",
-        "Reactive Nonmetals", "Reactive Nonmetal"
+        "Reactive Nonmetals", "Reactive Nonmetal", "Lanthanides", "Actinides"
     )
 
     @Test

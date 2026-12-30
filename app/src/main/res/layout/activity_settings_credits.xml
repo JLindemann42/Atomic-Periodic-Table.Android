@@ -25,7 +25,7 @@
                 android:layout_height="wrap_content"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
-                android:paddingTop="80dp"
+                android:paddingTop="@dimen/page_title_space"
                 android:paddingBottom="24dp"
                 android:text="@string/credits_title"
                 android:textColor="?attr/colorOnSurface"

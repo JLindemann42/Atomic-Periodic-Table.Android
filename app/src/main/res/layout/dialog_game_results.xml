@@ -27,7 +27,7 @@
                 android:id="@+id/tv_popup_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Game Results"
+                android:text="@string/game_results"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="22sp"
                 android:textStyle="bold"
@@ -41,7 +41,7 @@
                 android:tint="?attr/colorOnSurfaceVariant"
                 android:src="@drawable/ic_close"
                 android:background="@android:color/transparent"
-                android:contentDescription="Close" />
+                android:contentDescription="@string/close_label" />
         </FrameLayout>
 
         <!-- Score summary goes here -->

@@ -56,7 +56,7 @@
             android:foreground="?attr/selectableItemBackground"
             android:gravity="center_vertical"
             android:paddingHorizontal="16dp"
-            android:text="Electronegativity"
+            android:text="@string/electronegativity"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
     </LinearLayout>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The text of an answer, or a stretch of it between its visuals. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/aiMessageText"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="4dp"
+    android:paddingVertical="12dp"
+    android:textColor="?attr/colorOnSecondaryContainer"
+    android:textSize="14sp"
+    android:focusable="true"
+    android:textIsSelectable="true"
+    tools:text="Oxygen is a chemical element with symbol O and atomic number 8." />

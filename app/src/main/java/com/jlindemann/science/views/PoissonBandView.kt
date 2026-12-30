@@ -4,7 +4,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
-import android.view.View
+import com.jlindemann.science.ai.cards.ChartNumbers
+import com.jlindemann.science.ai.cards.ChartTicks
 import com.jlindemann.science.ai.cards.PoissonBand
 import com.jlindemann.science.ai.cards.PoissonBandReducer
 
@@ -17,76 +18,64 @@ import com.jlindemann.science.ai.cards.PoissonBandReducer
  */
 class PoissonBandView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : ChatChartView(context, attrs, defStyleAttr) {
 
     private var band: PoissonBand? = null
-    private val palette = ChartPalette.from(context)
 
-    private val spanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.outline
-        alpha = 70
-    }
-    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.primary }
-    private val limitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-        color = palette.error
-        pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f, 6f), 0f)
-    }
-    private val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1f
-        color = palette.outline
-    }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.onSurface
-        textSize = 22f
-    }
+    private val elementPaint = fill(palette.primary)
+    private val spanPaint = fill(palette.reference)
+    private val limitPaint = stroke(palette.onSurfaceVariant, 1.2f, dashed = true)
+    private val gridPaint = stroke(palette.grid, .75f)
+    private val namePaint = text(12f, palette.onSurface, bold = true)
+    private val labelPaint = text(12f)
+    private val axisPaint = text(align = Paint.Align.CENTER)
 
     fun setBand(band: PoissonBand?) {
         this.band = band
-        invalidate()
+        contentChanged(band?.let { b ->
+            (listOf("${b.symbol} ${b.elementDisplay}") + b.references.map { "${it.label} ${it.low}–${it.high}" }).joinToString()
+        })
     }
+
+    private val rowHeight: Float get() = maxOf(dp(28f), lineHeight(labelPaint) + dp(8f))
+
+    override fun contentHeight(width: Float): Float =
+        band?.let { rowHeight * (it.references.size + 1) + dp(6f) + lineHeight(axisPaint) } ?: 0f
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val data = band ?: return
         if (width == 0 || height == 0) return
 
-        val left = 60f
-        val right = width - 16f
+        val name = "${data.symbol} ${data.elementDisplay}"
+        val labels = maxOf(namePaint.measureText(name), data.references.maxOfOrNull { labelPaint.measureText(it.label) } ?: 0f)
+        val left = labels.coerceAtMost(width * .45f) + dp(10f)
+        val right = width - dp(8f)
         val span = (data.axisMax - data.axisMin).takeIf { it > 0 } ?: 1.0
         fun x(value: Double): Float = (left + (right - left) * ((value - data.axisMin) / span)).toFloat()
 
-        val rowHeight = 26f
-        var y = 22f
-
-        // Reference materials behind, so the element reads as sitting among them.
-        for (reference in data.references) {
-            canvas.drawText(reference.label.take(9), 2f, y + 15f, textPaint)
-            canvas.drawRect(x(reference.low), y, x(reference.high), y + rowHeight * 0.6f, spanPaint)
-            y += rowHeight
+        val bottom = rowHeight * (data.references.size + 1)
+        for (tick in ChartTicks.linear(data.axisMin, data.axisMax)) {
+            canvas.drawLine(x(tick), 0f, x(tick), bottom, gridPaint)
+            canvas.drawText(ChartNumbers.format(tick), x(tick), bottom + dp(6f) - axisPaint.ascent(), axisPaint)
         }
-
-        val axisY = y + 8f
-        canvas.drawLine(left, axisY, right, axisY, axisPaint)
-
         // The thermodynamic ceiling for an isotropic material — the annotation is the payoff.
-        val limitX = x(PoissonBandReducer.INCOMPRESSIBLE_LIMIT)
-        canvas.drawLine(limitX, 16f, limitX, axisY, limitPaint)
-        canvas.drawText("0.5", limitX - 16f, height - 6f, textPaint)
+        val limit = x(PoissonBandReducer.INCOMPRESSIBLE_LIMIT)
+        canvas.drawLine(limit, 0f, limit, bottom, limitPaint)
 
-        // The element in front of everything.
-        val markerY = axisY - rowHeight * 0.3f
-        if (data.elementHigh > data.elementLow) {
-            canvas.drawRect(
-                x(data.elementLow), markerY - 7f, x(data.elementHigh), markerY + 7f, markerPaint
-            )
-        } else {
-            canvas.drawCircle(x(data.elementLow), markerY, 7f, markerPaint)
+        val half = dp(6f)
+        val corner = dp(4f)
+        fun bar(low: Double, high: Double, middle: Float, paint: Paint) =
+            canvas.drawRoundRect(x(low), middle - half, x(high), middle + half, corner, corner, paint)
+
+        canvas.drawText(name, 0f, rowHeight / 2 + centred(namePaint), namePaint)
+        if (data.elementHigh > data.elementLow) bar(data.elementLow, data.elementHigh, rowHeight / 2, elementPaint)
+        else canvas.drawCircle(x(data.elementLow), rowHeight / 2, dp(5.5f), elementPaint)
+
+        for ((index, reference) in data.references.withIndex()) {
+            val middle = rowHeight * (index + 1.5f)
+            canvas.drawText(reference.label, 0f, middle + centred(labelPaint), labelPaint)
+            bar(reference.low, reference.high, middle, spanPaint)
         }
-        canvas.drawText(
-            "${data.symbol} ${data.elementDisplay}", x(data.elementLow) - 8f, markerY - 12f, textPaint
-        )
     }
 }

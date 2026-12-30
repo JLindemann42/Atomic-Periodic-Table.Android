@@ -50,7 +50,7 @@
         android:layout_height="32dp"
         android:src="@drawable/ic_ai_mascot"
         android:visibility="gone"
-        android:contentDescription="Atomic Assistant"
+        android:contentDescription="@string/ask_atomic"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         tools:visibility="visible" />
@@ -91,17 +91,15 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/aiMessageText"
+                <!-- An answer with several visuals, in the order it is read; the text, tile and card below are then hidden. -->
+                <LinearLayout
+                    android:id="@+id/aiAnswerPieces"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="4dp"
-                    android:paddingVertical="12dp"
-                    android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="14sp"
-                    android:focusable="true"
-                    android:textIsSelectable="true"
-                    tools:text="Oxygen is a chemical element with symbol O and atomic number 8." />
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <include layout="@layout/chat_answer_text" />
 
                 <!-- The verdict on the last quiz pick: green when right, with its XP; red when not. -->
                 <TextView
@@ -120,80 +118,7 @@
                     tools:visibility="visible" />
 
                 <!-- The element an overview is about, as its periodic-table tile (as on the web). -->
-                <LinearLayout
-                    android:id="@+id/aiElementTile"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="4dp"
-                    android:layout_marginTop="10dp"
-                    android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="8dp"
-                    android:visibility="gone"
-                    tools:visibility="visible">
-
-                    <LinearLayout
-                        android:id="@+id/aiTileSquare"
-                        android:layout_width="64dp"
-                        android:layout_height="64dp"
-                        android:gravity="center"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/aiTileNumber"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="#DE000000"
-                            android:textSize="11sp"
-                            tools:text="79" />
-
-                        <TextView
-                            android:id="@+id/aiTileSymbol"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="#DE000000"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
-                            tools:text="Au" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/aiTileName"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="17sp"
-                            android:textStyle="bold"
-                            tools:text="Gold" />
-
-                        <TextView
-                            android:id="@+id/aiTileSeries"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="2dp"
-                            android:textColor="#DE000000"
-                            android:textSize="11sp"
-                            tools:text="Transition metal" />
-
-                        <TextView
-                            android:id="@+id/aiTileFacts"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="12sp"
-                            tools:text="196.97 u · Solid" />
-                    </LinearLayout>
-                </LinearLayout>
+                <include layout="@layout/chat_answer_tile" />
 
                 <!--
                   A quiz step (as the web panel's answer options): progress, the XP so far, the
@@ -208,7 +133,7 @@
                     android:layout_marginBottom="8dp"
                     android:minWidth="264dp"
                     android:visibility="gone"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
                     app:cardCornerRadius="20dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp"
@@ -258,6 +183,7 @@
                             android:layout_marginTop="10dp"
                             android:max="100"
                             app:trackCornerRadius="4dp"
+                            app:trackStopIndicatorSize="0dp"
                             app:trackThickness="6dp" />
 
                         <!-- The question and its answers. -->
@@ -358,81 +284,7 @@
                   A host rather than the card itself: the card is inflated once when the ViewHolder
                   is created, chosen by view type, so scrolling never re-inflates it.
                 -->
-                <FrameLayout
-                    android:id="@+id/aiMessageCardContainer"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="12dp"
-                    android:layout_marginBottom="8dp"
-                    android:visibility="gone">
-
-                    <FrameLayout
-                        android:id="@+id/aiMessageCardHost"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-
-                    <!--
-                      Shown over a locked card. It sits above the host rather than replacing it, so
-                      the blurred shape stays visible underneath: the upsell is then about something
-                      the user can see, not an empty rectangle.
-                    -->
-                    <FrameLayout
-                        android:id="@+id/aiCardProOverlay"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:visibility="gone">
-
-                        <!-- Only drawn below API 31, where no view-level blur exists. -->
-                        <View
-                            android:id="@+id/aiCardProScrim"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:background="?attr/colorSecondaryContainer"
-                            android:visibility="gone" />
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:gravity="center"
-                            android:orientation="vertical">
-
-                            <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:contentDescription="@string/get_pro_title"
-                                android:src="@drawable/ic_lock"
-                                app:tint="?attr/colorOnSecondaryContainer" />
-
-                            <TextView
-                                android:id="@+id/aiCardProText"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:gravity="center"
-                                android:text="@string/ai_card_pro_locked"
-                                android:textColor="?attr/colorOnSecondaryContainer"
-                                android:textSize="12sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/aiCardProButton"
-                                style="@style/Widget.MaterialComponents.Button"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:minHeight="0dp"
-                                android:paddingHorizontal="16dp"
-                                android:paddingVertical="6dp"
-                                android:text="@string/get_pro_plus_button"
-                                android:textSize="12sp" />
-
-                        </LinearLayout>
-
-                    </FrameLayout>
-
-                </FrameLayout>
+                <include layout="@layout/chat_answer_card" />
 
                 <!-- Tappable sources for a grounded answer. The message renderer supports no
                      links, so a citation is surfaced as a chip instead of an inline URL. -->
@@ -440,28 +292,28 @@
                     android:id="@+id/aiMessageActions"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="12dp"
+                    android:paddingHorizontal="4dp"
+                    android:paddingTop="4dp"
                     android:paddingBottom="10dp"
                     android:visibility="gone"
                     app:chipSpacingHorizontal="6dp"
-                    app:chipSpacingVertical="0dp"
-                    app:singleLine="false" />
+                    app:chipSpacingVertical="6dp"
+                    app:singleLine="false">
 
-                <!-- Shares the answer as a branded image (roadmap 2.10). A button rather than a
-                     long press: the answer text is selectable, so a long press selects text. -->
-                <ImageButton
-                    android:id="@+id/aiShareButton"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginBottom="6dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/ai_share_image"
-                    android:padding="8dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_share"
-                    android:visibility="gone"
-                    app:tint="?attr/colorPrimary" />
+                    <!-- Shares the answer as a branded image (roadmap 2.10). A button rather than a
+                         long press: the answer text is selectable, so a long press selects text. -->
+                    <ImageButton
+                        android:id="@+id/aiShareButton"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:background="@drawable/ai_round_outline"
+                        android:contentDescription="@string/ai_share_image"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_share"
+                        android:visibility="gone"
+                        app:tint="?attr/colorPrimary" />
+                </com.google.android.material.chip.ChipGroup>
 
             </LinearLayout>
 

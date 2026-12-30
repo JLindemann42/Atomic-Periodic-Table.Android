@@ -1,5 +1,7 @@
 package com.jlindemann.science.activities.tools
 
+import androidx.core.view.updateLayoutParams
+import com.jlindemann.science.utils.BonusTrack
 import com.jlindemann.science.utils.GameResultItem
 import com.jlindemann.science.utils.UnifiedTitleBarController
 import android.animation.Animator
@@ -13,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
@@ -30,10 +33,12 @@ import com.jlindemann.science.ai.data.AssetElementSource
 import com.jlindemann.science.ai.data.KnowledgeStore
 import com.jlindemann.science.quiz.GeneratorContext
 import com.jlindemann.science.quiz.QuestionGenerators
+import com.jlindemann.science.quiz.normalizeLabel
 import com.jlindemann.science.util.LivesManager
 import com.jlindemann.science.util.XpManager
 import com.jlindemann.science.utils.ExamManager
 import com.jlindemann.science.utils.FlashcardCatalog
+import com.jlindemann.science.utils.GameStats
 import com.jlindemann.science.utils.StreakManager
 import com.jlindemann.science.views.AnimatedEffectView
 import kotlinx.coroutines.CoroutineScope
@@ -56,7 +61,12 @@ class LearningGamesActivity : BaseActivity() {
     private var isAnswering = true
     private var hasLeftGame = false
     private var leaveDialogShowing = false
-    private var quizCompleted = false
+    /** The XP this game has given so far, bonus included. */
+    private var earnedXp = 0
+    /** The same without the bonus. */
+    private var plainXp = 0
+    /** The bonus this game is played with. A reward level reached during it counts from the next game. */
+    private var bonusPercent = 0
     private lateinit var titleBar: UnifiedTitleBarController
     private lateinit var category: String
     private var exam: FlashcardCatalog.ExamSpec? = null
@@ -107,6 +117,8 @@ class LearningGamesActivity : BaseActivity() {
 
         difficulty = intent.getStringExtra("difficulty") ?: "easy"
         category = intent.getStringExtra("category") ?: "element_symbols"
+
+        bonusPercent = XpManager.getXpBonusPercent(this)
 
         exam = FlashcardCatalog.examFor(category)
 
@@ -292,11 +304,10 @@ class LearningGamesActivity : BaseActivity() {
     private fun leaveGameAndLoseLives() {
         if (!hasLeftGame) {
             hasLeftGame = true
-            quizCompleted = false
             LivesManager.loseLives(this, LEAVE_PENALTY_LIVES)
             updateLivesCount()
             cleanupPending()
-            finishWithResults(forceNotFinished = true)
+            finishWithResults()
         }
     }
 
@@ -384,49 +395,23 @@ class LearningGamesActivity : BaseActivity() {
         }
     }
 
-    private fun getBaseXp(category: String): Int = when (category) {
-        "element_symbols" -> 8
-        "element_names" -> 8
-        "element_classifications" -> 13
-        "discovered_by" -> 16
-        "discovery_year" -> 16
-        "appearance" -> 12
-        "atomic_number" -> 8
-        "electrical_type" -> 16
-        "radioactive" -> 16
-        "atomic_mass" -> 25
-        "density" -> 40
-        "electronegativity" -> 30
-        "block" -> 15
-        "magnetic_type" -> 18
-        "phase_stp" -> 10
-        "crystal_structure" -> 40
-        "superconducting_point" -> 50
-        "neutron_cross_sectional" -> 50
-        "specific_heat_capacity" -> 50
-        "mohs_hardness" -> 60
-        "vickers_hardness" -> 60
-        "brinell_hardness" -> 60
-        "element_boiling_kelvin" -> 80
-        "element_boiling_celsius" -> 80
-        "element_boiling_fahrenheit" -> 80
-        "element_melting_kelvin" -> 80
-        "element_melting_celsius" -> 80
-        "element_melting_fahrenheit" -> 80
-        "earth_crust" -> 120
-        "earth_soils" -> 120
-        "nfpa_health" -> 100
-        "nfpa_flammability" -> 100
-        "nfpa_instability" -> 110
-        "nfpa_diamond" -> 150
-        else -> 5
-    }
-
     private fun getLivesLost(): Int {
         return when (difficulty) {
             "hard" -> 2
             else -> 1 // easy and medium
         }
+    }
+
+    /**
+     * Give [amount] of XP and the bonus on it; returns what was added. The bonus is worked out on the
+     * game's total, so the rounding does not depend on how many answers it came in.
+     */
+    private fun award(amount: Int): Int {
+        plainXp += amount
+        val added = BonusTrack.withBonus(plainXp, bonusPercent) - earnedXp
+        XpManager.addXp(this, added)
+        earnedXp += added
+        return added
     }
 
     private fun checkAnswer(selectedAnswer: String) {
@@ -448,6 +433,9 @@ class LearningGamesActivity : BaseActivity() {
                 baseXp = q.baseXp
             )
         )
+
+        // At once rather than after the animation below, so that leaving in between keeps it.
+        val awarded = if (correct) award((q.baseXp * getXpMultiplier()).roundToInt()) else 0
 
         val effectColors = if (selectedAnswer == "__TIMEOUT__")
             listOf(Color.parseColor("#D32F2F"), Color.parseColor("#C62828"), Color.parseColor("#FFCDD2"))
@@ -472,16 +460,7 @@ class LearningGamesActivity : BaseActivity() {
                 }
             }
 
-            val xpGainedBase = if (selectedAnswer == "__TIMEOUT__" || !correct) 0 else (q.baseXp * getXpMultiplier()).roundToInt()
-            if (selectedAnswer == "__TIMEOUT__") {
-                showResultCard(false, selectedAnswer, 0)
-            } else if (correct) {
-                XpManager.addGameXp(this, xpGainedBase)
-                val awardedDisplay = (xpGainedBase * XpManager.getXpBonusMultiplier(this)).roundToInt()
-                showResultCard(true, selectedAnswer, awardedDisplay)
-            } else {
-                showResultCard(false, selectedAnswer, 0)
-            }
+            showResultCard(correct, selectedAnswer, awarded)
 
             pendingNextQuestionRunnable?.let { handler.removeCallbacks(it) }
             pendingNextQuestionRunnable = Runnable {
@@ -510,7 +489,6 @@ class LearningGamesActivity : BaseActivity() {
         if (hasLeftGame) return
         currentQuestionIndex++
         if (currentQuestionIndex >= questions.size) {
-            quizCompleted = true
             finishWithResults()
         } else {
             setupQuestionUI()
@@ -528,34 +506,32 @@ class LearningGamesActivity : BaseActivity() {
         }
     )
 
-    private fun finishWithResults(forceNotFinished: Boolean = false) {
+    /**
+     * Every way out of a game ends here. The XP of right answers was given as they were made; the
+     * bonuses, the exam score, the games count and the achievements are for a game whose questions
+     * were all answered, as on Windows and the website.
+     */
+    private fun finishWithResults() {
         cleanupPending()
-        val allAnswersCompleted = gameResults.size == questions.size && gameResults.all { it.pickedAnswer != null }
-        val finishedGame = quizCompleted && allAnswersCompleted && !forceNotFinished
-        val xpMultiplier = getXpMultiplier()
-        val xpElements = gameResults.filter { it.wasCorrect }.sumOf { (it.baseXp * xpMultiplier).roundToInt() }
-        val xpGameWin = if (finishedGame) (25 * xpMultiplier).roundToInt() else 0
-        val xpPerfect = if (finishedGame && gameResults.all { it.wasCorrect }) (20 * xpMultiplier).roundToInt() else 0
-        val xpExam = if (finishedGame && exam != null)
-            (FlashcardCatalog.EXAM_COMPLETION_XP * xpMultiplier).roundToInt() else 0
-        val totalXp = xpElements + xpGameWin + xpPerfect + xpExam
+        val finishedGame = gameResults.size == questions.size
+        val allCorrect = finishedGame && gameResults.all { it.wasCorrect }
 
-        updateFlashcardAchievements(finishedGame, finishedGame && gameResults.all { it.wasCorrect })
+        updateFlashcardAchievements(finishedGame, allCorrect)
 
         if (finishedGame) {
-            XpManager.addGameXp(this, xpGameWin)
-            if (gameResults.all { it.wasCorrect }) {
-                XpManager.addGameXp(this, xpPerfect)
-            }
+            award(FlashcardCatalog.COMPLETION_XP)
+            if (allCorrect) award(FlashcardCatalog.PERFECT_XP)
             // Only a finished exam counts; running out of lives partway cannot set a best score.
             exam?.let {
-                XpManager.addGameXp(this, xpExam)
+                award((FlashcardCatalog.EXAM_COMPLETION_XP * getXpMultiplier()).roundToInt())
                 ExamManager.recordResult(this, it.key, gameResults.count { r -> r.wasCorrect }, questions.size)
             }
+            // Here rather than where the results are shown: that screen may not be there to do it.
+            GameStats.recordCompleted(this)
         }
 
-        // Record a play for streak tracking (this will schedule reminders when streak >= 3)
-        StreakManager.recordPlay(this)
+        // A day counts towards the streak once something was answered (this schedules reminders when streak >= 3)
+        if (gameResults.isNotEmpty()) StreakManager.recordPlay(this)
 
         // Backing out before answering anything does not count as having played this game.
         if (gameResults.isNotEmpty()) com.jlindemann.science.utils.PlayedGames.record(this, category)
@@ -566,8 +542,9 @@ class LearningGamesActivity : BaseActivity() {
         intent.putExtra("total_questions", totalQuestions)
         intent.putExtra("difficulty", difficulty)
         intent.putExtra("difficulty_label", getDifficultyLabel())
-        intent.putExtra("xp_multiplier", xpMultiplier)
-        intent.putExtra("total_xp", totalXp)
+        intent.putExtra("xp_multiplier", getXpMultiplier())
+        intent.putExtra("total_xp", earnedXp)
+        intent.putExtra("xp_bonus_percent", bonusPercent)
         intent.putExtra("category", category)
         intent.putExtra("show_flashcard_results", true)
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -601,19 +578,6 @@ class LearningGamesActivity : BaseActivity() {
     private fun hideResultCard() {
         findViewById<FrameLayout>(R.id.result_card_overlay).visibility = View.GONE
         setBackInterceptionEnabled(anyOverlayOpen() || !hasLeftGame)
-    }
-
-    // Normalization function to canonicalize labels and answers (unit checks removed)
-    private fun normalizeLabel(label: String): String {
-        return label.trim()
-            .replace("-", " ")
-            .replace(Regex("\\bmetals\\b", RegexOption.IGNORE_CASE), "Metal")
-            .replace(Regex("\\bmetal\\b", RegexOption.IGNORE_CASE), "Metal")
-            .replace(Regex("^\\s*---\\s*$"), "")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .split(" ")
-            .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
     }
 
     // Built once per game. An exam asks generateQuestions() once per question, and rebuilding 118
@@ -686,7 +650,7 @@ class LearningGamesActivity : BaseActivity() {
             val element = elements.filter { it.element !in usedElements }.randomOrNull() ?: elements.randomOrNull() ?: break
             usedElements.add(element.element)
 
-            val baseXp = getBaseXp(category)
+            val baseXp = FlashcardCatalog.baseXp(category)
             val (questionText, correct, alternatives) = when (category) {
                 "element_symbols" -> {
                     val question = getString(R.string.question_element_symbol, normalizeLabel(element.element))
@@ -1022,7 +986,7 @@ class LearningGamesActivity : BaseActivity() {
                     element_block = obj.optString("element_block"),
                     magnetic_type = obj.optString("magnetic_type"),
                     element_phase = obj.optString("element_phase"),
-                    crystal_structure = obj.optString("crystal_structure"),
+                    crystal_structure = com.jlindemann.science.utils.ElementText.of(obj, "crystal_structure"),
                     superconducting_point = obj.optString("superconducting_point"),
                     neutron_cross_sectional = obj.optString("neutron_cross_sectional"),
                     specific_heat_capacity = obj.optString("element_specific_heat_capacity"),
@@ -1199,7 +1163,7 @@ class LearningGamesActivity : BaseActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
-        findViewById<FrameLayout>(R.id.view_learn).systemUiVisibility =
+        findViewById<View>(R.id.view_learn).systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 
         try {
@@ -1218,12 +1182,25 @@ class LearningGamesActivity : BaseActivity() {
             e.printStackTrace()
         }
 
-        updateLivesCount()
-        try {
-            if (!hasLeftGame && this::questions.isInitialized && currentQuestionIndex < questions.size) {
-                setupQuestionUI()
+        // Turned: what a page starts with depends on the height, and this one isn't laid out anew.
+        findViewById<View>(R.id.quiz_content).apply {
+            setPadding(paddingLeft, resources.getDimensionPixelSize(R.dimen.page_title_space), paddingRight, paddingBottom)
+            requestApplyInsets()
+        }
+        findViewById<TextView>(R.id.tv_question).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.quiz_question_text))
+            updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = resources.getDimensionPixelSize(R.dimen.quiz_question_space)
             }
-        } catch (_: Exception) { }
+        }
+        for (id in listOf(R.id.answer_1, R.id.answer_2, R.id.answer_3, R.id.answer_4)) {
+            findViewById<View>(id).updateLayoutParams {
+                height = resources.getDimensionPixelSize(R.dimen.quiz_answer_height)
+            }
+        }
+
+        // The question and its time go on: starting it again would count as having run out of time.
+        updateLivesCount()
     }
 
     override fun onDestroy() {

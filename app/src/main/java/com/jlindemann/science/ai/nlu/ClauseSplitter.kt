@@ -3,7 +3,7 @@ package com.jlindemann.science.ai.nlu
 import com.jlindemann.science.ai.retrieval.TextMatching
 
 /**
- * Splits a question that asks two things at once.
+ * Splits a message that asks several things at once.
  *
  * "What is the density of gold and how does it compare to lead" is two questions sharing a
  * subject. Answering only the second, which is what happened before, silently drops half of
@@ -14,6 +14,10 @@ import com.jlindemann.science.ai.retrieval.TextMatching
  * bounds in "between 1000 and 2000 kelvin", and two aspects in "reactivity, density and
  * applications". Splitting any of those would break a question that currently works, so the
  * rule is deliberately narrow: the tail must read as a question in its own right.
+ *
+ * Two strengths of cut. [sentences] takes only what is a question of its own beyond doubt — a new
+ * sentence, or "and what is" — and [clauses] also what "and" merely seems to join, which the caller
+ * tries only where the question cannot be answered whole.
  */
 object ClauseSplitter {
 
@@ -41,7 +45,7 @@ object ClauseSplitter {
     private val CLAUSE_OPENERS = listOf(
         "how", "what", "which", "why", "when", "where", "who", "is", "are", "does", "do",
         "can", "tell me", "show me", "list", "give me",
-        "hur", "vad", "vilka", "vilket", "varfor", "ar", "visa", "berätta",
+        "hur", "vad", "vilka", "vilket", "varfor", "ar", "visa", "beratta",
         "wie", "was", "welche", "warum", "ist", "sind", "zeige",
         "como", "que", "cual", "por que", "es", "muestra",
         "comment", "quel", "quelle", "pourquoi", "est", "montre",
@@ -86,7 +90,7 @@ object ClauseSplitter {
      * sentence-boundary split ("…of gold? and what about silver").
      */
     private val LEADING_CONNECTIVES: List<String> =
-        Lexicon.DISCOURSE_MARKERS + listOf("and", "also", "plus", "och", "und", "y", "et", "e")
+        Lexicon.DISCOURSE_MARKERS + listOf("and", "also", "plus", "och", "und", "y", "et", "e", "please", "then")
 
     /**
      * Linkers that tie a property to an element, in the languages the app ships.
@@ -105,90 +109,173 @@ object ClauseSplitter {
         "ng", "ka", "ki", "का", "की", "کا", "کی", "的"
     )
 
+    /** What ends a question. After it anything may follow: "The density of gold? And silver?" */
+    private val QUESTION_ENDS = listOf("? ", "؟ ", "？")
+
+    private val SENTENCE_ENDS = listOf(". ", "! ", "; ", "\n", "۔ ", "। ", "。", "！", "；")
+
     /**
-     * Split into two clauses, or return null when the query is a single question.
-     *
-     * @return the clauses in order, or null when the query should be planned whole
+     * Words that open a question of its own wherever they stand, where "is" and "que" may go on with
+     * the one before.
      */
-    fun split(query: String): List<String>? {
-        val normalized = TextMatching.normalizeForLookup(query)
+    private val QUESTION_OPENERS = listOf(
+        "how", "what", "why", "tell me", "show", "list", "give me", "explain", "describe", "define",
+        "compare", "convert", "calculate", "balance",
+        "hur", "vad", "varfor", "visa", "beratta", "forklara", "jamfor",
+        "wie", "was", "warum", "zeig", "zeige", "erklare", "vergleiche",
+        "como", "cual", "por que", "muestra", "explica", "compara",
+        "comment", "quel", "quelle", "quels", "quelles", "pourquoi", "montre", "explique",
+        "cosa", "qual e", "perche", "mostra", "spiega", "qual", "quais", "mostre",
+        "hoe", "wat", "watter", "hoekom", "waarom", "wys",
+        "paano", "ano ang", "bakit", "ipakita",
+        "कैसे", "क्यों", "کیسے", "کیوں", "如何", "为什么", "什么", "怎么"
+    )
 
-        val floor = minClause(query)
+    /**
+     * These open a question after "and", but after a comma they may as well go on about what was said:
+     * "gold, which is".
+     */
+    private val RELATIVE_OPENERS = listOf(
+        "which", "when", "where", "who", "vilka", "vilket", "vilken", "nar", "var", "vem",
+        "welche", "welcher", "welches", "wann", "wo", "wer", "cuando", "donde", "quien",
+        "quand", "qui", "quando", "dove", "chi", "quale", "quali", "onde", "quem",
+        "wanneer", "kailan", "sino", "alin"
+    )
 
-        for ((conjunction, at) in occurrences(normalized, floor)) {
-            // Work on the original text so the clauses keep their capitalisation, which the
-            // formula parser and element resolver both rely on.
-            val head = query.substring(0, at).trim()
-            val tail = query.substring(at + conjunction.length).trim()
+    private val FIRM_MARKS = (QUESTION_ENDS + SENTENCE_ENDS + listOf(", ", "，") + CONJUNCTIONS).distinct()
+
+    /** The dash or number in front of an item of a list. */
+    private val LIST_MARK = Regex("^(?:[-–•*]|[0-9]{1,2}[.)])\\s+")
+
+    /** The questions in [query] in order, or null when it is one. */
+    fun split(query: String): List<String>? = sentences(query).flatMap { clauses(it) }.takeIf { it.size > 1 }
+
+    /** The parts that are questions of their own beyond doubt: sentences, and what follows "and what is". */
+    fun sentences(query: String): List<String> = cutAll(query, firm = true)
+
+    /** The parts of a sentence that "and" seems to join: "tell me about gold and the density of silver". */
+    fun clauses(query: String): List<String> = cutAll(query, firm = false)
+
+    /** Whether [text] puts a question or asks for something, rather than telling something. */
+    fun asks(text: String): Boolean {
+        val normalized = TextMatching.normalizeForLookup(text.trim())
+        return endsWithAny(normalized, "?？؟") || opens(normalized) || Lexicon.DEFINITION_FRAMES.any { it in normalized }
+    }
+
+    private fun opens(normalized: String): Boolean =
+        opensWith(normalized, CLAUSE_OPENERS) || opensWith(normalized, QUESTION_OPENERS) || opensWith(normalized, RELATIVE_OPENERS)
+
+    /**
+     * Whether [normalized] begins with one of [openers]. Chinese writes no space after the opener, so
+     * requiring one meant 它的熔点是多少 — a complete second question — never counted as opening one.
+     */
+    private fun opensWith(normalized: String, openers: List<String>): Boolean = openers.any {
+        normalized.startsWith(it) && (normalized.length == it.length || normalized[it.length] == ' ' || isHan(it))
+    }
+
+    private fun endsWithAny(text: String, marks: String): Boolean = text.isNotEmpty() && text.last() in marks
+
+    private fun cutAll(query: String, firm: Boolean): List<String> {
+        val parts = ArrayList<String>()
+        var rest = LIST_MARK.replace(query.trim(), "")
+        while (true) {
+            val (head, tail) = cutOnce(rest, firm) ?: break
+            parts.add(head)
+            rest = tail
+        }
+        parts.add(rest)
+        return parts.filter { it.isNotBlank() }
+    }
+
+    /** What stands before and after the first place where a new question begins, or null. */
+    private fun cutOnce(query: String, firm: Boolean): Pair<String, String>? {
+        // The clauses are cut from the original text so they keep their capitalisation, which the
+        // formula parser and element resolver both rely on.
+        val text = aligned(query)
+        val least = minClause(query)
+        for ((mark, at) in occurrences(text, if (firm) FIRM_MARKS else CONJUNCTIONS)) {
+            val asked = mark in QUESTION_ENDS
+            val head = query.substring(0, if (asked) at + 1 else at).trim()
+            val tail = query.substring(at + mark.length).trim()
+            val floor = if (asked || mark == "\n") 2 else least
             if (head.length < floor || tail.length < floor) continue
 
-            // A protecting construct only matters when it reaches across the conjunction, which
-            // means it opened in the head: "compare gold and silver" and "between 1000 and 2000"
-            // must stay whole. The same word in the tail is a new clause of its own — "…and how
-            // does it compare to lead" is a second question, not a protected phrase.
-            val headNormalized = TextMatching.normalizeForLookup(head)
-            if (PROTECTED.any { TextMatching.containsWord(headNormalized, it) }) continue
+            val (asksFor, stripped) = withoutConnectives(LIST_MARK.replace(tail, ""))
+            if (asksFor.isBlank()) continue
 
-            var tailNormalized = TextMatching.normalizeForLookup(tail)
-
-            // A discourse marker introduces a second question without being one: "…och sen densitet
-            // av väte", "…Furthermore, what is the density of iron". Strip it and judge what follows,
-            // so the marker neither hides the question nor becomes part of it.
-            // Dropped by token rather than by character offset: normalisation can change a string's
-            // length ("außerdem" folds to "ausserdem"), so slicing the original text at an offset
-            // measured on the normalised text cuts in the wrong place.
-            var tailText = tail
-            var strippedMarker = false
-            val firstWordEnd = tailText.indexOfFirst { it == ' ' || it == ',' }.let {
-                if (it < 0) tailText.length else it
-            }
-            val firstWord = TextMatching.normalizeForLookup(tailText.take(firstWordEnd)).trim(',')
-            if (firstWord in LEADING_CONNECTIVES) {
-                tailText = tailText.substring(firstWordEnd).trimStart(' ', ',')
-                tailNormalized = TextMatching.normalizeForLookup(tailText)
-                strippedMarker = true
-            }
-            if (tailText.isBlank()) continue
-
-            // Chinese writes no space after the opener, so requiring one meant 它的熔点是多少 —
-            // a complete second question — never counted as opening one.
-            val opensAQuestion = CLAUSE_OPENERS.any {
-                tailNormalized == it ||
-                        tailNormalized.startsWith("$it ") ||
-                        (isHan(it) && tailNormalized.startsWith(it))
-            }
-            // A tail that names both a property and an element is a question whatever it opens with:
-            // "densitet av väte" and "the density of iron" are complete asks with no question word.
-            // Checked only after the protected-construct guard above, so "compare gold and silver"
-            // is never reached here.
-            // A stripped marker is itself strong evidence of a second question, so the tail after one
-            // is held to a lower bar: "…och dessutom dess densitet" leaves only "dess densitet",
-            // which is two words and carries no linker, but is unambiguously a further ask.
-            if (!opensAQuestion && !readsAsAsk(tailNormalized, lenient = strippedMarker)) continue
-
-            return listOf(head, tailText)
+            val normalized = TextMatching.normalizeForLookup(asksFor)
+            val begins = if (firm) startsAQuestion(mark, head, tail, normalized, stripped) else joinsAQuestion(head, normalized, stripped)
+            if (begins) return head to asksFor
         }
         return null
     }
 
+    private fun startsAQuestion(mark: String, head: String, tail: String, normalized: String, stripped: Boolean): Boolean {
+        if (mark in QUESTION_ENDS) return true
+        // A line that only wraps goes on with the one before.
+        if (mark == "\n") return opens(normalized) || LIST_MARK.containsMatchIn(tail) || endsWithAny(head, ".:;!。：！")
+        if (mark in SENTENCE_ENDS) return opens(normalized) || isHan(normalized) || readsAsAsk(normalized, stripped)
+        if (!asks(head)) return false
+        val comma = mark == ", " || mark == "，"
+        return opensWith(normalized, QUESTION_OPENERS) || (!comma && opensWith(normalized, RELATIVE_OPENERS))
+    }
+
+    private fun joinsAQuestion(head: String, normalized: String, stripped: Boolean): Boolean {
+        // A protecting construct only matters when it reaches across the conjunction, which means it
+        // opened in the head: "compare gold and silver" and "between 1000 and 2000" must stay whole.
+        // The same word in the tail is a new clause of its own — "…and how does it compare to lead" is
+        // a second question, not a protected phrase.
+        val before = TextMatching.normalizeForLookup(head)
+        if (PROTECTED.any { TextMatching.containsWord(before, it) }) return false
+        // A tail that names both a property and an element is a question whatever it opens with:
+        // "densitet av väte" and "the density of iron" are complete asks with no question word.
+        return opensWith(normalized, CLAUSE_OPENERS) || readsAsAsk(normalized, stripped)
+    }
+
     /**
-     * Every place a conjunction could split the query, earliest first.
-     *
-     * *Every* place, not the first per conjunction. Italian and Portuguese normalise their copula
-     * "è"/"é" to the same letter as their conjunction "e", so "qual è il numero atomico del ferro
-     * **e** qual è il suo punto di fusione" contains " e " twice — and the first one is four
-     * characters in, below the minimum clause length. Taking only the first occurrence discarded
-     * the conjunction entirely and the compound question was answered as one.
+     * "additionally, how dense is it" without its first word, and whether there was one. A discourse
+     * marker introduces a second question without being one, so it neither hides the question behind it
+     * nor becomes part of it.
      */
-    private fun occurrences(normalized: String, floor: Int): List<Pair<String, Int>> {
+    private fun withoutConnectives(text: String): Pair<String, Boolean> {
+        var rest = text
+        var stripped = false
+        while (true) {
+            val end = rest.indexOfFirst { it == ' ' || it == ',' }.let { if (it < 0) rest.length else it }
+            val first = TextMatching.normalizeForLookup(rest.take(end)).trim(',')
+            if (first !in LEADING_CONNECTIVES) return rest to stripped
+            rest = rest.substring(end).trimStart(' ', ',')
+            stripped = true
+        }
+    }
+
+    /**
+     * [text] as the lookups read it, letter for letter, so that a place in it is the same place in the
+     * text. Normalising it whole can change its length: "außerdem" folds to "ausserdem".
+     */
+    private fun aligned(text: String): String = buildString(text.length) {
+        for (c in text) {
+            // Half of an emoji cannot be normalised on its own.
+            val normalized = if (c.isSurrogate()) "" else TextMatching.normalizeForLookup(c.toString())
+            append(if (normalized.length == 1) normalized[0] else c)
+        }
+    }
+
+    /**
+     * Every place a mark stands in the text, earliest first.
+     *
+     * *Every* place, not the first per mark. Italian and Portuguese normalise their copula "è"/"é" to
+     * the same letter as their conjunction "e", so "qual è il numero atomico del ferro **e** qual è il
+     * suo punto di fusione" contains " e " twice — and the first one is four characters in, below the
+     * minimum clause length.
+     */
+    private fun occurrences(text: String, marks: List<String>): List<Pair<String, Int>> {
         val found = ArrayList<Pair<String, Int>>()
-        for (conjunction in CONJUNCTIONS) {
-            var from = 0
-            while (true) {
-                val at = normalized.indexOf(conjunction, from)
-                if (at < 0) break
-                if (at >= floor) found.add(conjunction to at)
-                from = at + 1
+        for (mark in marks) {
+            var at = text.indexOf(mark)
+            while (at >= 0) {
+                found.add(mark to at)
+                at = text.indexOf(mark, at + 1)
             }
         }
         return found.sortedBy { it.second }
@@ -199,10 +286,12 @@ object ClauseSplitter {
      *
      * Requires a property linker and something on both sides of it, which is the shape of
      * "densitet av väte" and "the density of iron". A bare continuation — "…and silver" — has no
-     * linker and stays joined, which is what the protected-construct rules depend on.
+     * linker and stays joined, which is what the protected-construct rules depend on. A stripped
+     * marker is itself strong evidence of a second question, so [lenient] takes any two words:
+     * "…och dessutom dess densitet".
      */
-    private fun readsAsAsk(tailNormalized: String, lenient: Boolean = false): Boolean {
-        val tokens = TextMatching.splitQueryTokens(tailNormalized)
+    private fun readsAsAsk(normalized: String, lenient: Boolean): Boolean {
+        val tokens = TextMatching.splitQueryTokens(normalized)
         if (lenient) return tokens.size >= 2
         if (tokens.size < 3) return false
         val linkerAt = tokens.indexOfFirst { it in PROPERTY_LINKERS }

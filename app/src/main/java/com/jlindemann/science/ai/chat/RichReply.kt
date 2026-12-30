@@ -60,7 +60,9 @@ data class ElementTile(
     val name: String,
     val series: String,
     val seriesLabel: String,
-    val facts: List<String>
+    val facts: List<String>,
+    /** Where it stands in an answer to several questions (see [com.jlindemann.science.ai.cards.AnswerLayout]); null with the whole text. */
+    val at: Int? = null
 )
 
 /**
@@ -72,6 +74,7 @@ object RichReplyCodec {
 
     private const val FIELD = '\u001F'
     private const val LIST = '\u001D'
+    private const val NEXT = '\u001E'
 
     private fun clean(s: String?): String = s.orEmpty().filter { it != FIELD && it != LIST && it != '\u001E' }
 
@@ -120,11 +123,19 @@ object RichReplyCodec {
 
     fun encode(tile: ElementTile?): String? {
         tile ?: return null
-        return listOf(
+        return listOfNotNull(
             "T", clean(tile.key), tile.atomicNumber.toString(), clean(tile.symbol), clean(tile.name),
-            clean(tile.series), clean(tile.seriesLabel), tile.facts.joinToString(LIST.toString()) { clean(it) }
+            clean(tile.series), clean(tile.seriesLabel), tile.facts.joinToString(LIST.toString()) { clean(it) }, tile.at?.toString()
         ).joinToString(FIELD.toString())
     }
+
+    /** Tiles one after another. What reads only one, as earlier versions do, reads the first. */
+    fun encodeTiles(tiles: List<ElementTile>): String? =
+        if (tiles.isEmpty()) null else tiles.joinToString("$FIELD$NEXT") { encode(it)!! }
+
+    /** The tiles of a message, from the form of one or of several. */
+    fun decodeTiles(encoded: String?): List<ElementTile> =
+        if (encoded.isNullOrBlank()) emptyList() else encoded.split(NEXT).mapNotNull { decodeTile(it) }
 
     fun decodeTile(encoded: String?): ElementTile? {
         if (encoded.isNullOrBlank()) return null
@@ -133,7 +144,7 @@ object RichReplyCodec {
         return runCatching {
             ElementTile(
                 p[1], p[2].toInt(), p[3], p[4], p[5], p[6],
-                if (p[7].isEmpty()) emptyList() else p[7].split(LIST)
+                if (p[7].isEmpty()) emptyList() else p[7].split(LIST), p.getOrNull(8)?.toIntOrNull()
             )
         }.getOrNull()
     }

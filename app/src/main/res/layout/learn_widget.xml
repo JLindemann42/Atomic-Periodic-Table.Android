@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The streak, the week it runs through and the next games. The provider hides what there is no height for, and adds
+     the guide to go on with where there is some left (LearnWidget has what each part takes). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_flashcard_widget"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_title"
+                style="@style/WidgetLine"
+                android:text="@string/widget_streak_start"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_streak_detail"
+                style="@style/WidgetLine"
+                android:layout_marginTop="2dp"
+                android:text="@string/widget_tap_to_play"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_play"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_widget_button"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="10dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_quiz"
+                android:tint="@color/widget_on_accent" />
+
+            <TextView
+                android:id="@+id/widget_play_text"
+                style="@style/WidgetLine"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="@string/widget_play"
+                android:textColor="@color/widget_on_accent"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_week"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_day_1"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_day_missed" />
+
+            <TextView
+                android:id="@+id/widget_day_name_1"
+                style="@style/WidgetLine"
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_day_2"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_day_missed" />
+
+            <TextView
+                android:id="@+id/widget_day_name_2"
+                style="@style/WidgetLine"
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_day_3"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_day_missed" />
+
+            <TextView
+                android:id="@+id/widget_day_name_3"
+                style="@style/WidgetLine"
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_day_4"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_day_missed" />
+
+            <TextView
+                android:id="@+id/widget_day_name_4"
+                style="@style/WidgetLine"
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_day_5"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_day_missed" />
+
+            <TextView
+                android:id="@+id/widget_day_name_5"
+                style="@style/WidgetLine"
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/widget_day_6"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_day_today" />
+
+            <TextView
+                android:id="@+id/widget_day_name_6"
+                style="@style/WidgetLine"
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:text="@string/widget_today"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_games"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="8dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_game_1"
+            style="@style/WidgetOption"
+            android:layout_width="0dp"
+            android:text="@string/element_symbols" />
+
+        <TextView
+            android:id="@+id/widget_game_2"
+            style="@style/WidgetOption"
+            android:layout_width="0dp"
+            android:text="@string/element_names" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_guides"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="3dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="3dp"
+        android:orientation="vertical"
+        android:visibility="gone" />
+</LinearLayout>

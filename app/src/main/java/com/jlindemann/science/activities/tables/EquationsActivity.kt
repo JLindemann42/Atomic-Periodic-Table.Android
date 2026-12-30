@@ -1,6 +1,5 @@
 package com.jlindemann.science.activities.tables
 
-import android.content.Context
 import android.content.res.Configuration
 import android.graphics.ColorMatrixColorFilter
 import android.os.Build
@@ -11,18 +10,12 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
@@ -32,7 +25,8 @@ import com.jlindemann.science.model.Equation
 import com.jlindemann.science.model.EquationModel
 import com.jlindemann.science.preferences.MostUsedPreference
 import com.jlindemann.science.preferences.ThemePreference
-import com.jlindemann.science.utils.Utils
+import com.jlindemann.science.utils.UnifiedTitleBarController
+import com.jlindemann.science.utils.WideScreen
 import java.util.*
 import kotlin.collections.ArrayList
 
@@ -42,6 +36,11 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
 
     private var equationList = ArrayList<Equation>()
     var mAdapter = EquationsAdapter(equationList, this, this)
+
+    private lateinit var titleBar: UnifiedTitleBarController
+
+    /** The category chosen in the title bar, as the data spells it; empty for all. */
+    private var category = ""
 
     // Back handling fields (unified pattern used across activities)
     private var backCallback: OnBackPressedCallback? = null
@@ -99,14 +98,26 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
             mostUsedPreference.setValue(mostUsedPrefValue.replace("$targetLabel=$value", "$targetLabel=$newValue"))
         }
 
+        titleBar = UnifiedTitleBarController(findViewById(R.id.unified_titlebar_include))
+        titleBar.setTitle(R.string.activity_equations_title)
+        titleBar.setSearchHint(R.string.activity_formulas_search)
+        titleBar.setAction(R.drawable.ic_search) {
+            titleBar.showSearch()
+            // Search bar shown -> enable back interception
+            setBackInterceptionEnabled(true)
+        }
+        titleBar.searchCloseButton.setOnClickListener {
+            titleBar.hideSearch()
+            titleBar.searchInput.setText("")
+            // closed -> update interception state
+            setBackInterceptionEnabled(anyOverlayOpen())
+        }
+        titleBar.backButton.setOnClickListener { this.onBackPressed() }
+
         setupBottomSheet()
         recyclerView()
-        clickSearch()
 
         findViewById<ConstraintLayout>(R.id.view_equ).systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        findViewById<View>(R.id.back_btn_equ).setOnClickListener {
-            this.onBackPressed()
-        }
     }
 
     private fun setupBottomSheet() {
@@ -145,13 +156,13 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
         findViewById<RecyclerView>(R.id.equ_recycler).setPadding(
             0,
-            resources.getDimensionPixelSize(R.dimen.title_bar) + resources.getDimensionPixelSize(R.dimen.margin_space) + top,
+            resources.getDimensionPixelSize(R.dimen.title_bar_ph) + top,
             0,
-            resources.getDimensionPixelSize(R.dimen.title_bar))
+            resources.getDimensionPixelSize(R.dimen.title_bar_ph))
 
-        val params2 = findViewById<FrameLayout>(R.id.common_title_back_equ).layoutParams as ViewGroup.LayoutParams
-        params2.height = top + resources.getDimensionPixelSize(R.dimen.title_bar)
-        findViewById<FrameLayout>(R.id.common_title_back_equ).layoutParams = params2
+        val params2 = titleBar.container.layoutParams as ViewGroup.LayoutParams
+        params2.height = top + resources.getDimensionPixelSize(R.dimen.title_bar_ph)
+        titleBar.container.layoutParams = params2
 
         val searchEmptyImgPrm = findViewById<LinearLayout>(R.id.empty_search_box_equ).layoutParams as ViewGroup.MarginLayoutParams
         searchEmptyImgPrm.topMargin = top + (resources.getDimensionPixelSize(R.dimen.title_bar))
@@ -166,7 +177,7 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
         val equation = ArrayList<Equation>()
 
         EquationModel.getList(equation)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val adapter = EquationsAdapter(equation, this, this)
         recyclerView.adapter = adapter
 
@@ -176,7 +187,9 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
 
         adapter.notifyDataSetChanged()
 
-        findViewById<EditText>(R.id.edit_equ).addTextChangedListener(object : TextWatcher {
+        setupChips(equation, recyclerView)
+
+        titleBar.searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(
                 s: CharSequence,
                 start: Int,
@@ -203,9 +216,32 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
         }
     }
 
+    /** The categories of the table, as on Windows and the website. */
+    private fun setupChips(list: ArrayList<Equation>, recyclerView: RecyclerView) {
+        val categories = listOf(
+            "General" to R.string.favorite_settings_general,
+            "Mechanics" to R.string.equations_category_mechanics,
+            "Thermodynamics" to R.string.favorite_settings_thermodynamics,
+            "Wavelengths" to R.string.equations_category_wavelengths,
+            "Electricity" to R.string.equations_category_electricity,
+            "Magnetism and Induction" to R.string.equations_category_magnetism,
+            "Atomic Physics" to R.string.equations_category_atomic_physics,
+            "Nuclear Physics" to R.string.equations_category_nuclear_physics,
+            "Theory of Relativity" to R.string.equations_category_relativity
+        )
+        val chips = listOf(0 to getString(R.string.geo_clear_filter)) +
+            categories.mapIndexed { index, (_, title) -> index + 1 to getString(title) }
+
+        titleBar.setCategories(chips) { id ->
+            category = if (id == 0) "" else categories[id - 1].first
+            filter(titleBar.searchInput.text.toString(), list, recyclerView)
+        }
+    }
+
     private fun filter(text: String, list: ArrayList<Equation>, recyclerView: RecyclerView) {
         val filteredList: ArrayList<Equation> = ArrayList()
         for (item in list) {
+            if (category.isNotEmpty() && item.category.trim() != category) continue
             if (item.equationTitle.lowercase(Locale.ROOT).contains(text.lowercase(Locale.ROOT))) {
                 filteredList.add(item)
             }
@@ -222,37 +258,6 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
         mAdapter.filterList(filteredList)
         mAdapter.notifyDataSetChanged()
         recyclerView.adapter = EquationsAdapter(filteredList, this, this)
-    }
-
-    private fun clickSearch() {
-        findViewById<View>(R.id.search_btn_equ).setOnClickListener {
-            Utils.fadeInAnim(findViewById<View>(R.id.search_bar_equ), 150)
-            Utils.fadeOutAnim(findViewById<View>(R.id.title_box_equ), 1)
-
-            findViewById<EditText>(R.id.edit_equ).requestFocus()
-            val imm: InputMethodManager = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showSoftInput(findViewById<EditText>(R.id.edit_equ), InputMethodManager.SHOW_IMPLICIT)
-
-            // Search bar shown -> enable back interception
-            setBackInterceptionEnabled(true)
-        }
-        findViewById<View>(R.id.close_equ_search).setOnClickListener {
-            Utils.fadeOutAnim(findViewById<View>(R.id.search_bar_equ), 1)
-
-            val delayClose = Handler()
-            delayClose.postDelayed({
-                Utils.fadeInAnim(findViewById<View>(R.id.title_box_equ), 150)
-            }, 151)
-
-            val view = this.currentFocus
-            if (view != null) {
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.hideSoftInputFromWindow(view.windowToken, 0)
-            }
-
-            // closed -> update interception state
-            setBackInterceptionEnabled(anyOverlayOpen())
-        }
     }
 
     override fun equationClickListener(item: Equation, position: Int) {
@@ -300,14 +305,12 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
     private fun anyOverlayOpen(): Boolean {
         val panelExpanded = bottomSheetBehavior?.state != BottomSheetBehavior.STATE_HIDDEN
         val backgroundVisible = findViewById<TextView>(R.id.l_background_e).visibility == View.VISIBLE
-        val searchBarVisible = findViewById<View>(R.id.search_bar_equ).visibility == View.VISIBLE
+        val searchBarVisible = titleBar.searchRow.visibility == View.VISIBLE
         return panelExpanded || backgroundVisible || searchBarVisible
     }
 
     // Close overlays if visible; return true when consumed.
     private fun handleBackPress(): Boolean {
-        val searchBar = findViewById<View>(R.id.search_bar_equ)
-
         // If info panel visible, hide it
         if (bottomSheetBehavior?.state != BottomSheetBehavior.STATE_HIDDEN) {
             bottomSheetBehavior?.state = BottomSheetBehavior.STATE_HIDDEN
@@ -315,19 +318,8 @@ class EquationsActivity : BaseActivity(), EquationsAdapter.OnEquationClickListen
         }
 
         // If search bar visible, close it
-        if (searchBar.visibility == View.VISIBLE) {
-            Utils.fadeOutAnim(searchBar, 1)
-            // restore title box after a short delay to match original timing
-            Handler(Looper.getMainLooper()).postDelayed({
-                Utils.fadeInAnim(findViewById<View>(R.id.title_box_equ), 150)
-            }, 151)
-
-            val view = this.currentFocus
-            if (view != null) {
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.hideSoftInputFromWindow(view.windowToken, 0)
-            }
-
+        if (titleBar.searchRow.visibility == View.VISIBLE) {
+            titleBar.hideSearch()
             setBackInterceptionEnabled(anyOverlayOpen())
             return true
         }

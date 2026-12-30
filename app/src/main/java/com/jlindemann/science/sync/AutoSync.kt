@@ -5,6 +5,7 @@ import android.util.Log
 import com.jlindemann.science.auth.AuthManager
 import com.jlindemann.science.preferences.LastSyncPreference
 import com.jlindemann.science.utils.EntitlementManager
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -39,6 +40,20 @@ object AutoSync {
     enum class Outcome { SKIPPED, SUCCESS, FAILED }
 
     private val running = AtomicBoolean(false)
+
+    private val onSynced = CopyOnWriteArraySet<() -> Unit>()
+
+    /**
+     * Hear of every sync that went through, on the main thread, to show what it brought. The one at
+     * launch ends after the first screen is drawn, which would otherwise keep the old streak and XP.
+     */
+    fun addListener(listener: () -> Unit) {
+        onSynced.add(listener)
+    }
+
+    fun removeListener(listener: () -> Unit) {
+        onSynced.remove(listener)
+    }
 
     @Volatile
     private var lastAttempt = 0L
@@ -127,6 +142,7 @@ object AutoSync {
             }
             Log.d(TAG, if (success) "Auto-sync complete" else "Auto-sync failed")
             onOutcome?.invoke(if (success) Outcome.SUCCESS else Outcome.FAILED)
+            if (success) onSynced.forEach { it() }
         }
     }
 

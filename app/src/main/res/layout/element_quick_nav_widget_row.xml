@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The four shortcuts beside each other. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:id="@+id/nav_table"
+        style="@style/WidgetTile">
+
+        <ImageView
+            style="@style/WidgetTileIcon"
+            android:src="@drawable/ic_widget_grid" />
+
+        <TextView
+            android:id="@+id/nav_table_label"
+            style="@style/WidgetTileLabel"
+            android:text="@string/widget_nav_table" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/nav_quiz"
+        style="@style/WidgetTile">
+
+        <ImageView
+            style="@style/WidgetTileIcon"
+            android:src="@drawable/ic_widget_quiz" />
+
+        <TextView
+            android:id="@+id/nav_quiz_label"
+            style="@style/WidgetTileLabel"
+            android:text="@string/widget_nav_quiz" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/nav_ai"
+        style="@style/WidgetTile">
+
+        <ImageView
+            style="@style/WidgetTileIcon"
+            android:src="@drawable/ic_widget_ai" />
+
+        <TextView
+            android:id="@+id/nav_ai_label"
+            style="@style/WidgetTileLabel"
+            android:text="@string/widget_nav_ai" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/nav_molar"
+        style="@style/WidgetTile">
+
+        <ImageView
+            style="@style/WidgetTileIcon"
+            android:src="@drawable/ic_widget_calculator" />
+
+        <TextView
+            android:id="@+id/nav_molar_label"
+            style="@style/WidgetTileLabel"
+            android:text="@string/widget_nav_molar" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,5 +1,6 @@
 package com.jlindemann.science.ai.cards
 
+import com.jlindemann.science.R
 import com.jlindemann.science.ai.core.TestStrings
 import com.jlindemann.science.ai.data.KnowledgeStore
 import com.jlindemann.science.ai.data.TestAssets
@@ -343,6 +344,9 @@ class CardFoundationsTest {
         assertEquals("W", NfpaLabeller.specialCode("W"))
         assertEquals("OX", NfpaLabeller.specialCode("OX"))
         assertEquals("–", NfpaLabeller.specialCode("---"))
+        // Uranium, plutonium, neptunium and protactinium: not "No special hazard recorded".
+        assertEquals(R.string.radioactive, NfpaLabeller.specialDescription("Radioactive"))
+        assertEquals(R.string.ai_nfpa_special_none, NfpaLabeller.specialDescription("---"))
     }
 
     @Test

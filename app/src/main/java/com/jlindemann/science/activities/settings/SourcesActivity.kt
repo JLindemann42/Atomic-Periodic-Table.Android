@@ -44,7 +44,7 @@ class SourcesActivity : BaseActivity() {
         if (themePrefValue == 1) { setTheme(R.style.AppThemeDark) }
         setContentView(R.layout.activity_settings_sources) //REMEMBER: Never move any function calls above this
 
-        findViewById<FrameLayout>(R.id.view_src).systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        findViewById<View>(R.id.view_src).systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 
         // Register lifecycle-aware OnBackPressedCallback (disabled by default).
         backCallback = object : OnBackPressedCallback(false) {

@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.doOnLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentTransaction
@@ -31,7 +32,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.navigation.NavigationBarView
+import com.google.android.material.navigationrail.NavigationRailView
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.firebase.auth.FirebaseAuth
@@ -83,13 +85,13 @@ import com.jlindemann.science.fragments.ToolsFragment
 import com.otaliastudios.zoom.ZoomLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.concurrent.schedule
 
 class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
     private var elementList = ArrayList<Element>()
-    var mAdapter = ElementAdapter(elementList, this, this)
 
     private var backCallback: OnBackPressedCallback? = null
     private var onBackInvokedCb: android.window.OnBackInvokedCallback? = null
@@ -97,6 +99,13 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
     // AI Panel. All of its state and view wiring lives in the controller.
     private val aiScope = CoroutineScope(Dispatchers.Main)
     private var aiPanel: AiChatPanelController? = null
+
+    companion object {
+        /** Opens the flashcards, which are on the Learn tab: the same way a finished game goes back to them. */
+        fun flashcards(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .putExtra("show_flashcard_results", true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
 
     private var currentFragmentTag: String? = null
 
@@ -126,19 +135,19 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         super.onCreate(savedInstanceState)
         
         setContentView(R.layout.activity_main)
+        placeNavigationRail()
 
         ElementModel.getList(elementList, this)
         
         val recyclerView = findViewById<RecyclerView>(R.id.element_recyclerview)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
-        mAdapter = ElementAdapter(elementList, this, this)
-        recyclerView.adapter = mAdapter
+        recyclerView.layoutManager = WideScreen.listLayout(this)
+        showSearchResults()
 
         findViewById<EditText>(R.id.edit_element).addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable) {
-                filter(s.toString(), elementList, recyclerView)
+                showSearchResults()
                 updateStats()
                 updateStatAchievement()
             }
@@ -157,23 +166,34 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
             ).also { it.setup() }
         }
 
-        findViewById<View>(R.id.ai_chat_fab).setOnClickListener { aiPanel?.open() }
+        findViewById<ExtendedFloatingActionButton>(R.id.ai_chat_fab).apply {
+            setOnClickListener { aiPanel?.open() }
+            // On a phone on its side there is little height, and the page needs what the button's name would cover.
+            if (WideScreen.isLow(resources.configuration.screenHeightDp)) {
+                contentDescription = text
+                shrink()
+            }
+        }
         
         findViewById<View>(R.id.filterFab_main).setOnClickListener {
             openHover()
         }
 
         searchListener()
-        searchFilter(elementList, recyclerView)
+        searchFilter()
         mediaListeners()
         checkSale()
-        maybeShowProPopup()
+        if (savedInstanceState == null) maybeShowProPopup()
         updateVersionBadge()
 
         // Initial fragment
         if (savedInstanceState == null) {
             pendingEntrySource = AnalyticsSource.INITIAL
             switchFragment(HomeFragment(), "home")
+        } else {
+            // Turned or unfolded: the page is still there, and the window has to be told which it is.
+            currentFragmentTag = supportFragmentManager.findFragmentById(R.id.fragment_container)?.tag
+            currentFragmentTag?.let { handleFilterFabVisibility(it) }
         }
 
         // Modern Top Bar actions
@@ -188,8 +208,11 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
 
         // Load profile
         loadUserProfileImage()
-        handleWidgetIntent()
-        handleProIntent(intent)
+        // Once per opening, not again each time the device is turned.
+        if (savedInstanceState == null) {
+            handleWidgetIntent()
+            handleProIntent(intent)
+        }
 
         // Back button interception setup
         backCallback = object : OnBackPressedCallback(false) {
@@ -203,8 +226,38 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         hoverListeners(elementList, ProVersion(this).getValue())
     }
 
+    /** On wide windows the navigation stands at the side, and everything else starts beside it and ends at the bottom. */
+    private fun placeNavigationRail() {
+        val rail = findViewById<View>(R.id.bottom_nav) as? NavigationRailView ?: return
+        for (id in listOf(R.id.common_title_back_main, R.id.fragment_container)) {
+            findViewById<View>(id).updateLayoutParams<ConstraintLayout.LayoutParams> {
+                width = 0
+                startToEnd = rail.id
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            }
+        }
+        for (id in listOf(R.id.fragment_container, R.id.ai_chat_fab, R.id.filterFab_main, R.id.proFab)) {
+            findViewById<View>(id).updateLayoutParams<ConstraintLayout.LayoutParams> {
+                bottomToTop = ConstraintLayout.LayoutParams.UNSET
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            }
+        }
+        // Beside the chat's button rather than above it, clear of the table's last rows.
+        findViewById<View>(R.id.filterFab_main).updateLayoutParams<ConstraintLayout.LayoutParams> {
+            endToEnd = ConstraintLayout.LayoutParams.UNSET
+            endToStart = R.id.ai_chat_fab
+            bottomMargin = (findViewById<View>(R.id.ai_chat_fab).layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        }
+        railFabMargins = listOf(R.id.ai_chat_fab, R.id.filterFab_main, R.id.proFab).associateWith {
+            (findViewById<View>(it).layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        }
+    }
+
+    /** Beside a rail nothing holds the buttons above the system's bar: their own margins, to add its height to. */
+    private var railFabMargins: Map<Int, Int> = emptyMap()
+
     private fun setupBottomNavigation() {
-        val bottomNav = findViewById<BottomNavigationView>(R.id.bottom_nav)
+        val bottomNav = findViewById<NavigationBarView>(R.id.bottom_nav)
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_home -> {
@@ -300,7 +353,7 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         }
         if (currentFragmentTag != "home") {
             pendingEntrySource = AnalyticsSource.BACK
-            findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_home
+            findViewById<NavigationBarView>(R.id.bottom_nav).selectedItemId = R.id.nav_home
             return
         }
 
@@ -413,21 +466,16 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         setBackInterceptionEnabled(false)
     }
 
-    private fun filter(text: String, list: ArrayList<Element>, recyclerView: RecyclerView) {
-        val filteredList = ArrayList<Element>()
-        for (item in list) {
-            if (item.element.lowercase().contains(text.lowercase())) filteredList.add(item)
-        }
-        if (SearchPreferences(this).getValue() == 2) {
-            filteredList.sortBy { it.element }
-        }
-        mAdapter.filterList(filteredList)
-        recyclerView.adapter = ElementAdapter(filteredList, this, this)
-        if (filteredList.isEmpty()) {
-            findViewById<View>(R.id.empty_search_box).visibility = View.VISIBLE
-        } else {
-            findViewById<View>(R.id.empty_search_box).visibility = View.GONE
-        }
+    /** What is typed in the search, in the order chosen in its menu. */
+    private fun showSearchResults() {
+        val found = ElementSearch.find(
+            elementList,
+            findViewById<EditText>(R.id.edit_element).text.toString(),
+            SearchPreferences(this).getValue(),
+            Collator.getInstance(resources.configuration.locales[0])
+        )
+        findViewById<RecyclerView>(R.id.element_recyclerview).adapter = ElementAdapter(ArrayList(found), this, this)
+        findViewById<View>(R.id.empty_search_box).visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
     }
 
     override fun elementClickListener2(item: Element, position: Int) {
@@ -475,7 +523,7 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         
         findViewById<View>(R.id.h_group_btn).setOnClickListener { 
             val fragment = getHome()
-            fragment?.view?.let { fragment.initTableChange(it, elements, "element_group") } 
+            fragment?.view?.let { fragment.initGroups(it, elements) }
             closeHover()
         }
         
@@ -535,7 +583,7 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
 
     private fun setOnCLickListenerSetups(list: ArrayList<Element>) { }
 
-    private fun searchFilter(list: ArrayList<Element>, recyclerView: RecyclerView) {
+    private fun searchFilter() {
         findViewById<View>(R.id.filter_btn).setOnClickListener {
             Anim.fadeIn(findViewById(R.id.filter_box), 150)
             Anim.fadeIn(findViewById(R.id.background), 150)
@@ -548,16 +596,14 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         }
         val applySort = { type: Int ->
             SearchPreferences(this).setValue(type)
-            val filtList = if (type == 2) ArrayList(list).apply { sortBy { it.element } } else list
             Anim.fadeOutAnim(findViewById(R.id.filter_box), 150)
             Anim.fadeOutAnim(findViewById(R.id.background), 150)
             setBackInterceptionEnabled(anyOverlayOpen())
-            mAdapter.filterList(filtList)
-            recyclerView.adapter = ElementAdapter(filtList, this, this)
+            showSearchResults()
         }
-        findViewById<View>(R.id.elmt_numb_btn2).setOnClickListener { applySort(0) }
-        findViewById<View>(R.id.electro_btn).setOnClickListener { applySort(1) }
-        findViewById<View>(R.id.alphabet_btn).setOnClickListener { applySort(2) }
+        findViewById<View>(R.id.elmt_numb_btn2).setOnClickListener { applySort(ElementSearch.BY_NUMBER) }
+        findViewById<View>(R.id.electro_btn).setOnClickListener { applySort(ElementSearch.BY_ELECTRONEGATIVITY) }
+        findViewById<View>(R.id.alphabet_btn).setOnClickListener { applySort(ElementSearch.BY_NAME) }
     }
 
     override fun onResume() {
@@ -571,7 +617,7 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
             if (it.getBooleanExtra("show_flashcard_results", false)) {
                 it.removeExtra("show_flashcard_results")
                 pendingEntrySource = AnalyticsSource.FLASHCARD_RESULTS
-                findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_learn
+                findViewById<NavigationBarView>(R.id.bottom_nav).selectedItemId = R.id.nav_learn
                 // Give it a tiny bit of time for the fragment to be swapped in if needed
                 Handler(Looper.getMainLooper()).postDelayed({
                     (supportFragmentManager.findFragmentByTag("learn") as? LearnFragment)?.handleGameResults(it)
@@ -588,7 +634,7 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
             // onResume checks this same intent next, and would count the game a second time.
             intent.removeExtra("show_flashcard_results")
             pendingEntrySource = AnalyticsSource.FLASHCARD_RESULTS
-            findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_learn
+            findViewById<NavigationBarView>(R.id.bottom_nav).selectedItemId = R.id.nav_learn
             // The fragment might already be active or being created
             Handler(Looper.getMainLooper()).postDelayed({
                 (supportFragmentManager.findFragmentByTag("learn") as? LearnFragment)?.handleGameResults(intent)
@@ -599,7 +645,7 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
     private fun handleProIntent(intent: Intent?) {
         if (intent?.getBooleanExtra("show_pro", false) == true) {
             pendingEntrySource = AnalyticsSource.PRO_INTENT
-            findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_pro
+            findViewById<NavigationBarView>(R.id.bottom_nav).selectedItemId = R.id.nav_pro
         }
     }
 
@@ -610,8 +656,10 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
         topBar?.requestLayout()
         
         val bottomNav = findViewById<View>(R.id.bottom_nav)
-        bottomNav?.setPadding(0, 0, 0, bottom)
-        findViewById<View>(R.id.logo_area)?.setPadding(left, 0, 0, 0)
+        bottomNav?.setPadding(0, if (bottomNav is NavigationRailView) top else 0, 0, bottom)
+        for ((id, margin) in railFabMargins) {
+            findViewById<View>(id).updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = margin + bottom }
+        }
 
         // Search Layout Insets
         val searchTopBar = findViewById<View>(R.id.common_title_back_search)
@@ -680,7 +728,29 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
             }
             "OPEN_TABLE" -> {
                 pendingEntrySource = AnalyticsSource.WIDGET
-                findViewById<BottomNavigationView>(R.id.bottom_nav)?.selectedItemId = R.id.nav_home
+                findViewById<NavigationBarView>(R.id.bottom_nav)?.selectedItemId = R.id.nav_home
+            }
+            "OPEN_LEARN" -> {
+                pendingEntrySource = AnalyticsSource.WIDGET
+                findViewById<NavigationBarView>(R.id.bottom_nav)?.selectedItemId = R.id.nav_learn
+                intent.getStringExtra(GuideActivity.EXTRA_ENTRY_ID)?.let {
+                    startActivity(Intent(this, GuideActivity::class.java).putExtra(GuideActivity.EXTRA_ENTRY_ID, it))
+                }
+            }
+            // One of the games, or where Practice says when the next life comes for someone who has none left.
+            "OPEN_GAME" -> {
+                pendingEntrySource = AnalyticsSource.WIDGET
+                findViewById<NavigationBarView>(R.id.bottom_nav)?.selectedItemId = R.id.nav_learn
+                com.jlindemann.science.util.LivesManager.refillLivesIfNeeded(this)
+                if (com.jlindemann.science.util.LivesManager.getLives(this) > 0) {
+                    startActivity(
+                        Intent(this, LearningGamesActivity::class.java)
+                            .putExtra("difficulty", com.jlindemann.science.utils.GameStats.difficulty(this))
+                            .putExtra("category", intent.getStringExtra("category"))
+                    )
+                } else {
+                    intent.putExtra("show_flashcard_results", true)
+                }
             }
             "OPEN_QUIZ" -> {
                 startActivity(Intent(this, LearningGamesActivity::class.java))
@@ -701,7 +771,7 @@ class MainActivity : TableExtension(), ElementAdapter.OnElementClickListener2 {
 
     fun updateVersionBadge() {
         val versionBadge = findViewById<TextView>(R.id.version_badge) ?: return
-        val bottomNav = findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_nav)
+        val bottomNav = findViewById<NavigationBarView>(R.id.bottom_nav)
         val isUltimate = com.jlindemann.science.utils.EntitlementManager.hasUltimate(this)
         val isProPlus = com.jlindemann.science.utils.EntitlementManager.isProPlus(this)
         val isPro = com.jlindemann.science.utils.EntitlementManager.hasAnyPro(this)

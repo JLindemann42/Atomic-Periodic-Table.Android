@@ -33,7 +33,9 @@ import java.util.Locale
 class FollowUps(
     private val store: KnowledgeStore,
     private val answers: (String) -> QueryPlan?,
-    private val name: (ElementKey) -> String
+    private val name: (ElementKey) -> String,
+    /** The questions to ask after an explanation, by its key. */
+    private val nextQuestions: (String) -> List<String> = { emptyList() }
 ) {
 
     /** Up to [limit] chips for the answer [plan] produced, most specific first. */
@@ -82,6 +84,8 @@ class FollowUps(
             Intent.AGGREGATE ->
                 if (plan.filters.isEmpty() || plan.aggregation == Aggregation.COUNT) emptyList()
                 else listOf(strings.get(R.string.ai_follow_count))
+            // An explanation names the ones to read next.
+            Intent.DATASET_LOOKUP, Intent.EXPLANATION -> plan.literal?.let(nextQuestions).orEmpty()
             else -> emptyList()
         }
     }
@@ -148,7 +152,9 @@ class FollowUps(
 
         /** The same question: the same reading of the same elements and fields. */
         fun asksTheSame(next: QueryPlan, previous: QueryPlan): Boolean =
-            next.intent == previous.intent && next.elementKeys == previous.elementKeys &&
+            next.intent == previous.intent &&
+                    ((next.intent != Intent.EXPLANATION && next.intent != Intent.DATASET_LOOKUP) || next.literal == previous.literal) &&
+                    next.elementKeys == previous.elementKeys &&
                     next.fieldIds == previous.fieldIds && next.filters == previous.filters &&
                     next.sortDescending == previous.sortDescending && next.targetUnit == previous.targetUnit &&
                     next.showSteps == previous.showSteps

@@ -42,7 +42,7 @@ flowchart TD
     LD --> ENG["AiEngine.answer(query, state)"]
 
     subgraph Engine["Structured engine"]
-        ENG --> CS[ClauseSplitter<br/>split compound questions]
+        ENG --> CS[ClauseSplitter<br/>take questions apart]
         CS --> QP["QueryPlanner.plan()"]
 
         subgraph NLU["NLU"]
@@ -53,12 +53,13 @@ flowchart TD
 
         QP --> PLAN{{QueryPlan<br/>Intent + confidence}}
         PLAN -->|below threshold| DECLINE[return null]
-        PLAN --> QE["QueryExecutor.execute()"]
+        PLAN --> PARTS[QuestionParts<br/>one plan per thing asked]
+        PARTS --> QE["QueryExecutor.execute()"]
         QE --> ENT[Entitlements gate]
         ENT --> RES{{ExecutionResult<br/>typed}}
         RES --> AC["AnswerComposer.compose()"]
         AC --> CARD[CardSelector]
-        AC --> OUT[ComposedAnswer<br/>text + actions + card]
+        AC --> OUT[ComposedAnswer<br/>text + actions + cards]
     end
 
     DECLINE --> HND[ai/chat handlers<br/>overview, more, quiz, reactions,<br/>similarity, narrative, app, greeting]
@@ -79,9 +80,12 @@ roadmap 1.4) judges the message's words, and element names decide a one-word
 message and break a near-tie. A language switches the response language for that
 message only when it clearly beats the one in play; otherwise the current one stays.
 
-**3 — Clause splitting.** `ClauseSplitter` splits genuinely compound questions
-("density of gold and how does it compare to lead") — but only when the tail
-reads as its own question, not on every conjunction.
+**3 — Taking a message apart.** Several things can be asked at once. `ClauseSplitter`
+splits sentences, and clauses that read as questions of their own ("density of gold
+and how does it compare to lead") — not on every conjunction. `ChatOrchestrator`
+answers each question of a message under its own heading; `AiEngine` joins what it
+can answer itself. After planning, `QuestionParts` spreads one plan over everything
+the question names ("the density of gold and the melting point of iron").
 
 **4 — Planning.** `QueryPlanner` — the largest file in the subsystem at ~1,640
 lines — runs an ordered cascade of guards and produces a `QueryPlan`: an

@@ -18,9 +18,11 @@ import android.text.style.TypefaceSpan
 import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.jlindemann.science.ai.chat.ElementTile
 import com.jlindemann.science.ai.chat.QuizVerdict
 import com.jlindemann.science.ai.chat.QuizView
 import com.jlindemann.science.ai.chat.RichReplyCodec
@@ -29,20 +31,24 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import androidx.cardview.widget.CardView
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.jlindemann.science.R
+import com.jlindemann.science.ai.cards.AnswerLayout
+import com.jlindemann.science.ai.cards.ChatCard
 import com.jlindemann.science.ai.cards.ChatCardCodec
 import com.jlindemann.science.ai.cards.ChatCardKind
+import com.jlindemann.science.ai.cards.Superscripts
 import com.jlindemann.science.ai.compose.ChatAction
 import com.jlindemann.science.ai.compose.ChatActionCodec
 import com.jlindemann.science.model.ChatMessage
 import com.jlindemann.science.utils.AnalyticsEvent
 import com.jlindemann.science.utils.AnalyticsHelper
 import com.jlindemann.science.utils.AnalyticsParam
+import com.jlindemann.science.utils.SharedPiece
 import com.jlindemann.science.views.ProCardGate
 
 class ChatMessageAdapter(
@@ -69,10 +75,10 @@ class ChatMessageAdapter(
     /** Sends the user to the PRO page. Null renders the lock without a button. */
     private val onUpgrade: (() -> Unit)? = null,
     /**
-     * Shares an answer as an image (roadmap 2.10), with the answer as shown and its card when the
-     * card may be shared: null for none, and for a locked one. Null hides the share button.
+     * Shares an answer as an image (roadmap 2.10), with the answer as shown and those of its cards
+     * that may be shared: not a locked one. Null hides the share button.
      */
-    private val onShare: ((message: ChatMessage, shown: CharSequence, card: View?) -> Unit)? = null,
+    private val onShare: ((message: ChatMessage, shown: List<SharedPiece>) -> Unit)? = null,
     /** Sends a tapped quiz answer as the user's reply. Null leaves the answer buttons disabled. */
     private val onQuizPick: ((String) -> Unit)? = null
 ) : RecyclerView.Adapter<ChatMessageAdapter.ChatViewHolder>() {
@@ -112,10 +118,8 @@ class ChatMessageAdapter(
         private val aiGlow: View = itemView.findViewById(R.id.aiMessageGlow)
         private val aiActions: ChipGroup = itemView.findViewById(R.id.aiMessageActions)
         private val shareButton: View = itemView.findViewById(R.id.aiShareButton)
-        private val cardContainer: FrameLayout = itemView.findViewById(R.id.aiMessageCardContainer)
-        private val cardHost: FrameLayout = itemView.findViewById(R.id.aiMessageCardHost)
-        private val proOverlay: View = itemView.findViewById(R.id.aiCardProOverlay)
-        private val proScrim: View = itemView.findViewById(R.id.aiCardProScrim)
+        private val pieces: LinearLayout = itemView.findViewById(R.id.aiAnswerPieces)
+        private val cardContainer: MaterialCardView = itemView.findViewById(R.id.aiMessageCardContainer)
         private val quizVerdict: TextView = itemView.findViewById(R.id.aiQuizVerdict)
         private val quizCard: View = itemView.findViewById(R.id.aiQuizCard)
         private val quizProgressLabel: TextView = itemView.findViewById(R.id.aiQuizProgressLabel)
@@ -130,12 +134,24 @@ class ChatMessageAdapter(
         private val quizResultTitle: TextView = itemView.findViewById(R.id.aiQuizResultTitle)
         private val quizResultXp: TextView = itemView.findViewById(R.id.aiQuizResultXp)
         private val tileRoot: View = itemView.findViewById(R.id.aiElementTile)
-        private val tileSquare: View = itemView.findViewById(R.id.aiTileSquare)
-        private val tileNumber: TextView = itemView.findViewById(R.id.aiTileNumber)
-        private val tileSymbol: TextView = itemView.findViewById(R.id.aiTileSymbol)
-        private val tileName: TextView = itemView.findViewById(R.id.aiTileName)
-        private val tileSeries: TextView = itemView.findViewById(R.id.aiTileSeries)
-        private val tileFacts: TextView = itemView.findViewById(R.id.aiTileFacts)
+
+        /** The drawings in [pieces], to let go of when the row is reused. */
+        private val drawings = ArrayList<View>()
+
+        /**
+         * What the quiz, the element tile and the drawings lie on: the panel's surface with a little
+         * of the accent, so it follows the user's palette in light and in dark. The theme's own
+         * container colours are a flat grey, or missing before Android 12.
+         */
+        private val cardColour: Int = MaterialColors.layer(
+            MaterialColors.getColor(itemView, com.google.android.material.R.attr.colorSurface),
+            MaterialColors.getColor(itemView, androidx.appcompat.R.attr.colorPrimary),
+            CARD_TINT
+        )
+
+        init {
+            (quizCard as MaterialCardView).setCardBackgroundColor(cardColour)
+        }
 
         // Held so they can be cancelled. Previously both ran forever on a view that was then
         // recycled onto a different message, so a long conversation accumulated animators that
@@ -159,18 +175,30 @@ class ChatMessageAdapter(
             // With a quiz card the question, its answers and the verdict are drawn; the text keeps
             // only what is said before them.
             val shown = if (quiz != null) quiz.lead else message.text
-            aiMessageText.text = formatMarkdown(shown)
-            aiMessageText.visibility = if (shown.isBlank()) View.GONE else View.VISIBLE
+            val several = isLaidOut(message)
+            clearPieces()
+            pieces.visibility = if (several) View.VISIBLE else View.GONE
+            aiMessageText.text = if (several) "" else formatMarkdown(Superscripts.raise(shown))
+            aiMessageText.visibility = if (several || shown.isBlank()) View.GONE else View.VISIBLE
             bindQuiz(message, quiz)
-            bindTile(message)
-            bindActions(message)
-            val shareableCard = bindCard(message)
+            val tile = if (several) null else RichReplyCodec.decodeTile(message.tile)
+            tileRoot.visibility = if (tile == null) View.GONE else View.VISIBLE
+            tile?.let { bindTile(tileRoot, it) }
+            val shareable = if (several) {
+                cardContainer.visibility = View.GONE
+                bindPieces(message)
+            } else {
+                val card = cardKind?.let { ChatCardCodec.decode(message.cards) }
+                val drawn = card != null && cardView != null && bindCard(cardContainer, cardView, card, message)
+                cardContainer.visibility = if (drawn) View.VISIBLE else View.GONE
+                listOf(SharedPiece(aiMessageText.text, if (drawn && isProPlusUser()) listOf(cardContainer) else emptyList()))
+            }
             // Only an answer to a question: the greeting has nothing to share.
             val answersAQuestion = messages.getOrNull(bindingAdapterPosition - 1)?.isFromUser == true
-            shareButton.visibility = if (onShare != null && answersAQuestion) View.VISIBLE else View.GONE
+            // And not a quiz: its picture would give the answers away without the buttons.
+            bindActions(message, shareable = onShare != null && answersAQuestion && quiz == null)
             shareButton.setOnClickListener {
-                val text = if (quiz != null) formatMarkdown(message.text) else aiMessageText.text
-                onShare?.invoke(message, text, if (shareableCard) cardHost else null)
+                onShare?.invoke(message, shareable)
             }
 
             if (animated.add(message.id)) animateEntrance(aiRoot, aiMascotIcon)
@@ -179,28 +207,108 @@ class ChatMessageAdapter(
         }
 
         /**
-         * Fill the card this holder was created for.
-         *
-         * The view type already guarantees the inflated card matches the message's kind, so there is
-         * no "hide the other seven" branch here — RecyclerView pools per view type.
-         *
-         * @return whether a card is shown unlocked, and so may be shared
+         * An answer with several visuals, in the order it is read (see [AnswerLayout]): its text cut
+         * where they stand, with the tiles and the cards in those places. Several cards in one place
+         * are a row that scrolls sideways.
          */
-        private fun bindCard(message: ChatMessage): Boolean {
-            val card = cardKind?.let { ChatCardCodec.decode(message.cards) }
-            val view = cardView
-            val bound = card != null && view != null && cardBinder?.bind(view, card) == true
-            cardContainer.visibility = if (bound) View.VISIBLE else View.GONE
-            if (!bound) {
+        private fun bindPieces(message: ChatMessage): List<SharedPiece> {
+            val inflater = LayoutInflater.from(itemView.context)
+            val unlocked = isProPlusUser()
+            var upsell = true
+            return AnswerLayout.layOut(
+                message.text, ChatCardCodec.decodeAll(message.cards), RichReplyCodec.decodeTiles(message.tile)
+            ).map { piece ->
+                var text: CharSequence = ""
+                if (piece.text.isNotEmpty()) {
+                    val view = inflater.inflate(R.layout.chat_answer_text, pieces, false) as TextView
+                    text = formatMarkdown(Superscripts.raise(piece.text))
+                    view.text = text
+                    pieces.addView(view)
+                }
+                for (tile in piece.tiles) {
+                    val view = inflater.inflate(R.layout.chat_answer_tile, pieces, false)
+                    bindTile(view, tile)
+                    view.visibility = View.VISIBLE
+                    pieces.addView(view)
+                }
+                val cards = piece.cards.mapNotNull { card ->
+                    val container = inflater.inflate(R.layout.chat_answer_card, pieces, false) as MaterialCardView
+                    val drawing = inflater.inflate(layoutFor(card.kind), container.findViewById<FrameLayout>(R.id.aiMessageCardHost), true)
+                    if (!bindCard(container, drawing, card, message, upsell)) return@mapNotNull null
+                    upsell = false
+                    drawings.add(drawing)
+                    container.visibility = View.VISIBLE
+                    container
+                }
+                if (cards.size == 1) {
+                    (cards[0].layoutParams as ViewGroup.MarginLayoutParams).width = cardContainer.layoutParams.width
+                    pieces.addView(cards[0])
+                } else if (cards.isNotEmpty()) {
+                    pieces.addView(rowOf(cards))
+                }
+                SharedPiece(text, if (unlocked) cards else emptyList())
+            }
+        }
+
+        /** Cards side by side, sharing the width while they fit and scrolling when they do not. */
+        private fun rowOf(cards: List<MaterialCardView>): View {
+            val room = cardContainer.layoutParams.width
+            val gap = dp(8f).toInt()
+            val shared = (room - gap * (cards.size - 1)) / cards.size
+            // The next card shows that there is more.
+            val width = maxOf(shared, minOf(dp(ROW_CARD_DP).toInt(), (room * ROW_CARD_SHARE).toInt()))
+            val row = LinearLayout(itemView.context)
+            for ((i, card) in cards.withIndex()) {
+                row.addView(card, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                    if (i > 0) marginStart = gap
+                })
+            }
+            return HorizontalScrollView(itemView.context).apply {
+                isHorizontalScrollBarEnabled = false
+                isHorizontalFadingEdgeEnabled = true
+                setFadingEdgeLength(dp(24f).toInt())
+                addView(row)
+                layoutParams = LinearLayout.LayoutParams(room, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(dp(4f).toInt(), dp(6f).toInt(), dp(4f).toInt(), dp(8f).toInt())
+                }
+            }
+        }
+
+        private fun clearPieces() {
+            drawings.forEach { cardBinder?.unbind(it) }
+            drawings.clear()
+            pieces.removeAllViews()
+        }
+
+        /**
+         * Fill [container] with [card], drawn in [view].
+         *
+         * @param upsell whether the lock says what unlocks the card; the first of an answer does
+         * @return false when the card cannot be drawn
+         */
+        private fun bindCard(
+            container: MaterialCardView, view: View, card: ChatCard, message: ChatMessage, upsell: Boolean = true
+        ): Boolean {
+            val proOverlay = container.findViewById<View>(R.id.aiCardProOverlay)
+            if (cardBinder?.bind(view, card) != true) {
                 proOverlay.visibility = View.GONE
                 ProCardGate.apply(view, locked = false)
                 return false
+            }
+            container.setCardBackgroundColor(cardColour)
+            container.findViewById<TextView>(R.id.aiCardTitle).text = card.title
+            val subtitle = cardBinder.subtitle(card)
+            container.findViewById<TextView>(R.id.aiCardSubtitle).apply {
+                text = subtitle
+                visibility = if (subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
             }
 
             // The card is bound either way and only obscured, so unlocking is a one-frame change
             // with no re-bind. The answer's text is never gated — only the visual is.
             val locked = !isProPlusUser()
             ProCardGate.apply(view, locked)
+            // Room for the lock and its button over a drawing that is lower than they are.
+            view.minimumHeight = if (locked) dp(LOCKED_HEIGHT_DP).toInt() else 0
             proOverlay.visibility = if (locked) View.VISIBLE else View.GONE
             if (locked) {
                 if (lockedCardReported.add(message.id)) {
@@ -210,41 +318,52 @@ class ChatMessageAdapter(
                         AnalyticsParam.CARD_KIND to card.kind.name
                     )
                 }
-                proScrim.visibility = if (ProCardGate.needsScrim()) View.VISIBLE else View.GONE
-                proScrim.alpha = ProCardGate.SCRIM_ALPHA
+                // The card's own colour over the drawing: a dark spectrum hid the lock and its text.
+                container.findViewById<View>(R.id.aiCardProScrim).apply {
+                    setBackgroundColor(cardColour)
+                    visibility = View.VISIBLE
+                    alpha = if (ProCardGate.needsScrim()) ProCardGate.SCRIM_ALPHA else ProCardGate.BLURRED_SCRIM_ALPHA
+                }
                 // Swallow taps on the card itself so a locked visual cannot be interacted with.
                 proOverlay.setOnClickListener { onUpgrade?.invoke() }
-                itemView.findViewById<View>(R.id.aiCardProButton)?.apply {
-                    visibility = if (onUpgrade == null) View.GONE else View.VISIBLE
+                container.findViewById<View>(R.id.aiCardProText).visibility = if (upsell) View.VISIBLE else View.GONE
+                container.findViewById<View>(R.id.aiCardProButton).apply {
+                    visibility = if (onUpgrade == null || !upsell) View.GONE else View.VISIBLE
                     setOnClickListener { onUpgrade?.invoke() }
                 }
             }
-            return !locked
+            return true
         }
 
-        /** Render the answer's sources as tappable chips, or hide the group when there are none. */
-        private fun bindActions(message: ChatMessage) {
-            aiActions.removeAllViews()
+        /** The answer's sources as outlined buttons, and the share button after them on the same row. */
+        private fun bindActions(message: ChatMessage, shareable: Boolean) {
+            aiActions.removeViews(0, aiActions.indexOfChild(shareButton))
             val actions = if (onAction == null) emptyList() else ChatActionCodec.decode(message.actions)
-            if (actions.isEmpty()) {
-                aiActions.visibility = View.GONE
-                return
-            }
-            aiActions.visibility = View.VISIBLE
-            val context = aiActions.context
+            shareButton.visibility = if (shareable) View.VISIBLE else View.GONE
+            aiActions.visibility = if (actions.isEmpty() && !shareable) View.GONE else View.VISIBLE
+            val accent = MaterialColors.getColor(aiActions, androidx.appcompat.R.attr.colorPrimary)
             for (action in actions) {
-                val chip = Chip(context).apply {
+                val button = MaterialButton(
+                    itemView.context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+                ).apply {
                     text = action.label
-                    isCheckable = false
-                    isClickable = true
-                    textSize = 12f
-                    chipBackgroundColor = null
-                    setChipBackgroundColorResource(android.R.color.transparent)
-                    chipStrokeWidth = 1f
-                    setEnsureMinTouchTargetSize(false)
+                    isAllCaps = false
+                    textSize = 13f
+                    maxLines = 1
+                    insetTop = 0
+                    insetBottom = 0
+                    minWidth = 0
+                    minimumWidth = 0
+                    minHeight = 0
+                    minimumHeight = 0
+                    setPadding(dp(14f).toInt(), 0, dp(14f).toInt(), 0)
+                    cornerRadius = dp(19f).toInt()
+                    setTextColor(accent)
+                    strokeColor = ColorStateList.valueOf(accent)
+                    layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38f).toInt())
                     setOnClickListener { onAction?.invoke(action) }
                 }
-                aiActions.addView(chip)
+                aiActions.addView(button, aiActions.indexOfChild(shareButton))
             }
         }
 
@@ -262,6 +381,7 @@ class ChatMessageAdapter(
             // Clear the blur before the row is reused; a pooled view would otherwise carry it onto
             // an unlocked card.
             ProCardGate.apply(cardView, locked = false)
+            clearPieces()
         }
 
         // ---- Quiz card ---------------------------------------------------------------------
@@ -409,32 +529,26 @@ class ChatMessageAdapter(
         // ---- Element tile --------------------------------------------------------------------
 
         /** The overview's element as a periodic-table tile in its series colour; tapping opens it. */
-        private fun bindTile(message: ChatMessage) {
-            val tile = RichReplyCodec.decodeTile(message.tile)
-            if (tile == null) {
-                tileRoot.visibility = View.GONE
-                return
+        private fun bindTile(root: View, tile: ElementTile) {
+            val colour = ContextCompat.getColor(itemView.context, seriesColour(tile.series))
+            root.findViewById<View>(R.id.aiTileSquare).background = pill(colour, dp(14f))
+            root.findViewById<TextView>(R.id.aiTileNumber).text = tile.atomicNumber.toString()
+            root.findViewById<TextView>(R.id.aiTileSymbol).text = tile.symbol
+            root.findViewById<TextView>(R.id.aiTileName).text = tile.name
+            root.findViewById<TextView>(R.id.aiTileSeries).apply {
+                text = tile.seriesLabel
+                visibility = if (tile.seriesLabel.isBlank()) View.GONE else View.VISIBLE
+                background = pill(colour, dp(10f))
             }
-            val context = itemView.context
-            val colour = ContextCompat.getColor(context, seriesColour(tile.series))
-            tileRoot.visibility = View.VISIBLE
-            tileSquare.background = pill(colour, dp(14f))
-            tileNumber.text = tile.atomicNumber.toString()
-            tileSymbol.text = tile.symbol
-            tileName.text = tile.name
-            tileSeries.text = tile.seriesLabel
-            tileSeries.visibility = if (tile.seriesLabel.isBlank()) View.GONE else View.VISIBLE
-            tileSeries.background = pill(colour, dp(10f))
-            tileFacts.text = tile.facts.joinToString(" · ")
-            tileFacts.visibility = if (tile.facts.isEmpty()) View.GONE else View.VISIBLE
-            tileRoot.background = pill(
-                MaterialColors.getColor(tileRoot, com.google.android.material.R.attr.colorSurfaceContainerHigh),
-                dp(18f)
-            )
-            tileRoot.setOnClickListener {
+            root.findViewById<TextView>(R.id.aiTileFacts).apply {
+                text = tile.facts.joinToString(" · ")
+                visibility = if (tile.facts.isEmpty()) View.GONE else View.VISIBLE
+            }
+            root.background = pill(cardColour, dp(18f))
+            root.setOnClickListener {
                 onAction?.invoke(ChatAction(tile.name, DeepLinkTarget.ELEMENT_INFO, mapOf("key" to tile.key)))
             }
-            tileRoot.isClickable = onAction != null
+            root.isClickable = onAction != null
         }
 
         private fun seriesColour(series: String): Int = when (series) {
@@ -617,7 +731,8 @@ class ChatMessageAdapter(
     }
 
     /**
-     * User rows, plain AI rows and one type per card kind.
+     * User rows, plain AI rows, one type per card kind, and answers with several visuals, which are
+     * put together on every bind.
      *
      * Encoding the kind in the view type is what lets the card be inflated once, when the holder is
      * created, instead of on every bind while scrolling. RecyclerView pools per type, so a holder
@@ -626,6 +741,7 @@ class ChatMessageAdapter(
     override fun getItemViewType(position: Int): Int {
         val message = messages[position]
         if (message.isFromUser) return TYPE_USER
+        if (isLaidOut(message)) return TYPE_AI_PIECES
         val kind = ChatCardCodec.kindOf(message.cards) ?: return TYPE_AI_PLAIN
         return TYPE_AI_CARD_BASE + kind.ordinal
     }
@@ -637,7 +753,24 @@ class ChatMessageAdapter(
         val cardView = kind?.let { layoutFor(it) }?.let { layout ->
             inflater.inflate(layout, view.findViewById<FrameLayout>(R.id.aiMessageCardHost), true)
         }
+        if (cardView != null || viewType == TYPE_AI_PIECES) fitCard(view, parent)
         return ChatViewHolder(view, kind, cardView)
+    }
+
+    /**
+     * Give the card the width of the conversation: nine tenths of it, where an answer ends, and no
+     * more than a chart gains from on a tablet. An explicit width, because the answer around it wraps
+     * its content.
+     */
+    private fun fitCard(row: View, parent: ViewGroup) {
+        val card = row.findViewById<View>(R.id.aiMessageCardContainer)
+        val density = parent.resources.displayMetrics.density
+        val margins = card.layoutParams as ViewGroup.MarginLayoutParams
+        // The guideline that ends an answer counts from inside the row's own padding.
+        val inside = parent.width - parent.paddingLeft - parent.paddingRight - row.paddingLeft - row.paddingRight
+        val room = inside * ANSWER_SHARE - margins.leftMargin - margins.rightMargin
+        // Before the list is laid out its width is unknown, and the layout's own width stands.
+        if (room > 0) margins.width = room.toInt().coerceAtMost((MAX_CARD_DP * density).toInt())
     }
 
     override fun onBindViewHolder(holder: ChatViewHolder, position: Int) {
@@ -650,6 +783,10 @@ class ChatMessageAdapter(
     }
 
     override fun getItemCount() = messages.size
+
+    /** Whether the visuals of [message] have places in its text, or are several. */
+    private fun isLaidOut(message: ChatMessage): Boolean = message.quiz == null &&
+            (ChatCardCodec.isLaidOut(message.cards) || RichReplyCodec.decodeTiles(message.tile).any { it.at != null })
 
     private fun kindForViewType(viewType: Int): ChatCardKind? {
         if (viewType < TYPE_AI_CARD_BASE) return null
@@ -672,7 +809,8 @@ class ChatMessageAdapter(
     private companion object {
         const val TYPE_USER = 0
         const val TYPE_AI_PLAIN = 1
-        const val TYPE_AI_CARD_BASE = 2
+        const val TYPE_AI_PIECES = 2
+        const val TYPE_AI_CARD_BASE = 3
 
         /** Right and wrong in a quiz: readable on both the light and the dark surface. */
         const val RIGHT_COLOUR = 0xFF2E9E4F.toInt()
@@ -680,6 +818,18 @@ class ChatMessageAdapter(
 
         /** How long a new quiz card ignores taps, so one tap cannot answer two questions. */
         const val QUIZ_TAP_GUARD_MS = 600L
+
+        /** Where `guideline` in the row's layout ends an answer. */
+        const val ANSWER_SHARE = 0.9f
+        const val MAX_CARD_DP = 420
+        const val LOCKED_HEIGHT_DP = 124f
+
+        /** The widest a card in a row gets before the row scrolls, and how much of the row it takes at most. */
+        const val ROW_CARD_DP = 280f
+        const val ROW_CARD_SHARE = 0.84f
+
+        /** How much of the accent colour is in the surface of a card. */
+        const val CARD_TINT = 0.08f
 
         /** Suffix in [animated] for a score ring whose fill has already been animated. */
         const val RING = "#ring"

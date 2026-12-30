@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
 import com.jlindemann.science.model.SolubilityColumn
+import com.jlindemann.science.model.SolubilityData
 
 class SolubilityAdapter(private val columns: List<SolubilityColumn>) :
     RecyclerView.Adapter<SolubilityAdapter.ColumnViewHolder>() {
@@ -30,13 +31,13 @@ class SolubilityAdapter(private val columns: List<SolubilityColumn>) :
         private val cellsContainer: LinearLayout = itemView.findViewById(R.id.cells_container)
 
         fun bind(column: SolubilityColumn) {
-            header.text = column.cation
+            header.text = SolubilityData.label(column.cation)
             cellsContainer.removeAllViews()
             
             val inflater = LayoutInflater.from(itemView.context)
             for (value in column.values) {
                 val cellView = inflater.inflate(R.layout.item_solubility_cell, cellsContainer, false) as TextView
-                cellView.text = value
+                cellView.text = if (value == "---") "-" else value
                 applyCellStyle(cellView, value)
                 cellsContainer.addView(cellView)
             }

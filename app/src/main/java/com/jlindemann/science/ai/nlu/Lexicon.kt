@@ -1182,7 +1182,9 @@ object Lexicon {
         "mole", "moles", "mol", "avogadro", "atoms in", "particles",
         "molekyler", "teilchen", "moles", "molecole", "मोल", "مول", "摩尔", "阿伏伽德罗",
         // Plurals the languages actually write: Italian "2 moli di carbonio", Portuguese "2 mols".
-        "moli", "mols", "mole di", "atomi in", "atomos em", "atome in"
+        "moli", "mols", "mole di", "atomi in", "atomos em", "atome in",
+        // "How many atoms are in 12 g of carbon" says no mole at all.
+        "atoms are in", "atoms are there in", "molecules are in", "molecules are there in", "atomer finns", "atomer i", "atomer ar det i"
     )
 
     /**
@@ -1324,12 +1326,19 @@ object Lexicon {
         "oplosbaarheid", "natutunaw", "घुलनशील", "घुलनशीलता", "حل پذیر", "溶解", "可溶", "难溶", "不溶"
     )
 
+    /** What a mole question says when it asks for a mass rather than a count. */
+    val MASS_WORDS = listOf(
+        "mass", "gram", "grams", "weigh", "weight", "massa", "vikt", "vager", "gewicht", "masse", "gramm",
+        "gramos", "gramas", "grammes", "grammi", "peso", "poids", "gramme", "timbang", "द्रव्यमान", "ग्राम",
+        "وزن", "گرام", "质量", "克"
+    )
+
     /** Openers marking a question as asking for an explanation rather than a value. */
     val WHY_WORDS = listOf(
         "why", "how come", "explain", "reason",
         "varfor", "forklara", "warum", "wieso", "erklare",
         "por que", "porque", "explica", "pourquoi", "explique",
-        "perche", "spiega", "por que", "explique", "hoekom", "verduidelik",
+        "perche", "spiega", "por que", "explique", "hoekom", "waarom", "verduidelik",
         "bakit", "ipaliwanag", "क्यों", "समझाओ", "کیوں", "وضاحت", "为什么", "解释"
     )
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's navigation on tablets, unfolded foldables and phones on their side: beside the page, where there is room,
+     rather than below it, where there isn't. The limit is also in WideScreen.RAIL_FROM. -->
+<com.google.android.material.navigationrail.NavigationRailView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.NavigationRailView"
+    android:id="@+id/bottom_nav"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurfaceVariant"
+    app:itemIconTint="@color/nav_item_selector"
+    app:itemRippleColor="?attr/colorControlHighlight"
+    app:itemTextColor="@color/nav_text_selector"
+    app:labelVisibilityMode="labeled"
+    app:layout_constraintStart_toStartOf="parent"
+    app:menu="@menu/bottom_nav_menu"
+    app:menuGravity="center"
+    app:paddingBottomSystemWindowInsets="false"
+    app:paddingStartSystemWindowInsets="false"
+    app:paddingTopSystemWindowInsets="false" />

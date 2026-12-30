@@ -14,7 +14,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.button.MaterialButton
@@ -30,6 +29,7 @@ import com.jlindemann.science.preferences.ElementSendAndLoad
 import com.jlindemann.science.preferences.MostUsedPreference
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.UnifiedTitleBarController
+import com.jlindemann.science.utils.WideScreen
 import java.util.*
 import kotlin.collections.ArrayList
 
@@ -102,7 +102,7 @@ class AlloyActivity : BaseActivity(), AlloyAdapter.OnAlloyClickListener {
         setBackInterceptionEnabled(false)
 
         val recyclerView = findViewById<RecyclerView>(R.id.alloy_view)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val item = ArrayList<Alloy>()
         AlloyModel.getList(item)
 

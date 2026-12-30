@@ -6,23 +6,36 @@ nav_order: 6
 
 # Chat cards
 
-Package: `ai/cards/` — ten files, plus `adapter/ChatCardBinder.kt` for rendering.
+Package: `ai/cards/`, plus `adapter/ChatCardBinder.kt` for rendering.
 
-A card is the visual attached to an answer: an electron shell diagram beside an
+A card is a visual attached to an answer: an electron shell diagram beside an
 electron configuration, an isotope decay chart beside a half-life.
 
-## The eight kinds
+## Several cards in one answer
+
+An answer about several things has several cards. Each has its place in the text as
+its argument `at`, and `AnswerLayout.layOut` cuts the text there: a card stands after
+the section it belongs to. Cards in one place ("the electron shells of gold and
+silver") are a row that scrolls sideways. A card without a place stands after the
+whole text. `ChatCardCodec.encodeAll` stores them in the field that held one card, in
+a form of which an earlier version reads the first.
+
+`ChatMessageAdapter` has a row type for such answers, which it puts together on every
+bind. An answer with one card and no place keeps the row type of its kind.
+
+## The ten kinds
 
 ```kotlin
 enum class ChatCardKind {
     ELECTRON_SHELL, CRYSTAL_STRUCTURE, EMISSION_SPECTRUM, POISSON_BAND,
-    NFPA_DIAMOND, IONIZATION_SERIES, ISOTOPE_DECAY, ABUNDANCE
+    NFPA_DIAMOND, IONIZATION_SERIES, ISOTOPE_DECAY, ABUNDANCE,
+    TREND_LINE, HEAT_MAP
 }
 ```
 
-Each maps to a custom view already used on the
-[element detail page](../user-guide/element-detail), so a chart looks the same
-in chat as it does on the element page.
+Every kind is drawn the same way as in the other apps' chats: on a card, under
+the element's name and a line that says what the drawing shows, with a legend
+below it.
 
 ## Cards are derived from results, not from text
 
@@ -102,10 +115,23 @@ fun unbind(cardView: View)
 container. `unbind` is required — these are RecyclerView view holders and stale
 state would otherwise leak between rows.
 
-Views used: `ElectronShellView`, `CrystalStructureView`, `PoissonBandView`,
-`IonizationSeriesView`, `IsotopeDecayView`, `AbundanceBarsView`, and
-`NfpaDiamondBinder`. Colours come from `views/ChartPalette.kt` so chat cards and
-element pages match.
+The card's surface, title and subtitle are in `item_chat_message.xml`; the
+drawing is one `card_ai_*.xml` per kind. `ChatCardBinder.subtitle()` names the
+kind, or gives the unit for a trend and a heat map, whose titles already name the
+property. `ChatMessageAdapter.fitCard()` sets the card's width.
+
+The charts extend `views/ChatChartView.kt`:
+
+- sizes are in dp and sp, never raw pixels, which halve on a dense screen;
+- each chart measures its own height from its content;
+- touching a chart shows the value there. A vertical drag still scrolls the chat.
+
+Colours come from `views/ChartPalette.kt`. The signs come from
+`views/ChartMark.kt`, which draws them both in a chart and in its legend
+(`views/ChartLegend.kt`), so the two cannot disagree. Kinds of decay differ in
+shape as well as colour. `ElectronShellView` and `CrystalStructureView` are the
+element page's own views; the hazard diamond is `HazardDiamondView`, in the
+standard's colours, while the element page keeps its smaller themed one.
 
 ## The one network card
 
@@ -145,6 +171,7 @@ that still has to be maintained.
 3. Map it in `CardSelector` by `fieldId` or `FieldCategory`.
 4. Add the view; bind it in `ChatCardBinder`, re-deriving values from
    `KnowledgeStore`.
-5. Use `ChartPalette` for colours.
+5. Extend `ChatChartView`, use `ChartPalette` for colours, and give the card a
+   subtitle and a legend in `ChatCardBinder`.
 6. If it needs the network, respect `ChatCardPolicy.allowNetworkCards`.
 7. Make sure some query reaches it, or `CardReachabilityTest` fails.

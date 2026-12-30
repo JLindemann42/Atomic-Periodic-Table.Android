@@ -1,6 +1,8 @@
 package com.jlindemann.science.model
 
 import com.jlindemann.science.activities.tools.UnitDefinition
+import java.math.BigDecimal
+import java.math.MathContext
 
 /**
  * The app's unit conversion tables, shared by the Unit Conversion tool and the AI agent.
@@ -133,14 +135,27 @@ object UnitCatalog {
         }
     }
 
-    /** Human-readable description of a temperature conversion, shown by the tool. */
+    /** The formula of a temperature conversion, shown by the tool: the same as on the website, and the same in every language. */
     fun temperatureFormula(from: String, to: String): String = when {
-        from == "Celsius" && to == "Fahrenheit" -> "Multiply with 9/5 and add 32"
-        from == "Celsius" && to == "Kelvin" -> "Add 273.15"
-        from == "Fahrenheit" && to == "Celsius" -> "Subtract 32, divide with 5/9"
-        from == "Fahrenheit" && to == "Kelvin" -> "Subtract 32, multiply with 5/9, add 273.15"
-        from == "Kelvin" && to == "Celsius" -> "subtract 273.15"
-        from == "Kelvin" && to == "Fahrenheit" -> "subtract 273.15, multiply with 9/5, add 32"
-        else -> "no conversion"
+        from == "Celsius" && to == "Fahrenheit" -> "(°C × 9/5) + 32"
+        from == "Celsius" && to == "Kelvin" -> "°C + 273.15"
+        from == "Fahrenheit" && to == "Celsius" -> "(°F − 32) × 5/9"
+        from == "Fahrenheit" && to == "Kelvin" -> "(°F − 32) × 5/9 + 273.15"
+        from == "Kelvin" && to == "Celsius" -> "K − 273.15"
+        from == "Kelvin" && to == "Fahrenheit" -> "(K − 273.15) × 9/5 + 32"
+        else -> ""
+    }
+
+    /**
+     * The formula of any other conversion: "Meter ÷ 1000" for metre to kilometre. Null for an
+     * unknown unit. [shownFrom] is the first unit's name as the user reads it.
+     */
+    fun linearFormula(category: String, from: String, to: String, shownFrom: String = from): String? {
+        val units = categories[category] ?: return null
+        val fromDef = units.find { it.name == from } ?: return null
+        val toDef = units.find { it.name == to } ?: return null
+        val divisor = BigDecimal(toDef.factor / fromDef.factor).round(MathContext(12)).stripTrailingZeros()
+        val magnitude = divisor.precision() - divisor.scale() - 1
+        return "$shownFrom ÷ " + if (magnitude in -6..12) divisor.toPlainString() else divisor.toString()
     }
 }

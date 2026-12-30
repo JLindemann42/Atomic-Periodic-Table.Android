@@ -2,11 +2,14 @@ package com.jlindemann.science.model
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 
+/** [title] is the English name, which the synced progress document holds; [nameRes] and [goalRes] are what is shown. */
 data class Achievement(
     val id: Int,
     val title: String,
-    val description: String,
+    @StringRes val nameRes: Int,
+    @StringRes val goalRes: Int,
     var progress: Int,
     val maxProgress: Int
 ) {

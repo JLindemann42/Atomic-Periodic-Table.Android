@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day something was played, in the week of the Learn widget. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/widget_accent"
+        android:pathData="M12,1a11,11 0 1,0 0,22a11,11 0 1,0 0,-22z" />
+    <path
+        android:pathData="M7.5,12.4l3,3l6,-6.4"
+        android:strokeWidth="2"
+        android:strokeColor="@color/widget_on_accent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -89,10 +89,22 @@ class DialogueState {
     }
 
     /**
+     * Record that one answer was about all of [keys], so "which is denser?" and "the second one" reach
+     * every one of them.
+     */
+    fun noteTogether(keys: List<ElementKey>) {
+        if (keys.size < 2) return
+        lastResultKeys = keys
+        val recent = (keys + recentElements.filter { it !in keys }).take(MAX_RECENT)
+        recentElements.clear()
+        recentElements.addAll(recent)
+    }
+
+    /**
      * A detached copy, for speculative planning.
      *
-     * Answering a compound question means planning each clause in turn, with the second
-     * inheriting from the first. If any clause fails the whole attempt is abandoned, so that
+     * Answering a compound question means planning each part in turn, with the second
+     * inheriting from the first. If any part fails the whole attempt is abandoned, so that
      * work has to happen somewhere the real conversation state cannot be corrupted.
      */
     fun copyOf(): DialogueState = DialogueState().also { copy ->
@@ -103,6 +115,8 @@ class DialogueState {
         copy.lastResultKeys = lastResultKeys
         copy.lastTargetUnit = lastTargetUnit
         copy.activeLanguage = activeLanguage
+        copy.shared.addAll(shared)
+        copy.sharedFor = sharedFor
     }
 
     /** Adopt another state's contents, once a speculative attempt has succeeded. */
@@ -114,6 +128,10 @@ class DialogueState {
         lastPlan = other.lastPlan
         lastResultKeys = other.lastResultKeys
         lastTargetUnit = other.lastTargetUnit
+        if (other === this) return
+        shared.clear()
+        shared.addAll(other.shared)
+        sharedFor = other.sharedFor
     }
 
     fun clear() {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Today, not played yet. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M22.00,12.00A10,10 0 0,1 21.56,14.92M20.66,17.00A10,10 0 0,1 18.82,19.31M17.00,20.66A10,10 0 0,1 14.25,21.74M12.00,22.00A10,10 0 0,1 9.08,21.56M7.00,20.66A10,10 0 0,1 4.69,18.82M3.34,17.00A10,10 0 0,1 2.26,14.25M2.00,12.00A10,10 0 0,1 2.44,9.08M3.34,7.00A10,10 0 0,1 5.18,4.69M7.00,3.34A10,10 0 0,1 9.75,2.26M12.00,2.00A10,10 0 0,1 14.92,2.44M17.00,3.34A10,10 0 0,1 19.31,5.18M20.66,7.00A10,10 0 0,1 21.74,9.75"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="1"
+        android:strokeColor="@color/widget_accent"
+        android:strokeLineCap="round" />
+</vector>

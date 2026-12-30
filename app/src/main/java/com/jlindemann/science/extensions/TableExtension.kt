@@ -14,6 +14,7 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.marginStart
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
@@ -47,8 +48,9 @@ abstract class TableExtension : BaseActivity(), View.OnApplyWindowInsetsListener
 
     override fun onApplyWindowInsets(v: View, insets: WindowInsets): WindowInsets {
         Pasteur.info(TAG, "height: ${insets.systemWindowInsetBottom}")
-        onApplySystemInsets(insets.systemWindowInsetTop, insets.systemWindowInsetBottom, insets.systemWindowInsetLeft, insets.systemWindowInsetRight)
-        return insets.consumeSystemWindowInsets()
+        val clear = clearSides(v, WindowInsetsCompat.toWindowInsetsCompat(insets)).toWindowInsets() ?: insets
+        onApplySystemInsets(clear.systemWindowInsetTop, clear.systemWindowInsetBottom, clear.systemWindowInsetLeft, clear.systemWindowInsetRight)
+        return clear.consumeSystemWindowInsets()
     }
     private var elementList = ArrayList<Element>()
 

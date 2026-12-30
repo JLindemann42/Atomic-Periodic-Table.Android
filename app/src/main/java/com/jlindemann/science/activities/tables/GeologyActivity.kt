@@ -18,7 +18,6 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.jlindemann.science.R
@@ -32,6 +31,7 @@ import com.jlindemann.science.preferences.MostUsedPreference
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.Utils
 import com.jlindemann.science.utils.UnifiedTitleBarController
+import com.jlindemann.science.utils.WideScreen
 import android.widget.TextView
 import java.util.*
 import kotlin.collections.ArrayList
@@ -87,7 +87,7 @@ class GeologyActivity : BaseActivity(), GeologyAdapter.OnGeologyClickListener {
         setBackInterceptionEnabled(false)
 
         val recyclerView = findViewById<RecyclerView>(R.id.geo_view)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val item = ArrayList<Geology>()
         GeologyModel.getList(item)
 
@@ -168,9 +168,13 @@ class GeologyActivity : BaseActivity(), GeologyAdapter.OnGeologyClickListener {
     }
 
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
-        findViewById<RecyclerView>(R.id.geo_view).setPadding(0, resources.getDimensionPixelSize(R.dimen.title_bar_ph) + top, 0, resources.getDimensionPixelSize(R.dimen.title_bar_ph))
+        // Without category chips the title bar is one row high.
+        val hasChips = titleBar.categoriesScroll.visibility == View.VISIBLE
+        val barHeight = resources.getDimensionPixelSize(if (hasChips) R.dimen.title_bar_ph else R.dimen.title_bar)
+        val gap = if (hasChips) 0 else resources.getDimensionPixelSize(R.dimen.margin_space)
+        findViewById<RecyclerView>(R.id.geo_view).setPadding(0, barHeight + gap + top, 0, resources.getDimensionPixelSize(R.dimen.title_bar_ph))
         val params2 = titleBar.container.layoutParams as ViewGroup.LayoutParams
-        params2.height = top + resources.getDimensionPixelSize(R.dimen.title_bar_ph)
+        params2.height = top + barHeight
         titleBar.container.layoutParams = params2
 
         val searchEmptyImgPrm = findViewById<LinearLayout>(R.id.empty_search_box_geo).layoutParams as ViewGroup.MarginLayoutParams
@@ -183,13 +187,15 @@ class GeologyActivity : BaseActivity(), GeologyAdapter.OnGeologyClickListener {
 
     private fun setupChips(list: ArrayList<Geology>, recyclerView: RecyclerView) {
         val geoPreference = GeologyPreference(this)
-        val categories = listOf(
-            0 to getString(R.string.geo_clear_filter),
-            1 to getString(R.string.activity_geology_mineral),
-            2 to getString(R.string.activity_geology_rock),
-            3 to getString(R.string.activity_geology_soil)
-        )
-        
+        // Only the types with entries, and no chips for a single one: every entry is a mineral so far.
+        val used = listOf(
+            Triple(1, "mineral", R.string.activity_geology_mineral),
+            Triple(2, "rock", R.string.activity_geology_rock),
+            Triple(3, "soil", R.string.activity_geology_soil)
+        ).filter { (_, key, _) -> list.any { it.type.lowercase(Locale.ROOT).contains(key) } }
+        val categories: List<Pair<Int, String>> = if (used.size < 2) emptyList() else
+            listOf(0 to getString(R.string.geo_clear_filter)) + used.map { (id, _, title) -> id to getString(title) }
+
         titleBar.setCategories(categories) { id ->
             val filter = when (id) {
                 1 -> "mineral"

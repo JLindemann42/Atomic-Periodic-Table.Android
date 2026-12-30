@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.TextView
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.ernestoyaquello.dragdropswiperecyclerview.DragDropSwipeRecyclerView
 import com.ernestoyaquello.dragdropswiperecyclerview.listener.OnItemDragListener
 import com.ernestoyaquello.dragdropswiperecyclerview.listener.OnListScrollListener
@@ -23,6 +22,7 @@ import com.jlindemann.science.preferences.MostUsedToolPreference
 import com.jlindemann.science.preferences.ProPlusVersion
 import com.jlindemann.science.preferences.ToolOrderPreference
 import com.jlindemann.science.utils.ProPlusTimeUtil
+import com.jlindemann.science.utils.WideScreen
 
 class ToolsFragment : BaseFragment(), ToolAdapter.OnToolItemClickListener {
 
@@ -55,9 +55,13 @@ class ToolsFragment : BaseFragment(), ToolAdapter.OnToolItemClickListener {
         val tools = getToolItems(proPlusValue, isBeforeDeadline)
         
         adapter = ToolAdapter(requireContext(), tools, this)
-        recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        val layout = WideScreen.listLayout(requireContext())
+        recyclerView.layoutManager = layout
         recyclerView.adapter = adapter
-        recyclerView.orientation = DragDropSwipeRecyclerView.ListOrientation.VERTICAL_LIST_WITH_VERTICAL_DRAGGING
+        recyclerView.numOfColumnsPerRowInGridList = layout.spanCount
+        recyclerView.orientation =
+            if (layout.spanCount > 1) DragDropSwipeRecyclerView.ListOrientation.GRID_LIST_WITH_HORIZONTAL_SWIPING
+            else DragDropSwipeRecyclerView.ListOrientation.VERTICAL_LIST_WITH_VERTICAL_DRAGGING
         recyclerView.dragListener = object : OnItemDragListener<ToolItem> {
             override fun onItemDragged(previousPosition: Int, newPosition: Int, item: ToolItem) {}
             override fun onItemDropped(initialPosition: Int, finalPosition: Int, item: ToolItem) { saveToolOrder() }

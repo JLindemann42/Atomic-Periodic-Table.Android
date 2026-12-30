@@ -23,7 +23,7 @@ class ChatHistoryAdapter(
         private val timestamp: TextView = itemView.findViewById(R.id.history_timestamp)
 
         fun bind(session: ChatSession) {
-            title.text = if (session.title.isNotEmpty()) session.title else "Untitled Chat"
+            title.text = session.title.ifEmpty { itemView.context.getString(R.string.ai_chat_untitled) }
             timestamp.text = dateFormat.format(Date(session.timestamp))
             itemView.setOnClickListener { onItemClicked(session) }
         }

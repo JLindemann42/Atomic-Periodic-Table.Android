@@ -83,7 +83,7 @@ broken image.
 
 Where a visual helps, the answer carries one: an electron shell diagram, a
 crystal structure, an ionisation series, an isotope decay chart, abundance bars,
-an NFPA diamond, a Poisson band, or an emission spectrum. There are eight card
+an NFPA diamond, a Poisson band, an emission spectrum, a trend line, or a heat map of the table. There are ten card
 types and the assistant picks one only when the underlying data actually
 supports it.
 

@@ -10,15 +10,14 @@ import androidx.core.app.AlarmManagerCompat
 import com.jlindemann.science.activities.tools.StreakReminderReceiver
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.concurrent.TimeUnit
 
 /**
  * Lightweight streak tracker compatible with API 24+.
  *
  * Notes:
  * - Uses java.util.Calendar + SimpleDateFormat (no java.time) for broad API compatibility.
- * - Schedules a single exact alarm ~24h ahead when streak >= 3. The receiver reschedules itself daily
- *   while the streak requirement is still met.
+ * - Schedules a single alarm for the evening after the last day played when streak >= 3, see
+ *   [reminderAt].
  * - Uses defensive error handling; callers should still validate where appropriate.
  *
  * Additions:
@@ -32,6 +31,8 @@ object StreakManager {
     private const val KEY_STREAK = "current_streak"
     private const val KEY_BEST = "best_streak"
     private const val KEY_REMINDER_SCHEDULED = "reminder_scheduled"
+    private const val REMINDER_THRESHOLD = 3
+    private const val REMINDER_HOUR = 20
     private const val REMINDER_ACTION = "com.jlindemann.science.STREAK_REMINDER"
 
     // Use a stable pattern and Locale.US to avoid locale-dependent formats
@@ -122,28 +123,20 @@ object StreakManager {
             
             val daysDiff = calculateDaysDifference(lastCal, todayCal)
             
-            // If more than 1 day has passed, streak is broken
-            if (daysDiff > 1) {
-                // Reset the streak silently
-                p.edit()
-                    .putInt(KEY_STREAK, 0)
-                    .remove(KEY_LAST_PLAY)
-                    .apply()
-                cancelReminder(ctx)
-                return 0
-            }
-            
-            return streak
+            // If more than 1 day has passed, streak is broken. What is stored stays until the next
+            // play or sync: played elsewhere in between, the sync joins these days to it.
+            return if (daysDiff > 1) 0 else streak
         } catch (e: Exception) {
             // On error, assume streak is broken
-            p.edit()
-                .putInt(KEY_STREAK, 0)
-                .remove(KEY_LAST_PLAY)
-                .apply()
-            cancelReminder(ctx)
             return 0
         }
     }
+
+    /**
+     * The streak and the day it was last extended as stored, lapsed or not, for the sync to merge.
+     */
+    fun getStored(ctx: Context): Pair<Int, String?> =
+        prefs(ctx).getInt(KEY_STREAK, 0) to getLastPlayDate(ctx)
 
     /**
      * Return the best streak seen locally.
@@ -224,61 +217,16 @@ object StreakManager {
     }
 
 
+    /** Take a merged streak and its day as they are; [getCurrentStreak] tells whether it still stands. */
     fun setCurrentStreakWithDate(ctx: Context, streakValue: Int, lastPlayDate: String?) {
-        try {
-            val p = prefs(ctx)
-            val best = p.getInt(KEY_BEST, 0)
-            var newBest = best
-            var newStreak = streakValue.coerceAtLeast(0)
-
-            // Validate streak freshness if we have a last play date
-            if (newStreak > 0 && lastPlayDate != null) {
-                try {
-                    val lastDate = formatter.parse(lastPlayDate)
-                    val lastCal = Calendar.getInstance().apply { time = lastDate!! }
-                    val todayCal = Calendar.getInstance()
-                    
-                    val daysDiff = calculateDaysDifference(lastCal, todayCal)
-                    
-                    // If more than 1 day has passed since last play, streak is broken
-                    if (daysDiff > 1) {
-                        newStreak = 0
-                    }
-                } catch (e: Exception) {
-                    // If we can't parse the date, assume streak is broken
-                    newStreak = 0
-                }
-            } else if (newStreak > 0 && lastPlayDate == null) {
-                // No date provided, can't validate - reset to be safe
-                newStreak = 0
-            }
-
-            if (newStreak > newBest) {
-                newBest = newStreak
-            }
-
-            val editor = p.edit()
-                .putInt(KEY_STREAK, newStreak)
-                .putInt(KEY_BEST, newBest)
-            
-            if (newStreak > 0 && lastPlayDate != null) {
-                editor.putString(KEY_LAST_PLAY, lastPlayDate)
-            } else {
-                editor.remove(KEY_LAST_PLAY)
-            }
-            
-            editor.apply()
-
-            // If streak >= 3 schedule reminder; otherwise cancel
-            if (newStreak >= 3) {
-                scheduleReminder(ctx)
-            } else {
-                cancelReminder(ctx)
-            }
-        } catch (t: Throwable) {
-            // swallow errors to avoid crashing callers
-            t.printStackTrace()
-        }
+        val p = prefs(ctx)
+        val streak = if (lastPlayDate == null) 0 else streakValue.coerceAtLeast(0)
+        p.edit()
+            .putInt(KEY_STREAK, streak)
+            .putInt(KEY_BEST, maxOf(p.getInt(KEY_BEST, 0), streak))
+            .putString(KEY_LAST_PLAY, lastPlayDate)
+            .apply()
+        scheduleReminder(ctx)
     }
 
     /**
@@ -329,22 +277,45 @@ object StreakManager {
     }
 
     /**
-     * Schedule a reminder ~24h from now. If a reminder already scheduled it will be replaced.
-     * Uses AlarmManagerCompat.setExactAndAllowWhileIdle where available.
+     * When to remind the player to keep their streak, or null when there is nothing to remind of.
+     *
+     * The evening after the last day played, wherever that was: on that day itself the streak is
+     * safe, and a day later it is gone. The same as `StreakMath.ReminderAt` on Windows.
      */
+    fun reminderAt(streak: Int, lastPlay: String?, now: Calendar): Long? {
+        if (streak < REMINDER_THRESHOLD) return null
+        val day = try {
+            lastPlay?.let { formatter.parse(it) }
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val at = (now.clone() as Calendar).apply {
+            time = day
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, REMINDER_HOUR)
+        }
+        return at.timeInMillis.takeIf { it > now.timeInMillis }
+    }
+
+    /** Set the reminder for the streak as stored, in place of any earlier one, or cancel it. */
     fun scheduleReminder(ctx: Context) {
         try {
+            val (streak, lastPlay) = getStored(ctx)
+            val triggerAt = reminderAt(streak, lastPlay, Calendar.getInstance()) ?: return cancelReminder(ctx)
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val triggerAt = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(1)
             val pi = reminderPendingIntent(ctx)
-            // Use compat helper for best behavior across API levels
-            AlarmManagerCompat.setExactAndAllowWhileIdle(am, AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            // Not an exact alarm: from Android 12 that takes a permission the app does not have, and
+            // without it the call throws, so no reminder ever came.
+            AlarmManagerCompat.setAndAllowWhileIdle(am, AlarmManager.RTC_WAKEUP, triggerAt, pi)
             prefs(ctx).edit().putBoolean(KEY_REMINDER_SCHEDULED, true).apply()
         } catch (t: Throwable) {
             // don't crash the app for scheduling failures
             t.printStackTrace()
         }
     }
+
+    /** Whether today already counts, on this device or as of the last sync. */
+    fun playedToday(ctx: Context): Boolean = getLastPlayDate(ctx) == todayString()
 
     /**
      * Cancel any scheduled reminder.

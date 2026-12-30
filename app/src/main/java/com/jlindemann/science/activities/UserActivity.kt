@@ -206,7 +206,7 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
 
         // Replace user title views with user's name (they will be updated from updateUi)
         // initialize with a default placeholder
-        setUserTitleViews("User Page")
+        setUserTitleViews(getString(R.string.user_title))
 
         // legacy persisted image uri
         val sharedPref = getSharedPreferences("UserActivityPrefs", Context.MODE_PRIVATE)
@@ -352,7 +352,7 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
     private fun updateUi() {
         val user = firebaseAuth.currentUser
         if (user != null) {
-            val displayName = user.displayName ?: user.email ?: "User Page"
+            val displayName = user.displayName ?: user.email ?: getString(R.string.user_title)
             setUserTitleViews(displayName)
             btnSignOut.visibility = View.VISIBLE
             findViewById<MaterialButton>(R.id.login_button).visibility = View.GONE
@@ -375,7 +375,7 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
         btnSignOut.visibility = View.GONE
         userImg.setImageResource(R.drawable.ic_account)
         userImg.imageTintList = getColorStateListFromAttr(R.attr.colorOnSurfaceVariant)
-        setUserTitleViews("User Page")
+        setUserTitleViews(getString(R.string.user_title))
         updateAccountCard()
     }
 

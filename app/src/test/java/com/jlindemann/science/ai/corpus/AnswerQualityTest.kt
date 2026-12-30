@@ -194,7 +194,8 @@ class AnswerQualityTest {
         when {
             text.contains("str:") -> "leaked an unresolved string resource"
             text.contains("---") -> "leaked the missing-value sentinel"
-            text.contains("null") -> "leaked a null"
+            // On its own: Italian writes "nulla" and "annullano".
+            Regex("\\bnull\\b").containsMatchIn(text) -> "leaked a null"
             else -> null
         }
     }

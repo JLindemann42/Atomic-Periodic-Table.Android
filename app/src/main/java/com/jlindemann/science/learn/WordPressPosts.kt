@@ -39,7 +39,7 @@ object WordPressPosts {
     const val ID_PREFIX = "post-"
 
     /** In order of precedence, for a post with several: an introduction to chemistry is an introduction. */
-    private val SUBJECTS = listOf(LearnEntry.INTRODUCTION, "chemistry", "physics", "mathematics", "biology")
+    private val SUBJECTS = listOf(LearnEntry.INTRODUCTION, "chemistry", "physics", "mathematics", "biology", "water")
     private const val DEFAULT_SUBJECT = "chemistry"
     private const val WORDS_PER_MINUTE = 200.0
 

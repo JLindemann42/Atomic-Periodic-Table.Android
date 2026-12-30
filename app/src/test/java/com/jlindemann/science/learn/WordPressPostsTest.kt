@@ -112,6 +112,15 @@ class WordPressPostsTest {
     }
 
     @Test
+    fun `a guide about water is listed under Water, by its tag or its category`() {
+        val tagged = single(post("G", "<p>One</p>", categories = listOf("guides", "water"), tags = listOf("advanced", "guide", "water")))
+        assertEquals("water", tagged.subject)
+        assertEquals(LearnEntry.ADVANCED, tagged.level)
+        assertNull(tagged.topic)
+        assertEquals("water", single(post("G", "<p>One</p>", categories = listOf("guides", "water"))).subject)
+    }
+
+    @Test
     fun `a guide written the way the example post is reads as it should`() {
         val entry = single(
             post(

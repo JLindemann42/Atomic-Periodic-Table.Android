@@ -53,8 +53,8 @@ class ElementAdapter(var elementList: ArrayList<Element>, var clickListener: OnE
             }
             if (searchPrefValue == 1) {
                 textViewNumb.text = item.electro.toString()
-                // Use adaptive color instead of hardcoded dark color
-                textViewShort.setTextColor(ContextCompat.getColor(con, R.color.colorDarkText))
+                // Dark in both themes: the badge is yellow to red, or grey, in both.
+                textViewShort.setTextColor(Color.rgb(27, 27, 30))
                 if (item.electro == 0.0) {
                     elementCard.background.setTint(Color.argb(255, 180, 180, 180))
                     textViewNumb.text = "---"

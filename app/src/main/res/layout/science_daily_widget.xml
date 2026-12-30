@@ -3,59 +3,51 @@
     android:id="@+id/widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@drawable/bg_science_daily_widget"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp"
-    android:gravity="center_horizontal">
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="@dimen/widget_padding">
 
     <TextView
         android:id="@+id/widget_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/science_daily_title"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:textAllCaps="true"
-        android:textColor="@color/widget_on_tertiary_container"
+        style="@style/WidgetLine"
+        android:layout_marginBottom="6dp"
+        android:alpha="0.75"
         android:gravity="center"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:alpha="0.7"
-        android:layout_marginBottom="6dp" />
+        android:text="@string/science_daily_title"
+        android:textColor="@color/widget_on_tertiary_container"
+        android:textSize="12sp"
+        android:textStyle="bold" />
 
-    <!-- The fact fills the space between the title and the button. maxLines keeps it
-         from being clipped mid-word: it now ellipsises cleanly instead. The size is
-         also adjusted at runtime to match how tall the user resized the widget. -->
+    <!-- Between the title and the button. The provider sets the size and maxLines from the height, so that a long fact
+         ends in an ellipsis and not in half a line (ScienceDailyWidget.CHROME is what the rest takes). -->
     <TextView
         android:id="@+id/widget_fact_text"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:text="@string/widget_fact_placeholder"
-        android:textSize="15sp"
-        android:textColor="@color/widget_on_tertiary_container"
-        android:lineSpacingMultiplier="1.15"
+        android:ellipsize="end"
         android:gravity="center"
-        android:maxLines="5"
-        android:ellipsize="end" />
+        android:maxLines="4"
+        android:text="@string/widget_fact_placeholder"
+        android:textColor="@color/widget_on_tertiary_container"
+        android:textSize="16sp" />
 
     <TextView
         android:id="@+id/widget_ask_ai"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/widget_ask_science_ai"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:textColor="@color/widget_on_tertiary_container"
         android:layout_marginTop="8dp"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
+        android:background="@drawable/bg_widget_chip"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:background="@drawable/bg_widget_chip" />
-
+        android:paddingStart="14dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="7dp"
+        android:text="@string/widget_ask_science_ai"
+        android:textColor="@color/widget_on_tertiary_container"
+        android:textSize="12sp"
+        android:textStyle="bold" />
 </LinearLayout>

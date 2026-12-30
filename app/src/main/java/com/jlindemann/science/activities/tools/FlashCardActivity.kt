@@ -46,6 +46,7 @@ import com.jlindemann.science.preferences.ProPlusVersion
 import com.jlindemann.science.preferences.ProVersion
 import com.jlindemann.science.utils.ExamManager
 import com.jlindemann.science.utils.FlashcardCatalog
+import com.jlindemann.science.utils.GameStats
 import com.jlindemann.science.utils.FlashcardCatalog.CategorySpec
 import com.jlindemann.science.utils.FlashcardCatalog.ExamSpec
 import com.jlindemann.science.utils.StreakManager
@@ -149,8 +150,6 @@ class FlashCardActivity : BaseActivity() {
     // Exam cards sitting between the level boxes
     private val createdExamRows = mutableListOf<Pair<View, ExamSpec>>()
 
-    // Reward levels for 5% XP bonus (automatically applied when level is reached)
-    private val REWARD_LEVELS = listOf(10, 15, 20)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -168,7 +167,7 @@ class FlashCardActivity : BaseActivity() {
         if (themePrefValue == 1) setTheme(R.style.AppThemeDark)
 
         setContentView(R.layout.activity_flashcards)
-        findViewById<FrameLayout>(R.id.view_flash).systemUiVisibility =
+        findViewById<View>(R.id.view_flash).systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 
         // --- Sign-in & sync UI wiring ---
@@ -372,14 +371,10 @@ class FlashCardActivity : BaseActivity() {
         createdExamRows.clear()
 
         val inflater = LayoutInflater.from(this)
-        // detect pro status once so we can indicate disabled state for level 10 if needed
-        val isProUser = checkProPlusStatus()
         for (boxSpec in FlashcardCatalog.levelBoxes) {
             val boxView = inflater.inflate(R.layout.level_box, container, false)
             val titleView = boxView.findViewById<TextView>(R.id.level_box_title)
             val categoriesContainer = boxView.findViewById<LinearLayout>(R.id.level_categories_container)
-            val rewardsContainer = boxView.findViewById<LinearLayout>(R.id.level_rewards_container)
-            val rewardsButtons = boxView.findViewById<LinearLayout>(R.id.level_rewards_buttons)
 
             titleView.text = getString(R.string.level_range_format, boxSpec.range.first)
             boxView.tag = boxSpec.range
@@ -417,56 +412,6 @@ class FlashCardActivity : BaseActivity() {
                 createdCategoryRows.add(row to cat.key)
             }
 
-            // Setup rewards if this box contains reward levels (10, 15, 20)
-            // Show all rewards, but level 10 will be displayed disabled for non-PRO+ users
-            val rewardLevelsInBox = REWARD_LEVELS.filter { it in boxSpec.range }
-            rewardsButtons.removeAllViews()
-            if (rewardLevelsInBox.isNotEmpty()) {
-                // show rewards container; each reward is shown as a non-clickable button-like view (styled)
-                rewardsContainer.visibility = View.VISIBLE
-                // Make label for rewards more explicit: "PRO+ Rewards" is prefixed on each reward label
-                for (rl in rewardLevelsInBox) {
-                    // Inflate the stylised reward_button layout
-                    val rewardView = inflater.inflate(R.layout.reward_button, rewardsButtons, false)
-                    rewardView.tag = rl
-
-                    val text = rewardView.findViewById<TextView>(R.id.reward_button_text)
-                    val checkIcon = rewardView.findViewById<ImageView>(R.id.reward_check_icon)
-
-                    // Show the label with PRO+ hint — display "PRO+ Rewards" as requested
-                    text.text = getString(R.string.pro_plus_rewards, getString(R.string.reward_5pct_title))
-                    val claimed = isRewardClaimed(rl)
-
-                    if (claimed) {
-                        checkIcon.setImageResource(R.drawable.ic_check)
-                        checkIcon.visibility = View.VISIBLE
-                        rewardView.alpha = 1f
-                    } else {
-                        checkIcon.visibility = View.GONE
-                        rewardView.alpha = 0.6f
-                    }
-
-                    // rewards are visual only here (auto-applied) so don't allow click
-                    rewardView.isClickable = false
-                    rewardView.isFocusable = true // accessible
-
-                    // If this is level 10 and user isn't PRO+, present as disabled (visible but inactive)
-                    if (rl == 10 && !isProUser) {
-                        // visually indicate disabled; actual enabling/claiming is guarded elsewhere
-                        rewardView.isEnabled = false
-                        rewardView.alpha = 0.35f
-                    } else {
-                        rewardView.isEnabled = true
-                    }
-
-                    rewardsButtons.addView(rewardView)
-                }
-            } else {
-                rewardsContainer.visibility = View.GONE
-            }
-
-            // rewardsContainer left hidden by default; other code can populate it via:
-            // boxView.findViewById<LinearLayout>(R.id.level_rewards_buttons).addView(...)
             container.addView(boxView)
 
             FlashcardCatalog.examAfterBox(boxSpec.range)?.let { exam ->
@@ -520,7 +465,8 @@ class FlashCardActivity : BaseActivity() {
             val score = examView.findViewById<TextView>(R.id.exam_score)
 
             examView.alpha = if (levelReached) 1f else 0.5f
-            startRow.isEnabled = playable
+            // Without PRO+ a tap leads to the PRO page, which takes no lives.
+            startRow.isEnabled = levelReached && (!proSatisfied || hasLives)
             startRow.alpha = if (playable) 1f else 0.5f
 
             label.text = when {
@@ -538,38 +484,6 @@ class FlashCardActivity : BaseActivity() {
                 else -> getString(R.string.exam_best_score, best)
             }
         }
-    }
-
-    // Reward persistence helpers (claimed flags remain here)
-    private fun isRewardClaimed(level: Int): Boolean {
-        val prefs = getSharedPreferences("rewards_prefs", MODE_PRIVATE)
-        return prefs.getBoolean("claimed_reward_$level", false)
-    }
-
-    private fun setRewardClaimed(level: Int) {
-        val prefs = getSharedPreferences("rewards_prefs", MODE_PRIVATE)
-        prefs.edit().putBoolean("claimed_reward_$level", true).apply()
-    }
-
-    /**
-     * Apply reward automatically when user reaches the required level.
-     * This will persist the +5% multiplier (via XpManager) and mark the reward claimed.
-     * This method is idempotent (it checks if reward already claimed).
-     */
-    private fun applyRewardIfNeeded(level: Int) {
-        if (level == 10 && !checkProPlusStatus()) return
-
-        if (isRewardClaimed(level)) return
-        // only apply when user has actually reached the level
-        val userLevel = XpManager.getLevel(XpManager.getXp(this))
-        if (userLevel < level) return
-
-        // persist multiplier in XpManager so future game completions get +5%
-        XpManager.addXpBonusMultiplier(this, 0.05f)
-        setRewardClaimed(level)
-        Toast.makeText(this, getString(R.string.xp_bonus_unlocked, level), Toast.LENGTH_SHORT).show()
-        // refresh UI
-        updateXpAndLevelStats()
     }
 
     //For updating when user purchases PRO Version in ProActivity
@@ -697,14 +611,16 @@ class FlashCardActivity : BaseActivity() {
             findViewById(R.id.toggle_medium),
             findViewById(R.id.toggle_hard)
         )
+        val saved = listOf("easy", "medium", "hard").indexOf(GameStats.difficulty(this)).coerceAtLeast(0)
         toggles.forEach { toggle ->
             toggle.setOnCheckedChangeListener { btn, isChecked ->
                 if (isChecked) {
                     toggles.filter { it != btn }.forEach { it.isChecked = false }
+                    GameStats.setDifficulty(this, getSelectedDifficulty())
                 }
             }
         }
-        toggles[0].isChecked = true
+        toggles[saved].isChecked = true
     }
 
     private fun getSelectedDifficulty(): String {
@@ -730,8 +646,6 @@ class FlashCardActivity : BaseActivity() {
             val levelRange = box.tag as? IntRange ?: continue
             val title = box.findViewById<TextView>(R.id.level_box_title)
             val categoriesContainer = box.findViewById<LinearLayout>(R.id.level_categories_container)
-            val rewardsContainer = box.findViewById<LinearLayout>(R.id.level_rewards_container)
-            val rewardsButtons = box.findViewById<LinearLayout>(R.id.level_rewards_buttons)
 
             val unlocked = userLevel >= levelRange.last
             val current = userLevel in levelRange
@@ -739,46 +653,20 @@ class FlashCardActivity : BaseActivity() {
 
             box.alpha = if (boxIsUnlocked) 1f else 0.5f
             title.setLockDrawable(boxIsUnlocked)
+            com.jlindemann.science.utils.LevelRewardBadge.bind(box, levelRange, userLevel, isProUser)
 
             // set enable/alpha for each category row in this box
             for (j in 0 until categoriesContainer.childCount) {
                 val child = categoriesContainer.getChildAt(j)
                 val cat = child.tag as? CategorySpec
                 if (cat != null) {
-                    val childIsEnabled = boxIsUnlocked && isEnabled && (!cat.isPro || isProUser)
-                    child.isEnabled = childIsEnabled
-                    child.alpha = if (childIsEnabled) 1f else 0.5f
+                    // Without PRO+ a tap leads to the PRO page, which takes no lives.
+                    val needsProPlus = cat.isPro && !isProUser
+                    child.isEnabled = boxIsUnlocked && (needsProPlus || isEnabled)
+                    child.alpha = if (child.isEnabled && !needsProPlus) 1f else 0.5f
                 }
             }
 
-            // update reward views for this box: auto-apply when level reached and show checkmark
-            if (rewardsButtons != null && rewardsButtons.childCount > 0) {
-                for (k in 0 until rewardsButtons.childCount) {
-                    val child = rewardsButtons.getChildAt(k)
-                    val rl = child.tag as? Int ?: continue
-
-                    // If user has reached the reward level and it isn't applied yet, apply it
-                    if (!isRewardClaimed(rl) && userLevel >= rl) {
-                        applyRewardIfNeeded(rl)
-                    }
-
-                    val claimed = isRewardClaimed(rl)
-                    val checkIcon = child.findViewById<ImageView?>(R.id.reward_check_icon)
-                    val textView = child.findViewById<TextView?>(R.id.reward_button_text)
-                    // ensure text is set
-                    textView?.text = getString(R.string.reward_5pct_title)
-                    if (claimed) {
-                        checkIcon?.setImageResource(R.drawable.ic_check)
-                        checkIcon?.visibility = View.VISIBLE
-                        child.alpha = 1f
-                    } else {
-                        checkIcon?.visibility = View.GONE
-                        child.alpha = 0.5f
-                    }
-                    child.isEnabled = false
-                }
-                rewardsContainer.visibility = if (rewardsButtons.childCount > 0) View.VISIBLE else View.GONE
-            }
         }
 
         updateExamBoxes()
@@ -816,12 +704,11 @@ class FlashCardActivity : BaseActivity() {
         val maxXp = XpManager.getXpForLevel(level + 1)
         val xpInLevel = xp - minXp
         val xpRequired = maxXp - minXp
-        val completed = getCompletedQuizzes()
+        val completed = GameStats.completed(this)
 
         findViewById<TextView>(R.id.completed_quizzes_stat).text = completed.toString()
         // show multiplier (optional, for visibility) by reading stored multiplier
-        val multiplier = XpManager.getXpBonusMultiplier(this)
-        val multiplierPct = ((multiplier - 1.0f) * 100).toInt()
+        val multiplierPct = XpManager.getXpBonusPercent(this)
         findViewById<TextView>(R.id.total_xp_stat).text = getString(R.string.total_xp_stat, xp)
         findViewById<TextView>(R.id.xp_bonus).text = getString(R.string.xp_bonus, multiplierPct)
 
@@ -854,27 +741,11 @@ class FlashCardActivity : BaseActivity() {
         resultDialog?.show(supportFragmentManager, "GameResultsPopup")
         updateXpAndLevelStats()
 
-        // increment completed quizzes counter if this represents a finished game
-        if (gameFinished) {
-            incrementCompletedQuizzes()
-        }
-
         // Attempt to sync progress to cloud for signed-in Pro/Pro+ users
         attemptSyncIfAllowed()
 
         // result dialog shown -> intercept back gestures while it's visible
         setBackInterceptionEnabled(true)
-    }
-
-    private fun getCompletedQuizzes(): Int {
-        val prefs = getSharedPreferences("game_stats", MODE_PRIVATE)
-        return prefs.getInt("completed_quizzes", 0)
-    }
-
-    private fun incrementCompletedQuizzes() {
-        val prefs = getSharedPreferences("game_stats", MODE_PRIVATE)
-        val current = prefs.getInt("completed_quizzes", 0)
-        prefs.edit().putInt("completed_quizzes", current + 1).apply()
     }
 
     // Helper extension function for animating visibility

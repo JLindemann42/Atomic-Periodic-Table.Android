@@ -81,7 +81,53 @@ class ProgressMergeTest {
     fun `counters take the maximum`() {
         val merged = ProgressMerge.merge(a, b)
         assertEquals(1200L, merged.xp)
-        assertEquals(7, merged.streak)
+    }
+
+    @Test
+    fun `what was earned on both devices since they last agreed is added`() {
+        assertEquals(180L, ProgressMerge.mergeCounter(130, 150, 100))
+        // Nothing new here, or nothing new there.
+        assertEquals(150L, ProgressMerge.mergeCounter(100, 150, 100))
+        assertEquals(130L, ProgressMerge.mergeCounter(130, 100, 100))
+        // Never synced: the account may have any of it already.
+        assertEquals(150L, ProgressMerge.mergeCounter(130, 150, null))
+        // A baseline from before this device was reset never subtracts.
+        assertEquals(150L, ProgressMerge.mergeCounter(20, 150, 100))
+        // An account whose number went backwards is lifted again, not added to twice.
+        assertEquals(130L, ProgressMerge.mergeCounter(130, 40, 100))
+    }
+
+    @Test
+    fun `games and exam scores merge and a second sync adds nothing`() {
+        val local = ProgressSnapshot(xp = 130, gamesCompleted = 6, examScores = mapOf("exam_5" to 80, "exam_15" to 40))
+        val cloud = ProgressSnapshot(xp = 150, gamesCompleted = 9, examScores = mapOf("exam_5" to 55, "exam_25" to 70))
+        val once = ProgressMerge.merge(local, cloud, SyncedCounters(100, 5))
+        assertEquals(180L, once.xp)
+        assertEquals(10, once.gamesCompleted)
+        assertEquals(mapOf("exam_5" to 80, "exam_15" to 40, "exam_25" to 70), once.examScores)
+        assertEquals(once, ProgressMerge.merge(once, once, SyncedCounters(once.xp, once.gamesCompleted)))
+    }
+
+    @Test
+    fun `a write whose answer never came is not counted twice`() {
+        val synced = SyncedCounters(100, 5)
+        val attempt = SyncAttempt(local = SyncedCounters(130, 6), merged = SyncedCounters(180, 10))
+        // It arrived, and 20 XP were earned here after it.
+        val arrived = ProgressSnapshot(xp = 180, gamesCompleted = 10)
+        assertEquals(SyncedCounters(130, 6), ProgressMerge.baseline(synced, attempt, arrived))
+        val local = ProgressSnapshot(xp = 150, gamesCompleted = 6)
+        assertEquals(200L, ProgressMerge.merge(local, arrived, ProgressMerge.baseline(synced, attempt, arrived)).xp)
+        // It did not, so all of it is still to be added.
+        val before = ProgressSnapshot(xp = 150, gamesCompleted = 9)
+        assertEquals(synced, ProgressMerge.baseline(synced, attempt, before))
+        assertEquals(200L, ProgressMerge.merge(local, before, ProgressMerge.baseline(synced, attempt, before)).xp)
+    }
+
+    @Test
+    fun `exam scores read back from the document`() {
+        val raw = mapOf("exam_5" to 80L, "exam_15" to "x", "exam_25" to 400L)
+        assertEquals(mapOf("exam_5" to 80), ProgressDocument.readExamScores(raw))
+        assertTrue(ProgressDocument.readExamScores(null).isEmpty())
     }
 
     @Test
@@ -92,24 +138,48 @@ class ProgressMergeTest {
         assertEquals(1, merged.level)
     }
 
-    // ---- Streak date: the rule that changed to match Windows -------------------------------------
+    // ---- Streak: the same table is checked on Windows, which must agree on it --------------------
 
     @Test
-    fun `the later day wins independently of the streak count`() {
-        // The old rule took the date belonging to whichever side had the higher streak, so this
-        // pair produced 2026-08-18 here and 2026-08-20 on the PC.
-        val merged = ProgressMerge.merge(a, b)
-        assertEquals(7, merged.streak)
-        assertEquals("2026-08-20", merged.streakLastPlay)
+    fun `streaks are joined where their days meet`() {
+        fun check(a: Int, dayA: String?, b: Int, dayB: String?, expected: Int, day: String?) {
+            assertEquals(expected to day, ProgressMerge.mergeStreak(a, dayA, b, dayB))
+            assertEquals(expected to day, ProgressMerge.mergeStreak(b, dayB, a, dayA))
+        }
+        // Ended long ago on one device: the new streak does not bring the old one back.
+        check(10, "2026-11-20", 1, "2026-12-27", 1, "2026-12-27")
+        // The runs overlap (12-18 August and 17-20 August): one run of nine days.
+        check(7, "2026-08-18", 4, "2026-08-20", 9, "2026-08-20")
+        // Played on the PC up to yesterday and here today.
+        check(5, "2026-12-26", 1, "2026-12-27", 6, "2026-12-27")
+        // A day missed between them.
+        check(5, "2026-12-25", 1, "2026-12-27", 1, "2026-12-27")
+        check(3, "2026-12-27", 8, "2026-12-27", 8, "2026-12-27")
+        check(2, "2026-12-30", 3, "2027-01-02", 5, "2027-01-02")
+        // Over the night the clocks change.
+        check(2, "2026-03-28", 2, "2026-03-30", 4, "2026-03-30")
+        check(0, null, 8, "2026-12-27", 8, "2026-12-27")
+        check(0, null, 0, null, 0, null)
+    }
+
+    @Test
+    fun `a streak carries on from platform to platform`() {
+        // Five days on the phone, then the PC, the website and the phone, each a game before it has synced.
+        val days = listOf("2026-12-30", "2026-12-31", "2027-01-01")
+        var account = 5 to ("2026-12-29" as String?)
+        days.forEachIndexed { i, day ->
+            account = ProgressMerge.mergeStreak(1, day, account.first, account.second)
+            assertEquals(6 + i to day, account)
+        }
     }
 
     @Test
     fun `a malformed day never wins`() {
         // String comparison would order "not-a-date" after every real day, and that value would
         // then be written back to both devices.
-        assertEquals("2026-08-20", ProgressMerge.laterDay("2026-08-20", "not-a-date"))
-        assertEquals("2026-08-20", ProgressMerge.laterDay("not-a-date", "2026-08-20"))
-        assertNull(ProgressMerge.laterDay("not-a-date", null))
+        assertEquals("2026-08-20", ProgressMerge.mergeStreak(1, "2026-08-20", 9, "not-a-date").second)
+        assertEquals("2026-08-20", ProgressMerge.mergeStreak(9, "not-a-date", 1, "2026-08-20").second)
+        assertNull(ProgressMerge.mergeStreak(9, "not-a-date", 0, null).second)
     }
 
     @Test

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/level_group"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -9,8 +10,8 @@
         android:id="@+id/level_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="6dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -32,9 +33,11 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <LinearLayout
+    <com.jlindemann.science.views.TileGrid
         android:id="@+id/level_entries"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical" />
+        app:tileColumnGap="14dp"
+        app:tileColumns="covers"
+        app:tileRowGap="14dp" />
 </LinearLayout>

@@ -6,10 +6,15 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 class IncludedElementsAdapter : RecyclerView.Adapter<IncludedElementsAdapter.ElementViewHolder>() {
 
-    private val elements = mutableListOf<Quadruple<String, Double, Double, Double, String>>()
+    /** One element of the compound: its atomic weight, how many atoms of it, and its share of the mass. */
+    data class Item(val symbol: String, val name: String, val weight: Double, val count: Int, val percent: Double)
+
+    private val elements = mutableListOf<Item>()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ElementViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_included_element, parent, false)
@@ -17,36 +22,25 @@ class IncludedElementsAdapter : RecyclerView.Adapter<IncludedElementsAdapter.Ele
     }
 
     override fun onBindViewHolder(holder: ElementViewHolder, position: Int) {
-        val (element, quantity, atomicWeight, percentage, fullName) = elements[position]
-        holder.elementName.text = element
-        holder.atomicWeight.text = (quantity * atomicWeight).toString()
-        holder.elementPercentage.text = String.format("%.2f", percentage) + "%"
-        holder.elementFullName.text = fullName
+        val item = elements[position]
+        holder.elementName.text = item.symbol
+        holder.atomicWeight.text = rounded(item.weight, 3) + if (item.count != 1) " × ${item.count}" else ""
+        holder.elementPercentage.text = rounded(item.percent, 2) + "%"
+        holder.elementFullName.text = item.name
     }
 
     override fun getItemCount(): Int = elements.size
 
-    fun updateElements(newElements: List<Quadruple<String, Double, Double, Double, String>>) {
+    fun updateElements(newElements: List<Item>) {
         elements.clear()
-        elements.addAll(mergeElements(newElements))
+        elements.addAll(newElements)
         notifyDataSetChanged()
     }
 
-    private fun mergeElements(elements: List<Quadruple<String, Double, Double, Double, String>>): List<Quadruple<String, Double, Double, Double, String>> {
-        val mergedElements = mutableMapOf<String, Quadruple<String, Double, Double, Double, String>>()
-
-        for ((element, quantity, atomicWeight, percentage, fullName) in elements) {
-            val existing = mergedElements[element]
-            if (existing == null) {
-                mergedElements[element] = Quadruple(element, quantity, atomicWeight, percentage, fullName)
-            } else {
-                val newQuantity = existing.second + quantity
-                val newPercentage = existing.fourth + percentage
-                mergedElements[element] = Quadruple(element, newQuantity, atomicWeight, newPercentage, fullName)
-            }
-        }
-
-        return mergedElements.values.toList()
+    companion object {
+        /** A number with at most [decimals] decimals and no trailing zeros, as on the website and Windows. */
+        fun rounded(value: Double, decimals: Int): String =
+            BigDecimal(value).setScale(decimals, RoundingMode.HALF_UP).let { if (it.signum() == 0) "0" else it.stripTrailingZeros().toPlainString() }
     }
 
     class ElementViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {

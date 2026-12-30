@@ -10,21 +10,27 @@ import com.jlindemann.science.ai.data.FieldRegistry
 import com.jlindemann.science.ai.data.KnowledgeStore
 import com.jlindemann.science.ai.data.LocalizedView
 import com.jlindemann.science.ai.cards.CardSelector
+import com.jlindemann.science.ai.cards.ChatCard
 import com.jlindemann.science.ai.cards.ChatCardPolicy
 import com.jlindemann.science.ai.cards.NfpaLabeller
+import com.jlindemann.science.ai.cards.at
+import com.jlindemann.science.ai.nlu.QueryPlanner
 import com.jlindemann.science.ai.data.UnitConverter
 
 /**
- * Rendered answer text, the actions it offers, and the visual that goes with it.
+ * Rendered answer text, the actions it offers, and the visuals that go with it.
  *
- * [card] is defaulted so every existing construction site compiles untouched, and null far more
- * often than not — most answers have no visual worth adding.
+ * [cards] is empty far more often than not — most answers have no visual worth adding. Each has its
+ * place in the text ([com.jlindemann.science.ai.cards.AnswerLayout]).
  */
 data class ComposedAnswer(
     val text: String,
     val actions: List<ChatAction>,
-    val card: com.jlindemann.science.ai.cards.ChatCard? = null
-)
+    val cards: List<ChatCard> = emptyList()
+) {
+    /** The first of [cards], or null. */
+    val card: ChatCard? get() = cards.firstOrNull()
+}
 
 /**
  * Turns an [ExecutionResult] into the markdown the chat adapter can actually render.
@@ -61,9 +67,10 @@ class AnswerComposer(
         plan: QueryPlan,
         includeCitations: Boolean
     ): ComposedAnswer {
+        val sectionEnds = ArrayList<Pair<String, Int>>()
         val body = when (result) {
             is ExecutionResult.Property -> property(result)
-            is ExecutionResult.Comparison -> comparison(result) + uncoveredAspects(plan)
+            is ExecutionResult.Comparison -> comparison(result, sectionEnds) + uncoveredAspects(plan)
             is ExecutionResult.ElementList -> elementList(result, plan)
             is ExecutionResult.Aggregate -> aggregate(result)
             is ExecutionResult.Formula -> formula(result) + steps(plan) { workings.formula(result.result) }
@@ -87,6 +94,11 @@ class AnswerComposer(
             is ExecutionResult.GasLaw -> stepsInstead(plan, { gasLaw(result, it) }) { workings.gasLaw(result) }
             is ExecutionResult.Ph -> stepsInstead(plan, { ph(result, it) }) { workings.ph(result) }
             is ExecutionResult.IonConfiguration -> ionConfiguration(result) + steps(plan) { workings.ion(result) }
+            is ExecutionResult.IonElectrons -> strings.get(
+                R.string.ai_ion_electrons,
+                com.jlindemann.science.ai.data.IonConfig.ionLabel(result.element.symbol, result.charge), result.electrons,
+                displayName(result.element.key), result.element.atomicNumber
+            )
             is ExecutionResult.EmpiricalFormula -> empirical(result) + steps(plan) { workings.empirical(result) }
             is ExecutionResult.Stoichiometry -> stoichiometry(result) + steps(plan) { workings.stoichiometry(result) }
             is ExecutionResult.NoData -> noData(result)
@@ -96,15 +108,28 @@ class AnswerComposer(
         return ComposedAnswer(
             text = if (includeCitations) body + citationBlock(result.citations) else body,
             actions = (
-                result.citations.map { it.toAction(strings) } +
+                // What an explanation is about can be opened, though its text is not read off that page.
+                listOfNotNull((result as? ExecutionResult.Explanation)?.about?.let {
+                    Citation("", displayName(it.key), com.jlindemann.science.ai.data.DeepLinkTarget.ELEMENT_INFO, mapOf("key" to it.key))
+                        .toAction(strings)
+                }) + result.citations.map { it.toAction(strings) } +
                         // A locked answer offers the way out, using the same chip row as citations
                         // rather than a second affordance nobody has seen before.
                         listOfNotNull(upgradeAction(result))
                 ).distinctBy { it.label },
             // Derived from the typed result, never from the query text — so the picture can only
             // show what the prose above it has already asserted.
-            card = CardSelector.select(result, plan, store, strings, localized, cardPolicy)
+            cards = if (result is ExecutionResult.Comparison && sectionEnds.isNotEmpty()) cardsOf(result, sectionEnds)
+            else CardSelector.selectAll(result, plan, store, strings, localized, cardPolicy)
         )
+    }
+
+    /** The elements' cards for each value that was compared, after its section. Not for values nobody asked for. */
+    private fun cardsOf(result: ExecutionResult.Comparison, sectionEnds: List<Pair<String, Int>>): List<ChatCard> {
+        if (result.fieldIds.toSet() == QueryPlanner.DEFAULT_COMPARISON_FIELDS.toSet()) return emptyList()
+        return sectionEnds.flatMap { (fieldId, end) ->
+            result.elements.mapNotNull { CardSelector.forField(it, fieldId, store, strings, localized)?.at(end) }
+        }.distinctBy { it.kind to it.elementKey }
     }
 
     private val workings = Workings(strings)
@@ -137,7 +162,7 @@ class AnswerComposer(
     }
 
     /** The sources section on its own, for a caller assembling several parts. */
-    fun citationsFor(citations: List<Citation>): String = citationBlock(citations)
+    fun citationsFor(citations: List<Citation>): String = citationBlock(citations, MAX_CITATIONS_TOGETHER)
 
     // ---- Per-result rendering -----------------------------------------------------------
 
@@ -219,7 +244,8 @@ class AnswerComposer(
         )
     }
 
-    private fun comparison(result: ExecutionResult.Comparison): String {
+    /** [sectionEnds] is given where each value's section ends in the text. */
+    private fun comparison(result: ExecutionResult.Comparison, sectionEnds: MutableList<Pair<String, Int>>): String {
         // A single element is a category lookup, not a comparison: render it as a labelled
         // property list rather than "Comparing Gold:".
         if (result.elements.size == 1) {
@@ -247,6 +273,7 @@ class AnswerComposer(
                     strings.get(R.string.ai_list_row, displayName(row.element.key), shown)
                 )
             }
+            sectionEnds.add(fieldId to builder.length)
         }
         verdict(result)?.let { builder.append("\n\n").append(it) }
         return builder.toString()
@@ -441,7 +468,7 @@ class AnswerComposer(
      * written in English so far says so, as a dictionary entry does.
      */
     private fun explanation(result: ExecutionResult.Explanation): String =
-        if (result.language == ENGLISH || strings.language == ENGLISH) result.text
+        if (result.language != ENGLISH || strings.language == ENGLISH) result.text
         else result.text + "\n\n" + strings.get(R.string.ai_dataset_english_note)
 
     /** PV = nRT solved (roadmap 2.8): the unknown, and the three it came from as the working. */
@@ -521,8 +548,8 @@ class AnswerComposer(
     /** A strong acid's or base's pH (roadmap 2.8). */
     private fun ph(result: ExecutionResult.Ph, working: Boolean = true): String {
         val r = result.result
-        return if (r.base) strings.get(R.string.ai_ph_base, r.formula, format(r.molarity), format(r.hydroxide), format(r.pOH), format(r.pH))
-        else strings.get(R.string.ai_ph_acid, r.formula, format(r.molarity), format(r.hydrogen), format(r.pH))
+        return if (r.base) strings.get(R.string.ai_ph_base, r.formula, Workings.number(r.molarity), Workings.number(r.hydroxide), format(r.pOH), format(r.pH))
+        else strings.get(R.string.ai_ph_acid, r.formula, Workings.number(r.molarity), Workings.number(r.hydrogen), format(r.pH))
     }
 
     /** An ion's configuration beside the neutral atom's, and the rule that got from one to the other (roadmap 2.8). */
@@ -731,23 +758,31 @@ class AnswerComposer(
         val particles = scientific(result.particles)
 
         // Mass to moles is the question the other way round, and it is the one users actually ask —
-        // they have a mass on a balance. It answers with the mole count rather than a particle
-        // count, so the Avogadro note below would be answering something else.
+        // they have a mass on a balance. It answers with the mole count, and then with the particles
+        // in it: "how many atoms are in 12 g of carbon" asks for those.
+        val count = strings.get(R.string.ai_moles_to_particles, format(moles), particles)
         result.grams?.let { grams ->
             return strings.get(
                 R.string.ai_grams_to_moles,
                 format(grams),
                 result.substance.orEmpty(),
                 format(moles)
-            )
+            ) + "\n" + count + "\n" + strings.get(R.string.ai_avogadro_note)
         }
 
-        val sentence = if (result.substance != null) {
-            strings.get(R.string.ai_moles_of, format(moles), result.substance, particles)
-        } else {
-            strings.get(R.string.ai_moles_to_particles, format(moles), particles)
+        val lines = mutableListOf(
+            if (result.substance != null && !result.compound)
+                strings.get(R.string.ai_moles_of, format(moles), result.substance, particles)
+            else count
+        )
+        if (result.mass != null && result.molarMass != null) {
+            val weighs = strings.get(
+                R.string.ai_moles_mass, format(moles), result.substance.orEmpty(), format(result.mass), format(result.molarMass)
+            )
+            lines.add(if (result.massFirst) 0 else 1, weighs)
         }
-        return sentence + "\n" + strings.get(R.string.ai_avogadro_note)
+        lines.add(strings.get(R.string.ai_avogadro_note))
+        return lines.joinToString("\n")
     }
 
     /** Two significant decimals, trailing zeroes trimmed. */
@@ -1019,8 +1054,8 @@ class AnswerComposer(
      * going to appear, reusing the same wording the element screen shows in that situation.
      */
     private fun emissionSpectrum(result: ExecutionResult.EmissionSpectrum): String {
-        val name = displayName(result.element.key)
-        val body = strings.get(R.string.ai_emission_spectrum, name)
+        val names = result.elements.joinToString(", ") { displayName(it.key) }
+        val body = strings.get(R.string.ai_emission_spectrum, names)
         if (cardPolicy.allowNetworkCards) return body
         return body + "\n" + strings.get(R.string.go_online_for_emission)
     }
@@ -1047,7 +1082,7 @@ class AnswerComposer(
         // English one beside it, because the row's text below is still English.
         val translated = localized?.datasetTitles(result.row)?.firstOrNull()?.takeIf { it != result.row.title }
         val heading = if (translated != null) "**$translated** (${result.row.title})" else "**${result.row.title}**"
-        val body = "$heading\n${result.row.detail}"
+        val body = result.more?.let { it.text + "\n\n" }.orEmpty() + "$heading\n${result.row.detail}"
         if (strings.language == ENGLISH) return body
         val note = runCatching { strings.get(R.string.ai_dataset_english_note) }.getOrNull()
         return if (note == null || note.startsWith("str:")) body else "$body\n\n$note"
@@ -1118,9 +1153,9 @@ class AnswerComposer(
 
     // ---- Citations ------------------------------------------------------------------------
 
-    private fun citationBlock(citations: List<Citation>): String {
+    private fun citationBlock(citations: List<Citation>, most: Int = MAX_CITATIONS): String {
         if (citations.isEmpty()) return ""
-        val lines = citations.distinctBy { it.label to it.source }.take(MAX_CITATIONS).map {
+        val lines = citations.distinctBy { it.label to it.source }.take(most).map {
             if (it.fromTable) strings.get(R.string.ai_source_table, it.label, it.source)
             else strings.get(R.string.ai_source_element_data, it.label, it.source)
         }
@@ -1143,8 +1178,11 @@ class AnswerComposer(
         else label.replace(":", "").replace("：", "").trim()
     }
 
-    private companion object {
+    internal companion object {
         const val MAX_CITATIONS = 4
+
+        /** The sources under an answer to several questions. */
+        const val MAX_CITATIONS_TOGETHER = 8
         const val LIST_PREVIEW = 10
 
         /** The one language the app's reference tables are written in. */

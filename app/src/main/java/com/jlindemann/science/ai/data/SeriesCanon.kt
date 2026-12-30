@@ -48,7 +48,7 @@ enum class Block { S, P, D, F, UNKNOWN }
 /**
  * Canonicalises the element data's free-text classification strings.
  *
- * `element_group` in `elements_en.json` uses 15 distinct spellings for 11 concepts — both
+ * `element_group` in `elements_en.json` has one name per group today, but it had 15 spellings — both
  * `Post-Transition Metals` and `Post-transition Metals`, both `Other Nonmetal` and
  * `Other Nonmetals`, plus `Alkaline earth metal` and `Lanthanoids`. The legacy agent matched
  * these with `group.contains("Lanthanide")`, which never matches `"Lanthanoids"`, so series

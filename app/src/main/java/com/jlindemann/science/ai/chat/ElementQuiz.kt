@@ -31,9 +31,14 @@ object ElementQuiz {
     /** How many words a reply can have and still be read as an answer rather than a new question. */
     private const val MAX_ANSWER_WORDS = 4
 
+    /** "Test" starts a word: "the lightest element" and "the latest" ask for no quiz. */
+    private val TEST = Regex("(?<!\\p{L})test")
+
     /** Whether this asks for a quiz. Substring, so "frågesport" and "questions" both match. */
     fun asks(normalizedQuery: String?): Boolean =
-        !normalizedQuery.isNullOrBlank() && QUIZ_WORDS.any { normalizedQuery.contains(it) }
+        !normalizedQuery.isNullOrBlank() && QUIZ_WORDS.any {
+            if (it == "test") TEST.containsMatchIn(normalizedQuery) else normalizedQuery.contains(it)
+        }
 
     /** Whether a reply should be read as the answer to the question already outstanding. */
     fun looksLikeAnAnswer(normalizedQuery: String?, pending: String?): Boolean =

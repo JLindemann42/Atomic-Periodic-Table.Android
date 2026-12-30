@@ -6,10 +6,13 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.RequiresPermission
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.jlindemann.science.R
+import com.jlindemann.science.sync.AutoSync
 import com.jlindemann.science.utils.StreakManager
 import java.util.*
 
@@ -17,16 +20,38 @@ class StreakReminderReceiver : BroadcastReceiver() {
     companion object {
         private const val CHANNEL_ID = "streak_reminder_channel"
         private const val NOTIF_ID = 9101
+
+        /** A receiver has about ten seconds in all. */
+        private const val SYNC_BUDGET_MS = 7_000L
     }
 
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     override fun onReceive(context: Context, intent: Intent?) {
-        // Show notification reminding user to "save their streak"
-        val streak = StreakManager.getCurrentStreak(context)
+        if (!AutoSync.canSync(context)) {
+            remind(context)
+            return
+        }
+        // Today may have been played on the PC or the website, so ask the account before saying
+        // that the streak is about to end. Offline, or if it takes too long, go by what is here.
+        val pending = goAsync()
+        val handler = Handler(Looper.getMainLooper())
+        var done = false
+        val finish = Runnable {
+            if (!done) {
+                done = true
+                remind(context)
+                pending.finish()
+            }
+        }
+        handler.postDelayed(finish, SYNC_BUDGET_MS)
+        AutoSync.syncNow(context, force = true) { handler.post(finish) }
+    }
 
-        // If the streak dropped under 3, cancel reminders
-        if (streak < 3) {
-            StreakManager.cancelReminder(context)
+    /** Remind the user to "save their streak", unless there is none to save or today already counts. */
+    private fun remind(context: Context) {
+        val streak = StreakManager.getCurrentStreak(context)
+        if (streak < 3 || StreakManager.playedToday(context)) {
+            StreakManager.scheduleReminder(context)
             return
         }
 
@@ -45,9 +70,6 @@ class StreakReminderReceiver : BroadcastReceiver() {
         with(NotificationManagerCompat.from(context)) {
             notify(NOTIF_ID + (Date().time % 1000).toInt(), builder.build())
         }
-
-        // Reschedule next day's reminder (so reminders repeat daily until streak broken)
-        StreakManager.scheduleReminder(context)
     }
 
     private fun createChannelIfNeeded(ctx: Context) {

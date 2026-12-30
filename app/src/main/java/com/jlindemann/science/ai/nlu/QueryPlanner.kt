@@ -28,10 +28,10 @@ import com.jlindemann.science.ai.retrieval.RetrievedRef
  * a query the planner does not claim behaves exactly as it did before.
  */
 class QueryPlanner(
-    private val store: KnowledgeStore,
+    internal val store: KnowledgeStore,
     private val datasets: DatasetIndex,
-    private val entities: EntityResolver,
-    private val fields: FieldResolver,
+    internal val entities: EntityResolver,
+    internal val fields: FieldResolver,
     private val retriever: HybridRetriever?,
     /** The reviewed explanations for this language (roadmap 2.4). */
     private val explanations: com.jlindemann.science.ai.data.Explanations =
@@ -57,6 +57,7 @@ class QueryPlanner(
      * original decline stands.
      */
     fun plan(query: String, state: DialogueState): QueryPlan {
+        listedPlan(query)?.let { return it }
         val plan = planWords(query, state)
         if (plan.declined != DeclineReason.NO_MATCH) return plan
         val corrected = speller.correct(query)
@@ -65,6 +66,33 @@ class QueryPlanner(
         val answered = second.intent != Intent.UNKNOWN && second.intent != Intent.DATASET_LOOKUP &&
                 second.confidence >= threshold
         return if (answered) second.copy(evidence = second.evidence + "spelling: $corrected") else plan
+    }
+
+    /**
+     * The explanation that lists [query] as one of its questions: an answer written for the question
+     * itself, so nothing is worked out from its words.
+     */
+    fun listedPlan(query: String): QueryPlan? {
+        val explanation = explanations.forQuestion(query) ?: return null
+        // A term the app's tables define too is answered from its row, and the explanation says more about it.
+        explanation.row?.let { datasets.byKey(it) }?.let { row ->
+            return QueryPlan(
+                intent = Intent.DATASET_LOOKUP,
+                entities = listOf(EntityRef.DatasetRow(row.dataset, row.id)),
+                rawQuery = query,
+                literal = explanation.key,
+                confidence = 0.95,
+                evidence = listOf("question of ${explanation.key}")
+            )
+        }
+        return QueryPlan(
+            intent = Intent.EXPLANATION,
+            entities = listOfNotNull(explanation.about?.takeIf { store.element(it) != null }?.let { EntityRef.Element(it) }),
+            rawQuery = query,
+            literal = explanation.key,
+            confidence = 0.95,
+            evidence = listOf("question of ${explanation.key}")
+        )
     }
 
     private fun planWords(query: String, state: DialogueState): QueryPlan =
@@ -115,7 +143,9 @@ class QueryPlanner(
         // An element number past 118 has a definite answer — there is no such element — and the
         // worst thing to do is guess. Declining lets the personality layer say so; answering from
         // retrieval produced "Electron mass" for "tell me about element 119".
-        if (entities.outOfRangeElementNumber(rawQuery) != null) {
+        // "Elements that boil below 0 °C": a number that is compared with is not an element's.
+        val bounds = OperatorExtractor.extract(rawQuery)
+        if (bounds.comparators.isEmpty() && bounds.range == null && entities.outOfRangeElementNumber(rawQuery) != null) {
             propose(Branch.OUT_OF_RANGE_ELEMENT, QueryPlan(intent = Intent.UNKNOWN, confidence = 0.0, rawQuery = rawQuery, declined = DeclineReason.NO_SUCH_ELEMENT))
         }
 
@@ -204,6 +234,16 @@ class QueryPlanner(
         var fieldMatches = fields.resolveAll(rawQuery, limit = 3)
         val evidence = ArrayList<String>(6)
 
+        // The 4 of "period 4" is the period, not beryllium.
+        val setNumbers = operators.subsetFilters.mapNotNull {
+            when (it) {
+                is com.jlindemann.science.ai.core.Filter.InPeriod -> it.period.toString()
+                is com.jlindemann.science.ai.core.Filter.InGroup -> it.group.toString()
+                else -> null
+            }
+        }
+        elementMatches = elementMatches.filter { it.matched !in setNumbers }
+
         // ---- A set read off an element: "what else is in that group" (roadmap 1.7) ----------
         // The element is the reference, not the subject: the one named ("the same block as iron")
         // or the one the conversation is about. Its set joins the subsets, so every branch below -
@@ -252,15 +292,26 @@ class QueryPlanner(
         // part of a field's own name: "and in sea water" asks for the abundance in sea water of the
         // element the thread is about.
         if (elementMatches.isEmpty()) {
-            entities.scanCompounds(rawQuery).compounds.firstOrNull { compound ->
+            val compounds = entities.scanCompounds(rawQuery).compounds.filter { compound ->
                 fieldMatches.none { field ->
                     com.jlindemann.science.ai.retrieval.TextMatching.containsWord(
                         com.jlindemann.science.ai.retrieval.TextMatching.normalizeForLookup(field.matched),
                         compound.surface
                     )
                 }
-            }?.let { compound ->
+            }
+            // "Is NaCl soluble in water" is about the salt, not about the water.
+            val salt = if (!mentionsAny(normalized, Lexicon.SOLUBILITY_WORDS)) null
+            else (listOfNotNull(writtenCompound(rawQuery, normalized)) + compounds).firstOrNull { it.cation != null }
+            val compound = salt ?: compounds.firstOrNull()
+            if (compound != null) {
                 compoundPlan(rawQuery, normalized, compound, fieldMatches.isNotEmpty())?.let { propose(Branch.COMPOUND, it) }
+            } else if (fieldMatches.isEmpty()) {
+                // "What is H2SO4": the compound is written instead of named.
+                writtenCompound(rawQuery, normalized)?.let { written ->
+                    compoundPlan(rawQuery, normalized, written, false, rawQuery.replace(written.surface, " "))
+                        ?.let { propose(Branch.COMPOUND, it) }
+                }
             }
         }
 
@@ -321,7 +372,8 @@ class QueryPlanner(
 
         // Slot-emptiness inheritance: a follow-up supplies one slot and inherits the other.
         // This is what makes "and its density?" work in every language without pronoun lists.
-        var elementKeys = elementMatches.map { it.key }
+        // A comparison is of the elements in the order asked: "is tin denser than tungsten" is about tin.
+        var elementKeys = com.jlindemann.science.ai.retrieval.TextMatching.inAskedOrder(rawQuery, elementMatches).map { it.key }
         var fieldIds = fieldMatches.map { it.spec.id }
 
         // A question that ranges over the whole table has no subject to inherit. Without this
@@ -1506,19 +1558,7 @@ class QueryPlanner(
      * containment. Plain `contains` over the whole list is what let "sure" match the French safety
      * word "sur" and answer a bare acknowledgement with an NFPA hazard rating.
      */
-    private fun mentionsAny(normalized: String, phrases: List<String>): Boolean = phrases.any { phrase ->
-        if (phrase.contains(' ') || phrase.any { it.code > 0x2000 }) return@any normalized.contains(phrase)
-        if (com.jlindemann.science.ai.retrieval.TextMatching.containsWord(normalized, phrase)) return@any true
-        // A short grammatical ending is still the same word — Swedish "farligt" for "farlig",
-        // German "gefährliche" for "gefährlich". Only for phrases long enough that a suffix match
-        // cannot be an accident; that length floor is what keeps "sure" from matching "sur".
-        if (phrase.length < MIN_SUFFIX_MATCH) return@any false
-        com.jlindemann.science.ai.retrieval.TextMatching.splitQueryTokens(normalized).any { word ->
-            word.length > phrase.length &&
-                    word.length - phrase.length <= MAX_WORD_SUFFIX &&
-                    word.startsWith(phrase)
-        }
-    }
+    private fun mentionsAny(normalized: String, phrases: List<String>): Boolean = com.jlindemann.science.ai.retrieval.TextMatching.mentionsAny(normalized, phrases)
 
 
     /**
@@ -1624,9 +1664,18 @@ class QueryPlanner(
 
         // --- Moles to particles -------------------------------------------------------------
         if (mentionsAny(normalized, Lexicon.MOLE_WORDS)) {
-            MOLES.find(normalized)?.let { match ->
+            val moles = MOLES.find(normalized)
+            val grams = GRAMS.find(normalized)
+            // A compound first: "10 g of sodium chloride" is not 10 g of sodium.
+            val formula = if (moles == null && grams == null) null
+            else entities.scanCompounds(rawQuery).compounds.firstNotNullOfOrNull { it.formula } ?: compoundIn(rawQuery, normalized)
+            moles?.let { match ->
+                // The substance, when one is named, has a molar mass and that many moles of it a mass.
+                val named = if (formula == null) entities.resolveAll(rawQuery, limit = 1).firstOrNull() else null
                 return QueryPlan(
                     intent = Intent.MOLE_CONVERSION,
+                    entities = listOfNotNull(named?.let { EntityRef.Element(it.key) }),
+                    literal = formula,
                     rawQuery = rawQuery,
                     confidence = 0.85,
                     evidence = listOf("moles ${match.groupValues[1]}")
@@ -1635,9 +1684,8 @@ class QueryPlanner(
             // The other direction: a mass in grams, converted through the substance's molar mass.
             // "If I have 12 grams of carbon-12, how many moles is that" used to resolve magnesium
             // from the 12 and answer with a two-element list.
-            GRAMS.find(normalized)?.let { match ->
-                // A compound first: "10 g of sodium chloride" is not 10 g of sodium.
-                entities.scanCompounds(rawQuery).compounds.firstNotNullOfOrNull { it.formula }?.let { formula ->
+            grams?.let { match ->
+                formula?.let { formula ->
                     return QueryPlan(
                         intent = Intent.MOLE_CONVERSION,
                         literal = formula,
@@ -1754,7 +1802,9 @@ class QueryPlanner(
         rawQuery: String,
         normalized: String,
         compound: com.jlindemann.science.ai.retrieval.CompoundMatch,
-        namesAField: Boolean
+        namesAField: Boolean,
+        /** The question without the compound; by default what the compounds named in words leave. */
+        rest: String? = null
     ): QueryPlan? {
         // Not WHICH: it holds "what", and "what is sodium chloride" is about the compound.
         if (mentionsAny(normalized, Lexicon.MOST) || mentionsAny(normalized, Lexicon.LEAST) ||
@@ -1781,7 +1831,7 @@ class QueryPlanner(
         // nothing asked but the compound, which its formula and composition answer.
         val remainder = com.jlindemann.science.ai.retrieval.TextMatching.splitQueryTokens(
             com.jlindemann.science.ai.retrieval.TextMatching.normalizeForLookup(
-                entities.scanCompounds(rawQuery).remainder
+                rest ?: entities.scanCompounds(rawQuery).remainder
             )
         ).filterNot { word ->
             word in stopwords() || Lexicon.FORMULA_WORDS.any { it == word } ||
@@ -1830,6 +1880,18 @@ class QueryPlanner(
             // in words rather than written. The resolver matches whole words, so "salt" is not
             // found inside "basalt", and composes salts in every language (roadmap 1.2).
             ?: entities.scanCompounds(rawQuery).compounds.firstNotNullOfOrNull { it.formula }
+
+    /** The compound a formula in the question writes, with the solubility table's name for its cation, if it is a salt. */
+    private fun writtenCompound(rawQuery: String, normalized: String): com.jlindemann.science.ai.retrieval.CompoundMatch? {
+        val formula = compoundIn(rawQuery, normalized) ?: return null
+        // "PVC" is no compound of phosphorus: capitals alone are a formula only when it is a known one.
+        if (!rawQuery.contains(formula) ||
+            !(formula.any { it in 'a'..'z' || it in '0'..'9' } || formula in Lexicon.COMMON_COMPOUNDS.values)
+        ) return null
+        val cation = datasets.rows.filter { it.dataset == DatasetIndex.SOLUBILITY }
+            .firstOrNull { formula in EntityResolver.saltsOf(it.id) }?.id
+        return com.jlindemann.science.ai.retrieval.CompoundMatch(formula, formula, cation)
+    }
 
     private fun atomicMassOf(symbol: String): Double? =
         store.bySymbol(symbol)?.quantity("atomic_mass")?.value
@@ -1960,11 +2022,18 @@ class QueryPlanner(
      * charge, beside a configuration word.
      */
     private fun ionConfigPlan(rawQuery: String, normalized: String): QueryPlan? {
-        val asksConfiguration = fields.resolveAll(rawQuery, limit = 3).any { it.spec.id == "electron_configuration" } ||
+        val named = fields.resolveAll(rawQuery, limit = 3)
+        val asksConfiguration = named.any { it.spec.id == "electron_configuration" } ||
             mentionsAny(normalized, Lexicon.CONFIGURATION_WORDS)
-        if (!asksConfiguration) return null
+        // "How many electrons does Fe3+ have" is the charge read off, not a configuration.
+        val counts = !asksConfiguration && named.any { it.spec.id == "electrons" } && mentionsAny(normalized, Lexicon.COUNT)
+        if (!asksConfiguration && !counts) return null
         val (symbol, charge) = ionIn(rawQuery) ?: return null
         if (store.bySymbol(symbol) == null) return null
+        if (counts) return QueryPlan(
+            intent = Intent.ION_CONFIG, rawQuery = rawQuery, literal = "$symbol:$charge:electrons",
+            confidence = 0.92, evidence = listOf("ion electrons")
+        )
         return QueryPlan(intent = Intent.ION_CONFIG, rawQuery = rawQuery, literal = "$symbol:$charge", confidence = 0.92, evidence = listOf("ion"))
     }
 
@@ -2353,7 +2422,11 @@ class QueryPlanner(
         if (operators.aggregation != Aggregation.NONE || operators.superlativeDescending != null) return false
         val tokens = com.jlindemann.science.ai.retrieval.TextMatching.splitQueryTokens(normalized)
             .filter { it.isNotBlank() }
-        return tokens.size <= MAX_BARE_FAMILY_TOKENS
+        // "Elements in period 4": a group or a period by its number needs the word for elements beside it.
+        val numbered = operators.subsetFilters.any {
+            it is com.jlindemann.science.ai.core.Filter.InGroup || it is com.jlindemann.science.ai.core.Filter.InPeriod
+        } && mentionsAny(normalized, Lexicon.ELEMENT_WORDS)
+        return tokens.size <= if (numbered) MAX_NUMBERED_SET_TOKENS else MAX_BARE_FAMILY_TOKENS
     }
 
     /** +1 for the element after, -1 for the one before, null when not a neighbour question. */
@@ -2396,7 +2469,7 @@ class QueryPlanner(
         return IMPLICIT_SUPERLATIVES.entries.firstOrNull { (word, _) -> q.contains(word) }?.value
     }
 
-    private companion object {
+    internal companion object {
         const val CONFIDENCE_THRESHOLD = 0.7
         /**
          * Raising this does not filter off-topic questions, which was tried and measured.
@@ -2482,11 +2555,9 @@ class QueryPlanner(
          */
         const val MAX_BARE_FAMILY_TOKENS = 3
 
-        /** Shortest lexicon word that may be matched by stem rather than by whole word. */
-        const val MIN_SUFFIX_MATCH = 5
+        /** The same for "elements in group 17 and period 4". */
+        const val MAX_NUMBERED_SET_TOKENS = 8
 
-        /** Longest grammatical ending accepted on a lexicon word. */
-        const val MAX_WORD_SUFFIX = 3
 
         /**
          * Longest query that still reads as a follow-up for the purpose of inheriting a field.

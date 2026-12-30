@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.TextView
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.ernestoyaquello.dragdropswiperecyclerview.DragDropSwipeRecyclerView
 import com.ernestoyaquello.dragdropswiperecyclerview.listener.OnItemDragListener
 import com.ernestoyaquello.dragdropswiperecyclerview.listener.OnListScrollListener
@@ -22,6 +21,7 @@ import com.jlindemann.science.model.TableItem
 import com.jlindemann.science.preferences.MostUsedPreference
 import com.jlindemann.science.preferences.ProVersion
 import com.jlindemann.science.preferences.TableOrderPreference
+import com.jlindemann.science.utils.WideScreen
 
 class TablesFragment : BaseFragment(), TableAdapter.OnTableItemClickListener {
 
@@ -54,9 +54,13 @@ class TablesFragment : BaseFragment(), TableAdapter.OnTableItemClickListener {
         
         adapter = TableAdapter(requireContext(), tables, this)
         
-        recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        val layout = WideScreen.listLayout(requireContext())
+        recyclerView.layoutManager = layout
         recyclerView.adapter = adapter
-        recyclerView.orientation = DragDropSwipeRecyclerView.ListOrientation.VERTICAL_LIST_WITH_VERTICAL_DRAGGING
+        recyclerView.numOfColumnsPerRowInGridList = layout.spanCount
+        recyclerView.orientation =
+            if (layout.spanCount > 1) DragDropSwipeRecyclerView.ListOrientation.GRID_LIST_WITH_HORIZONTAL_SWIPING
+            else DragDropSwipeRecyclerView.ListOrientation.VERTICAL_LIST_WITH_VERTICAL_DRAGGING
         recyclerView.dragListener = object : OnItemDragListener<TableItem> {
             override fun onItemDragged(previousPosition: Int, newPosition: Int, item: TableItem) {}
             override fun onItemDropped(initialPosition: Int, finalPosition: Int, item: TableItem) { saveTableOrder() }

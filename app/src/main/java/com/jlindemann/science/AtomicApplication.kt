@@ -8,6 +8,10 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.jlindemann.science.sync.AutoSync
+import com.jlindemann.science.widgets.WidgetPreviews
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Process-wide setup.
@@ -53,12 +57,21 @@ class AtomicApplication : Application() {
 
         override fun onStart(owner: LifecycleOwner) {
             AutoSync.syncNow(this@AtomicApplication)
+            CoroutineScope(Dispatchers.IO).launch {
+                // Nobody opens the app for this, so nothing about it may stop the app.
+                runCatching { WidgetPreviews.publish(this@AtomicApplication) }
+            }
         }
 
         override fun onStop(owner: LifecycleOwner) {
             // Forced: the throttle exists to stop repeated foregrounding from syncing repeatedly,
             // not to let the app close on unsaved progress.
             AutoSync.syncNow(this@AtomicApplication, force = true)
+            // What was read and earned shows on the home screen, which is where the user is going.
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching { LearnWidget().updatePlaced(this@AtomicApplication) }
+                runCatching { FlashcardWidget().updatePlaced(this@AtomicApplication) }
+            }
         }
     }
 }

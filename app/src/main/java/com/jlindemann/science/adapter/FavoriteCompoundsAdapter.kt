@@ -16,7 +16,9 @@ data class FavoriteCompound(val compound: String, val molarWeight: String)
 
 class FavoriteCompoundsAdapter(
     private val onRemove: (String) -> Unit,
-    private val onCopy: (String) -> Unit
+    private val onCopy: (String) -> Unit,
+    /** Puts a saved compound back into the calculator, as the balancer and the unit converter do. */
+    private val onRestore: (String) -> Unit
 ) : RecyclerView.Adapter<FavoriteCompoundsAdapter.ViewHolder>() {
 
     private val compounds = mutableListOf<FavoriteCompound>()
@@ -36,6 +38,7 @@ class FavoriteCompoundsAdapter(
         val compound = compounds[position]
         holder.compoundTextView.text = formatCompoundText(compound.compound)
         holder.molarWeightTextView.text = compound.molarWeight
+        holder.itemView.setOnClickListener { onRestore(compound.compound) }
 
         holder.optionsButton.setOnClickListener {
             val popupMenu = PopupMenu(holder.itemView.context, holder.optionsButton)

@@ -18,7 +18,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.jlindemann.science.R
@@ -26,11 +25,14 @@ import com.jlindemann.science.activities.BaseActivity
 import com.jlindemann.science.adapter.IonAdapter
 import com.jlindemann.science.animations.Anim
 import com.jlindemann.science.model.Ion
+import com.jlindemann.science.model.Element
+import com.jlindemann.science.model.ElementModel
 import com.jlindemann.science.model.IonModel
 import com.jlindemann.science.preferences.MostUsedPreference
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.ElementDataLoader
 import com.jlindemann.science.utils.Utils
+import com.jlindemann.science.utils.WideScreen
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -144,7 +146,7 @@ class IonActivity : BaseActivity(), IonAdapter.OnIonClickListener {
 
     override fun ionClickListener(item: Ion, position: Int) {
         if (item.count > 1) {
-            findViewById<TextView>(R.id.ion_detail_title).text = ((item.name).replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } + " " + "ionization")
+            findViewById<TextView>(R.id.ion_detail_title).text = getString(R.string.ionization_of_name, item.displayName)
             try {
                 val jsonObject = ElementDataLoader.loadElementData(this, item.name)
                 if (jsonObject != null) {
@@ -197,7 +199,11 @@ class IonActivity : BaseActivity(), IonAdapter.OnIonClickListener {
         val recyclerView = findViewById<RecyclerView>(R.id.ion_view)
         val ionList = ArrayList<Ion>()
         IonModel.getList(ionList)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        val elements = ArrayList<Element>()
+        ElementModel.getList(elements, this)
+        val names = elements.associate { it.elementKey to it.element }
+        ionList.forEach { ion -> names[ion.name]?.let { ion.displayName = it } }
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val adapter = IonAdapter(ionList, this, this)
         recyclerView.adapter = adapter
         adapter.notifyDataSetChanged()
@@ -211,7 +217,7 @@ class IonActivity : BaseActivity(), IonAdapter.OnIonClickListener {
 
     private fun filter(text: String, list: ArrayList<Ion>, recyclerView: RecyclerView) {
         val filteredList: ArrayList<Ion> = ArrayList()
-        for (item in list) { if (item.name.lowercase(Locale.ROOT).contains(text.lowercase(Locale.ROOT))) { filteredList.add(item) } }
+        for (item in list) { if (item.displayName.contains(text, ignoreCase = true) || item.name.contains(text, ignoreCase = true)) { filteredList.add(item) } }
         val handler = Handler(Looper.getMainLooper())
         handler.postDelayed({
             if (recyclerView.adapter!!.itemCount == 0) {

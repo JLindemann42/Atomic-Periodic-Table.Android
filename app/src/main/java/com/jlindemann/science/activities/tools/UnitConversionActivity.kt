@@ -24,6 +24,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import com.jlindemann.science.activities.BaseActivity
 import com.jlindemann.science.animations.TitleBarAnimator
 import com.jlindemann.science.model.UnitCatalog
+import com.jlindemann.science.model.UnitNames
 import com.jlindemann.science.preferences.MostUsedToolPreference
 import com.jlindemann.science.utils.UnifiedTitleBarController
 import com.jlindemann.science.sync.FavoriteKind
@@ -197,9 +198,18 @@ class UnitConversionActivity : BaseActivity() {
 
     }
 
+    /** Category, from and to of a picked favourite, until the unit lists of its category are in place. */
+    private var pendingUnits: Triple<String, Int, Int>? = null
+
+    private fun selectedCategory(): String? = unitCategories.keys.elementAtOrNull(categorySpinner.selectedItemPosition)
+
+    private fun selectedUnit(spinner: Spinner): String? =
+        selectedCategory()?.let { unitCategories[it] }?.getOrNull(spinner.selectedItemPosition)?.name
+
     private fun setupSpinners() {
         val categories = unitCategories.keys.toList()
-        val categoryAdapter = ArrayAdapter(this, R.layout.spinner_item_text, categories)
+        // The names are translated here; the identifiers behind them are what is saved and synced.
+        val categoryAdapter = ArrayAdapter(this, R.layout.spinner_item_text, categories.map { UnitNames.category(this, it) })
         categoryAdapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
         categorySpinner.adapter = categoryAdapter
 
@@ -211,15 +221,18 @@ class UnitConversionActivity : BaseActivity() {
                 id: Long
             ) {
                 val selectedCategory = categories[position]
-                val units = unitCategories[selectedCategory]?.map { it.name } ?: listOf()
+                val units = unitCategories[selectedCategory]?.map { UnitNames.unit(this@UnitConversionActivity, it.name) } ?: listOf()
                 val unitAdapter =
                     ArrayAdapter(this@UnitConversionActivity, R.layout.spinner_item_text, units)
                 unitAdapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
                 fromUnitSpinner.adapter = unitAdapter
                 toUnitSpinner.adapter = unitAdapter
 
-                fromUnitSpinner.setSelection(0)
-                toUnitSpinner.setSelection(if (units.size > 1) 1 else 0)
+                // A favourite's own units, when it was picked: this runs after the category changes.
+                val picked = pendingUnits?.takeIf { it.first == selectedCategory }
+                pendingUnits = null
+                fromUnitSpinner.setSelection(picked?.second ?: 0)
+                toUnitSpinner.setSelection(picked?.third ?: if (units.size > 1) 1 else 0)
                 convertUnits()
                 updateFavoriteButtonState()
             }
@@ -276,14 +289,18 @@ class UnitConversionActivity : BaseActivity() {
             favorites,
             onItemClick = { fav ->
                 inputValue.setText(fav.inputValue.toString())
-                val catIdx =
-                    (categorySpinner.adapter as ArrayAdapter<String>).getPosition(fav.category)
-                categorySpinner.setSelection(catIdx)
                 val units = unitCategories[fav.category]?.map { it.name } ?: listOf()
                 val fromIdx = units.indexOf(fav.fromUnit)
                 val toIdx = units.indexOf(fav.toUnit)
-                fromUnitSpinner.setSelection(fromIdx)
-                toUnitSpinner.setSelection(toIdx)
+                if (fromIdx >= 0 && toIdx >= 0) {
+                    if (fav.category == selectedCategory()) {
+                        fromUnitSpinner.setSelection(fromIdx)
+                        toUnitSpinner.setSelection(toIdx)
+                    } else {
+                        pendingUnits = Triple(fav.category, fromIdx, toIdx)
+                        categorySpinner.setSelection(unitCategories.keys.indexOf(fav.category))
+                    }
+                }
             },
             onItemLongClick = { position ->
                 removeFavorite(position)
@@ -294,9 +311,9 @@ class UnitConversionActivity : BaseActivity() {
     }
 
     private fun convertUnits() {
-        val category = categorySpinner.selectedItem as? String ?: return
-        val fromUnit = fromUnitSpinner.selectedItem as? String ?: return
-        val toUnit = toUnitSpinner.selectedItem as? String ?: return
+        val category = selectedCategory() ?: return
+        val fromUnit = selectedUnit(fromUnitSpinner) ?: return
+        val toUnit = selectedUnit(toUnitSpinner) ?: return
         val value = inputValue.text.toString().toDoubleOrNull() ?: run {
             outputValue.setText("...")
             formulaValue.text = ""
@@ -313,8 +330,7 @@ class UnitConversionActivity : BaseActivity() {
             val toDef = unitCategories[category]?.find { it.name == toUnit }
             if (fromDef != null && toDef != null) {
                 result = value * fromDef.factor / toDef.factor
-                formula =
-                    "Divide ${category.lowercase()}-value with: ${fromDef.factor / toDef.factor}"
+                formula = UnitCatalog.linearFormula(category, fromUnit, toUnit, UnitNames.unit(this, fromUnit)).orEmpty()
             }
         }
         outputValue.setText(result.toString())
@@ -325,9 +341,9 @@ class UnitConversionActivity : BaseActivity() {
         Pair(UnitCatalog.convertTemperature(from, to, value), UnitCatalog.temperatureFormula(from, to))
 
     private fun addFavorite() {
-        val category = categorySpinner.selectedItem as? String ?: return
-        val fromUnit = fromUnitSpinner.selectedItem as? String ?: return
-        val toUnit = toUnitSpinner.selectedItem as? String ?: return
+        val category = selectedCategory() ?: return
+        val fromUnit = selectedUnit(fromUnitSpinner) ?: return
+        val toUnit = selectedUnit(toUnitSpinner) ?: return
         val value = inputValue.text.toString().toDoubleOrNull() ?: return
         val convertedValue = outputValue.text.toString().toDoubleOrNull() ?: return
         val favorite = UnitConversionFavorite(category, fromUnit, toUnit, value, convertedValue)
@@ -375,9 +391,9 @@ class UnitConversionActivity : BaseActivity() {
     }
 
     private fun isCurrentConversionFavorite(): Boolean {
-        val category = categorySpinner.selectedItem as? String ?: return false
-        val fromUnit = fromUnitSpinner.selectedItem as? String ?: return false
-        val toUnit = toUnitSpinner.selectedItem as? String ?: return false
+        val category = selectedCategory() ?: return false
+        val fromUnit = selectedUnit(fromUnitSpinner) ?: return false
+        val toUnit = selectedUnit(toUnitSpinner) ?: return false
         val value = inputValue.text.toString().toDoubleOrNull() ?: return false
         return favorites.any {
             it.category == category && it.fromUnit == fromUnit &&
@@ -515,6 +531,14 @@ class FavoriteRecyclerAdapter(
 
     override fun onBindViewHolder(holder: FavoriteViewHolder, position: Int) {
         val fav = favorites[position]
-        holder.textView.text = holder.itemView.context.getString(R.string.unit_conversion_format, fav.inputValue, fav.fromUnit, fav.convertedValue, fav.toUnit, fav.category)
+        holder.textView.text = holder.itemView.context.run {
+            val context = holder.itemView.context
+            context.getString(
+                R.string.unit_conversion_format,
+                fav.inputValue, UnitNames.unit(context, fav.fromUnit),
+                fav.convertedValue, UnitNames.unit(context, fav.toUnit),
+                UnitNames.category(context, fav.category)
+            )
+        }
     }
 }

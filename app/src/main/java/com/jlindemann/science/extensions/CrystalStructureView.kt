@@ -42,11 +42,15 @@ class CrystalStructureView @JvmOverloads constructor(
      */
     var interactive: Boolean = true
 
+    /** Whether the atoms are marked, with the edges drawn back behind them. Off on the element screen. */
+    private var showAtoms: Boolean = false
+
     init {
         attrs?.let {
             val styled = context.obtainStyledAttributes(it, R.styleable.CrystalStructureView, defStyleAttr, 0)
             autoRotate = styled.getBoolean(R.styleable.CrystalStructureView_autoRotate, true)
             interactive = styled.getBoolean(R.styleable.CrystalStructureView_interactive, true)
+            showAtoms = styled.getBoolean(R.styleable.CrystalStructureView_showAtoms, false)
             styled.recycle()
         }
     }
@@ -74,6 +78,8 @@ class CrystalStructureView @JvmOverloads constructor(
         strokeWidth = 4f
         isAntiAlias = true
     }
+
+    private val palette by lazy { com.jlindemann.science.views.ChartPalette.from(context) }
 
     private fun isDarkTheme(): Boolean {
         return (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -120,10 +126,14 @@ class CrystalStructureView @JvmOverloads constructor(
         val h = height
         val cx = w / 2f
         val cy = h / 2f
-        val scale = min(w, h) * 0.3f
+        val scale = min(w, h) * if (showAtoms) 0.31f else 0.3f
 
         // Set paint color based on theme
-        paint.color = if (isDarkTheme()) Color.WHITE else Color.BLACK
+        paint.color = when {
+            showAtoms -> palette.reference
+            isDarkTheme() -> Color.WHITE
+            else -> Color.BLACK
+        }
 
         val points2D = structure.vertices.map { v ->
             val r = CrystalMath.rotate(v[0], v[1], v[2], yaw, pitch, roll)
@@ -135,6 +145,11 @@ class CrystalStructureView @JvmOverloads constructor(
             val p1 = points2D[edge[0]]
             val p2 = points2D[edge[1]]
             canvas.drawLine(p1.x, p1.y, p2.x, p2.y, paint)
+        }
+        if (showAtoms) {
+            paint.color = palette.primary
+            val radius = 5f * resources.displayMetrics.density
+            for (point in points2D) canvas.drawCircle(point.x, point.y, radius, paint)
         }
     }
 

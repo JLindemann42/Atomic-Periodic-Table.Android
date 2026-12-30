@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A guide to read. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:background="@drawable/bg_widget_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/widget_row_title"
+        style="@style/WidgetLine"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:textColor="@color/widget_on_primary_container"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/widget_row_minutes"
+        style="@style/WidgetLine"
+        android:layout_width="wrap_content"
+        android:layout_marginStart="8dp"
+        android:alpha="0.75"
+        android:textColor="@color/widget_on_primary_container"
+        android:textSize="11sp" />
+</LinearLayout>

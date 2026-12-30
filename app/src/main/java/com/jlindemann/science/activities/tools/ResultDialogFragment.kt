@@ -10,6 +10,7 @@ import androidx.fragment.app.DialogFragment
 import com.jlindemann.science.R
 import com.jlindemann.science.utils.AnalyticsHelper
 import com.jlindemann.science.utils.AnalyticsSource
+import com.jlindemann.science.util.XpManager
 import com.jlindemann.science.utils.FlashcardCatalog
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -22,6 +23,7 @@ class ResultDialogFragment : DialogFragment() {
     private var difficulty: String = "easy"
     private var totalXp: Int = 0
     private var category: String = "element_symbols"
+    private var bonusPercent: Int = 0
 
     companion object {
         fun newInstance(
@@ -30,7 +32,8 @@ class ResultDialogFragment : DialogFragment() {
             totalQuestions: Int,
             difficulty: String,
             totalXp: Int = 0,
-            category: String = "element_symbols"
+            category: String = "element_symbols",
+            bonusPercent: Int = 0
         ): ResultDialogFragment {
             val fragment = ResultDialogFragment()
             val args = Bundle()
@@ -39,6 +42,7 @@ class ResultDialogFragment : DialogFragment() {
             args.putBoolean("game_finished", gameFinished)
             args.putString("difficulty", difficulty)
             args.putInt("total_xp", totalXp)
+            args.putInt("xp_bonus_percent", bonusPercent)
             args.putString("category", category)
             fragment.arguments = args
             return fragment
@@ -52,6 +56,7 @@ class ResultDialogFragment : DialogFragment() {
         gameFinished = arguments?.getBoolean("game_finished") ?: false
         difficulty = arguments?.getString("difficulty") ?: "easy"
         totalXp = arguments?.getInt("total_xp") ?: 0
+        bonusPercent = arguments?.getInt("xp_bonus_percent") ?: 0
         category = arguments?.getString("category") ?: "element_symbols"
         setStyle(STYLE_NO_TITLE, R.style.AppTheme_Dialog)
     }
@@ -84,17 +89,7 @@ class ResultDialogFragment : DialogFragment() {
 
         val allAnswersCompleted = results.size == totalQuestions && results.all { it.pickedAnswer != null }
 
-        var displayTotalXp = totalXp
-        if (displayTotalXp == 0) {
-            val xpMultiplier = getXpMultiplier(difficulty)
-            val xpElements = results.filter { it.wasCorrect }.sumOf { (it.baseXp * xpMultiplier).roundToInt() }
-            val finishedGame = allAnswersCompleted
-            val allCorrect = finishedGame && correctAnswers == totalQuestions
-            val xpGameWin = if (finishedGame) (25 * xpMultiplier).roundToInt() else 0
-            val xpPerfect = if (allCorrect) (20 * xpMultiplier).roundToInt() else 0
-            displayTotalXp = xpElements + xpGameWin + xpPerfect + examBonusXp(finishedGame, xpMultiplier)
-        }
-        showXpBreakdown(view, results, totalQuestions, allAnswersCompleted, difficulty, displayTotalXp)
+        showXpBreakdown(view, results, totalQuestions, allAnswersCompleted, difficulty, totalXp)
 
         val resultsList = view.findViewById<LinearLayout>(R.id.results_list)
         resultsList.removeAllViews()
@@ -199,8 +194,8 @@ class ResultDialogFragment : DialogFragment() {
         breakdownList.removeAllViews()
 
         val xpElements = results.filter { it.wasCorrect }.sumOf { (it.baseXp * xpMultiplier).roundToInt() }
-        val xpGameWin = if (finishedGame) (25 * xpMultiplier).roundToInt() else 0
-        val xpPerfect = if (allCorrect) (20 * xpMultiplier).roundToInt() else 0
+        val xpGameWin = if (finishedGame) FlashcardCatalog.COMPLETION_XP else 0
+        val xpPerfect = if (allCorrect) FlashcardCatalog.PERFECT_XP else 0
 
         val elementsRow = TextView(context).apply {
             text = getString(R.string.questions_correct_xp, xpElements)
@@ -231,6 +226,15 @@ class ResultDialogFragment : DialogFragment() {
                 textSize = 15f
             }
             breakdownList.addView(examRow)
+        }
+
+        // What the reward levels added: the total has it, and the rows above are without it.
+        val xpBonus = totalXp - xpElements - xpGameWin - xpPerfect - xpExam
+        if (xpBonus > 0) {
+            breakdownList.addView(TextView(context).apply {
+                text = "${getString(R.string.xp_bonus, bonusPercent)}: $xpBonus"
+                textSize = 15f
+            })
         }
 
         val livesLostPerWrong = getLivesLost(difficulty)

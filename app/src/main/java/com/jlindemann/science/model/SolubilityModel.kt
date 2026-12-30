@@ -33,6 +33,17 @@ object SolubilityData {
         "SO3^2-", "SiO3^2-"
     )
 
+    /**
+     * An ion as it is printed: `SO4^2-` as SO₄²⁻, `NH4^+` as NH₄⁺. Digits in the formula are
+     * subscripts; everything after `^` is the charge, in superscript. The same as Windows' `Label`.
+     */
+    fun label(ion: String): String {
+        val formula = ion.substringBefore('^')
+        val charge = ion.substringAfter('^', "")
+        return formula.map { if (it in '0'..'9') '₀' + (it - '0') else it }.joinToString("") +
+                charge.map { "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻".getOrNull("0123456789+-".indexOf(it)) ?: it }.joinToString("")
+    }
+
     fun getColumns(): List<SolubilityColumn> {
         return listOf(
             SolubilityColumn("H^+", listOf("S", "S", "S", "S", "---", "Ss", "S", "Ss", "S", "S", "S", "S", "S", "I")),

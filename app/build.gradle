@@ -22,8 +22,8 @@ android {
         applicationId "com.jlindemann.science"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 236
-        versionName "5.3.0m"
+        versionCode 237
+        versionName "6.0.0m"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Ship only 16KB-compatible ABI for native dependencies.

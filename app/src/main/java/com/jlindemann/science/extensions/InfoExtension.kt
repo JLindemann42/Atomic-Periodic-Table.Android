@@ -13,6 +13,7 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -23,6 +24,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import androidx.annotation.AttrRes
+import androidx.core.view.WindowInsetsCompat
 import androidx.annotation.DimenRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -42,11 +44,13 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
 import com.jlindemann.science.activities.IsotopesActivityExperimental
+import com.jlindemann.science.activities.settings.ProActivity
 import com.jlindemann.science.activities.tables.IonActivity
 import com.jlindemann.science.model.Achievement
 import com.jlindemann.science.model.AchievementModel
 import com.jlindemann.science.model.Statistics
 import com.jlindemann.science.model.StatisticsModel
+import com.jlindemann.science.ai.cards.NfpaLabeller
 import com.jlindemann.science.ai.data.FieldRegistry
 import com.jlindemann.science.ai.data.FieldValue
 import com.jlindemann.science.ai.data.ValueParser
@@ -56,6 +60,8 @@ import com.jlindemann.science.utils.Pasteur
 import com.jlindemann.science.utils.ToastUtil
 import com.jlindemann.science.utils.Utils
 import com.jlindemann.science.utils.ElementDataLoader
+import com.jlindemann.science.utils.ElementText
+import com.jlindemann.science.utils.EntitlementManager
 import com.squareup.picasso.Picasso
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -119,14 +125,18 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
      */
     override fun onApplyWindowInsets(v: View, insets: WindowInsets): WindowInsets {
         Pasteur.info(TAG, "height: ${insets.systemWindowInsetBottom}")
+        val clear = clearSides(v, WindowInsetsCompat.toWindowInsetsCompat(insets)).toWindowInsets() ?: insets
         onApplySystemInsets(
-            insets.systemWindowInsetTop,
-            insets.systemWindowInsetBottom,
-            insets.systemWindowInsetLeft,
-            insets.systemWindowInsetRight
+            clear.systemWindowInsetTop,
+            clear.systemWindowInsetBottom,
+            clear.systemWindowInsetLeft,
+            clear.systemWindowInsetRight
         )
-        return insets.consumeSystemWindowInsets()
+        return clear.consumeSystemWindowInsets()
     }
+
+    /** Whether two elements are shown beside each other. The views can't tell: one that fades out counts as visible until it is gone. */
+    protected open val isCompareMode: Boolean get() = false
 
     /**
      * Reads element JSON data, updates UI, and handles navigation button visibility.
@@ -153,10 +163,6 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
                     // Save the element key returned from the preference so we can send it to isotopes later
                     currentElementKeyPref = elementKey
 
-                    // Check if we are in comparison mode (can be checked via divider visibility in activity)
-                    val divider = findViewById<View>(R.id.divider)
-                    val isCompareMode = divider != null && divider.visibility == View.VISIBLE
-
                     // Previous/next button visibility - only for main view and NOT in comparison mode
                     findViewById<MaterialButton>(R.id.previous_btn).visibility =
                         if (isCompareMode || elementKey == "hydrogen") View.GONE else View.VISIBLE
@@ -167,17 +173,15 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
                 if (jsonObject != null) {
                     updateElementUI(jsonObject, englishName, targetView, elementKey ?: "hydrogen")
                 } else {
-                    targetView.findViewById<TextView>(R.id.element_title)?.text = "Element not found"
+                    targetView.findViewById<TextView>(R.id.element_title)?.text = getString(R.string.element_load_failed)
                     if (rootView == null) {
-                        ToastUtil.showToast(this@InfoExtension, "Couldn't load element: $elementKey")
+                        ToastUtil.showToast(this@InfoExtension, getString(R.string.element_load_failed))
                     }
                 }
             } catch (e: IOException) {
-                targetView.findViewById<TextView>(R.id.element_title)?.text = "Not able to load json"
+                targetView.findViewById<TextView>(R.id.element_title)?.text = getString(R.string.element_load_failed)
                 if (rootView == null) {
-                    val stringText = "Couldn't load element:"
-                    val prefValue = ElementSendAndLoad(this@InfoExtension).getValue()
-                    ToastUtil.showToast(this@InfoExtension, "$stringText$prefValue")
+                    ToastUtil.showToast(this@InfoExtension, getString(R.string.element_load_failed))
                 }
             }
         }
@@ -280,19 +284,19 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
             it as TextView
             it.maxLines = 100
             it.requestLayout()
-            rootView.findViewById<TextView>(R.id.dsc_btn).text = "collapse"
+            rootView.findViewById<TextView>(R.id.dsc_btn).setText(R.string.read_less)
         }
         rootView.findViewById<TextView>(R.id.dsc_btn).setOnClickListener {
             val desc = rootView.findViewById<TextView>(R.id.description_name)
             val btn = rootView.findViewById<TextView>(R.id.dsc_btn)
-            if (btn.text == "..more") {
+            if (btn.text == getString(R.string.read_more)) {
                 desc.maxLines = 100
                 desc.requestLayout()
-                btn.text = "collapse"
+                btn.setText(R.string.read_less)
             } else {
                 desc.maxLines = 4
                 desc.requestLayout()
-                btn.text = "..more"
+                btn.setText(R.string.read_more)
             }
         }
 
@@ -399,9 +403,9 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         val proPref = ProVersion(this)
         val proPrefValue = proPref.getValue()
         if (proPrefValue == 100) {
-            rootView.findViewById<TextView>(R.id.speed_sound_solid_text).text = "Solid: $soundOfSpeedSolid"
-            rootView.findViewById<TextView>(R.id.speed_sound_gas_text).text = "Gas: $soundOfSpeedGas"
-            rootView.findViewById<TextView>(R.id.speed_sound_liquid_text).text = "Liquid: $soundOfSpeedLiquid"
+            rootView.findViewById<TextView>(R.id.speed_sound_solid_text).text = phaseLine(R.string.ai_phase_solid, soundOfSpeedSolid)
+            rootView.findViewById<TextView>(R.id.speed_sound_gas_text).text = phaseLine(R.string.ai_phase_gas, soundOfSpeedGas)
+            rootView.findViewById<TextView>(R.id.speed_sound_liquid_text).text = phaseLine(R.string.ai_phase_liquid, soundOfSpeedLiquid)
             rootView.findViewById<TextView>(R.id.poisson_text).text = poissonRatio
             rootView.findViewById<TextView>(R.id.bulk_modulus_text).text = "K: $bulkModulus"
             rootView.findViewById<TextView>(R.id.young_modulus_text).text = "E: $youngModulus"
@@ -409,8 +413,8 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
             rootView.findViewById<TextView>(R.id.mohs_hardness_text).text = mohsHardness
             rootView.findViewById<TextView>(R.id.vickers_hardness_text).text = vickersHardness
             rootView.findViewById<TextView>(R.id.brinell_hardness_text).text = brinellHardness
-            rootView.findViewById<TextView>(R.id.element_curie_point).text = if (curiePoint != "---") "$curiePoint (K)" else "---"
-            rootView.findViewById<TextView>(R.id.element_neel_point).text = if (neelPoint != "---") "$neelPoint (K)" else "---"
+            rootView.findViewById<TextView>(R.id.element_curie_point).text = curiePoint // the data holds the unit: "90.5 K"
+            rootView.findViewById<TextView>(R.id.element_neel_point).text = neelPoint
             rootView.findViewById<TextView>(R.id.electron_affinity_text).text = electronAffinity
             rootView.findViewById<TextView>(R.id.space_group_name_text).text = spaceGroupName
             rootView.findViewById<TextView>(R.id.space_group_number_text).text = spaceGroupNumber
@@ -467,7 +471,7 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         rootView.findViewById<TextView>(R.id.element_electrical_type).text = electricalType
         rootView.findViewById<TextView>(R.id.element_magnetic_type).text = magneticType
         rootView.findViewById<TextView>(R.id.element_work_function).text = workFunction
-        rootView.findViewById<TextView>(R.id.element_superconducting_point).text = "$superconductingPoint (K)"
+        rootView.findViewById<TextView>(R.id.element_superconducting_point).text = if (superconductingPoint != "---") "$superconductingPoint K" else "---"
 
         val phaseIconView = rootView.findViewById<ImageView>(R.id.phase_icon)
         when (phaseText) {
@@ -479,36 +483,8 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         // Oxidation states
         setOxidationStates(oxidationNeg1, oxidationPos1, rootView)
 
-        // Favorite bar
-        rootView.findViewById<TextView>(R.id.molar_mass_f).text = elementAtomicWeight
-        rootView.findViewById<TextView>(R.id.phase_f).text = phaseText
-        rootView.findViewById<TextView>(R.id.electronegativity_f).text = elementElectronegativity
-        rootView.findViewById<TextView>(R.id.density_f).text = formatSuperscript(elementDensity)
-
-        val degreePreference = DegreePreference(this)
-        when (degreePreference.getValue()) {
-            0 -> {
-                rootView.findViewById<TextView>(R.id.boiling_f).text = elementBoilingKelvin
-                rootView.findViewById<TextView>(R.id.melting_f).text = elementMeltingKelvin
-            }
-            1 -> {
-                rootView.findViewById<TextView>(R.id.boiling_f).text = elementBoilingCelsius
-                rootView.findViewById<TextView>(R.id.melting_f).text = elementMeltingCelsius
-            }
-            2 -> {
-                rootView.findViewById<TextView>(R.id.boiling_f).text = elementBoilingFahrenheit
-                rootView.findViewById<TextView>(R.id.melting_f).text = elementMeltingFahrenheit
-            }
-        }
-        rootView.findViewById<TextView>(R.id.fusion_heat_f).text = fusionHeat
-        rootView.findViewById<TextView>(R.id.specific_heat_f).text = specificHeatCapacity
-        rootView.findViewById<TextView>(R.id.vaporization_heat_f).text = vaporizationHeat
-        rootView.findViewById<TextView>(R.id.radioactive_f).text = isRadioactive
-        rootView.findViewById<TextView>(R.id.resistivity_f).text = resistivity
-        rootView.findViewById<TextView>(R.id.a_empirical_f).text = atomicRadiusE
-        rootView.findViewById<TextView>(R.id.a_calculated_f).text = atomicRadius
-        rootView.findViewById<TextView>(R.id.covalent_f).text = covalentRadius
-        rootView.findViewById<TextView>(R.id.van_f).text = vanDerWaalsRadius
+        // Favorite bar: favoriteBarSetup reads the values it shows from here
+        rootView.findViewById<View>(R.id.favorite_items)?.setTag(R.id.favorite_items, jsonObject)
 
         // Abundance
         rootView.findViewById<TextView>(R.id.abundance_earth_crust_text).text = formatSuperscript(abundanceEarthCrust)
@@ -522,21 +498,22 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         rootView.findViewById<TextView>(R.id.abundance_human_body_text).text = formatSuperscript(abundanceHumanBody)
 
         // Grid Parameters:
-        val crystalStructure = jsonObject.optString("crystal_structure", "null")
+        val crystalStructure = ElementText.of(jsonObject, "crystal_structure")
         val crystalView = rootView.findViewById<CrystalStructureView>(R.id.crystal_view)
         rootView.findViewById<TextView>(R.id.crystal_structure_text).text = crystalStructure
-        if (crystalStructure == "null") {
-            crystalView?.visibility = View.GONE
-        }
-        crystalView?.crystalSystem = crystalStructure // set type of crystal for 3D View
+        crystalView?.visibility = if (crystalStructure == ElementText.ABSENT) View.GONE else View.VISIBLE
+        // The 3D view goes by the English name, which some languages translate
+        crystalView?.crystalSystem = ElementDataLoader.loadElementData(this, elementKey, "en")
+            ?.optString("crystal_structure") ?: crystalStructure
+        crystalBoxSetup()
 
         // Lattice constants parsing and formatting
         val latticeConstants = jsonObject.optJSONObject("lattice_constants")
         val latticeString = buildString {
             latticeConstants?.let {
-                val a = it.optString("a", "")
-                val b = it.optString("b", "")
-                val c = it.optString("c", "")
+                val a = ElementText.of(it, "a", "")
+                val b = ElementText.of(it, "b", "")
+                val c = ElementText.of(it, "c", "")
                 if (a.isNotEmpty()) append("a: $a ")
                 if (b.isNotEmpty()) append("b: $b ")
                 if (c.isNotEmpty()) append("c: $c ")
@@ -550,8 +527,8 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         val debyeRoomTextView = rootView.findViewById<TextView>(R.id.debye_room_text)
         when (debye) {
             is JSONObject -> {
-                debyeLowTextView.text = debye.optString("low_temperature_limit", "---")
-                debyeRoomTextView.text = debye.optString("room_temperature", "---")
+                debyeLowTextView.text = ElementText.of(debye, "low_temperature_limit")
+                debyeRoomTextView.text = ElementText.of(debye, "room_temperature")
                 if (debyeRoomTextView.text.isBlank()) debyeRoomTextView.visibility = View.GONE else debyeRoomTextView.visibility = View.VISIBLE
             }
             is String -> {
@@ -579,6 +556,26 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         }
         wikiListener(wikipedia, rootView)
         favoriteBarSetup(rootView)
+        cardOrderSetup(rootView)
+    }
+
+    /**
+     * Leaves out the box of the 3D view for an element without a known structure, so the rows get all of the width.
+     * Beside an element that has one, in a comparison, its room is kept: the cards below stay level with each other.
+     */
+    private fun crystalBoxSetup() {
+        val shown = listOfNotNull(
+            findViewById<View>(R.id.main_element_content),
+            findViewById<View>(R.id.compare_element_content).takeIf { isCompareMode }
+        )
+        val withFigure = shown.filter { it.findViewById<View>(R.id.crystal_view)?.visibility == View.VISIBLE }
+        for (element in shown) {
+            element.findViewById<View>(R.id.grid_visualization_container)?.visibility = when {
+                element in withFigure -> View.VISIBLE
+                withFigure.isNotEmpty() -> View.INVISIBLE
+                else -> View.GONE
+            }
+        }
     }
 
     /**
@@ -611,6 +608,10 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         }
     }
 
+    /** "Solid: 5120 m/s", with the phase in the app's language. */
+    private fun phaseLine(@StringRes phase: Int, speed: String): String =
+        getString(phase).replaceFirstChar { it.uppercase() } + ": " + speed
+
     /**
      * Updates hazard labels and descriptions.
      */
@@ -626,51 +627,26 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
             rootView.findViewById<TextView>(R.id.fire_hazard_txt).text = fireHazard
             rootView.findViewById<TextView>(R.id.reactivity_hazard_txt).text = reactivityHazard
             rootView.findViewById<TextView>(R.id.health_hazard_txt).text = healthHazard
-            rootView.findViewById<TextView>(R.id.fire_hazard_text).text = "---"
-            rootView.findViewById<TextView>(R.id.health_hazard_text).text = "---"
-            rootView.findViewById<TextView>(R.id.reactivity_hazard_text).text = "---"
-            when (fireHazard) {
-                "0" -> rootView.findViewById<TextView>(R.id.fire_hazard_text).text = "Will not burn"
-                "1" -> rootView.findViewById<TextView>(R.id.fire_hazard_text).text = "Above 93.3°C"
-                "2" -> rootView.findViewById<TextView>(R.id.fire_hazard_text).text = "Below 93.3°C"
-                "3" -> rootView.findViewById<TextView>(R.id.fire_hazard_text).text = "Below 37.8°C"
-                "4" -> rootView.findViewById<TextView>(R.id.fire_hazard_text).text = "Below 22.8°C"
+            // The same words as in the assistant's hazard card. Fire keeps the flash points the ratings stand for.
+            val fireRating = fireHazard.toIntOrNull()
+            val flashPoint = when (fireRating) {
+                1 -> " (>\u00A093.3\u00A0°C)"
+                2 -> " (≤\u00A093.3\u00A0°C)"
+                3 -> " (<\u00A037.8\u00A0°C)"
+                4 -> " (<\u00A022.8\u00A0°C)"
+                else -> ""
             }
-            when (healthHazard) {
-                "0" -> rootView.findViewById<TextView>(R.id.health_hazard_text).text = "No health hazard"
-                "1" -> rootView.findViewById<TextView>(R.id.health_hazard_text).text = "Minor health hazard"
-                "2" -> rootView.findViewById<TextView>(R.id.health_hazard_text).text = "Health Hazard"
-                "3" -> rootView.findViewById<TextView>(R.id.health_hazard_text).text = "Moderate health hazard"
-                "4" -> rootView.findViewById<TextView>(R.id.health_hazard_text).text = "Major health hazard"
-            }
-            when (reactivityHazard) {
-                "0" -> rootView.findViewById<TextView>(R.id.reactivity_hazard_text).text = "Stable"
-                "1" -> rootView.findViewById<TextView>(R.id.reactivity_hazard_text).text = "Normally stable"
-                "2" -> rootView.findViewById<TextView>(R.id.reactivity_hazard_text).text =
-                    "Undergoes violent chemical change at elevated temperatures and pressures"
-                "3" -> rootView.findViewById<TextView>(R.id.reactivity_hazard_text).text =
-                    "Capable of detonation or explosive decomposition"
-                "4" -> rootView.findViewById<TextView>(R.id.reactivity_hazard_text).text =
-                    "Readily capable of detonation or explosive decomposition"
-            }
-            when (specificHazard) {
-                "Simple asphyxiant" -> {
-                    rootView.findViewById<TextView>(R.id.specific_hazard_text).text = "Simple asphyxiant"
-                    rootView.findViewById<TextView>(R.id.specific_hazard_txt).text = "SA"
-                }
-                "W" -> {
-                    rootView.findViewById<TextView>(R.id.specific_hazard_text).text = "Reacts with water"
-                    rootView.findViewById<TextView>(R.id.specific_hazard_txt).text = "W"
-                }
-                "OX" -> {
-                    rootView.findViewById<TextView>(R.id.specific_hazard_text).text = "Oxidizer"
-                    rootView.findViewById<TextView>(R.id.specific_hazard_txt).text = "OX"
-                }
-                "", "---" -> {
-                    rootView.findViewById<TextView>(R.id.specific_hazard_text).text = "---"
-                    rootView.findViewById<TextView>(R.id.specific_hazard_txt).text = "-"
-                }
-            }
+            rootView.findViewById<TextView>(R.id.fire_hazard_text).text =
+                fireRating?.let { getString(NfpaLabeller.flammabilityDescription(it)) + flashPoint } ?: "---"
+            rootView.findViewById<TextView>(R.id.health_hazard_text).text =
+                healthHazard.toIntOrNull()?.let { getString(NfpaLabeller.healthDescription(it)) } ?: "---"
+            rootView.findViewById<TextView>(R.id.reactivity_hazard_text).text =
+                reactivityHazard.toIntOrNull()?.let { getString(NfpaLabeller.instabilityDescription(it)) } ?: "---"
+            val hasSpecific = specificHazard.isNotBlank() && specificHazard != "---"
+            rootView.findViewById<TextView>(R.id.specific_hazard_text).text =
+                if (hasSpecific) getString(NfpaLabeller.specialDescription(specificHazard)) else "---"
+            rootView.findViewById<TextView>(R.id.specific_hazard_txt).text =
+                if (hasSpecific) NfpaLabeller.specialCode(specificHazard) else "-"
         }
         else {
             val proTextRes = R.string.get_pro_element_text
@@ -924,7 +900,7 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
             }
         } catch (e: ConnectException) {
             rootView.findViewById<ImageView>(R.id.sp_img).visibility = View.GONE
-            rootView.findViewById<TextView>(R.id.sp_offline).text = "No Data"
+            rootView.findViewById<TextView>(R.id.sp_offline).setText(R.string.emission_none)
             rootView.findViewById<TextView>(R.id.sp_offline).visibility = View.VISIBLE
         }
     }
@@ -978,78 +954,43 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
     }
 
     /**
-     * Sets up favorite bar visibility based on user preferences.
+     * Fills the favorite bar with the properties the user has chosen, for the element [rootView] shows.
      */
     fun favoriteBarSetup(rootView: View = findViewById(android.R.id.content)) {
-        val molarPreference = FavoriteBarPreferences(this)
-        val molarPrefValue = molarPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.molar_mass_lay).visibility =
-            if (molarPrefValue == 1) View.VISIBLE else View.GONE
+        val items = rootView.findViewById<LinearLayout>(R.id.favorite_items) ?: return
+        val element = items.getTag(R.id.favorite_items) as? JSONObject ?: return
+        val pro = EntitlementManager.hasAnyPro(this)
+        items.removeAllViews()
+        FavoriteBar.keys(this).mapNotNull(FavoriteBar::property).forEach { property ->
+            val item = layoutInflater.inflate(R.layout.favorite_bar_item, items, false)
+            item.findViewById<TextView>(R.id.favorite_label).text = getString(property.label).trimEnd(':', '：', ' ') + ":"
+            val value = item.findViewById<TextView>(R.id.favorite_value)
+            if (property.pro && !pro) {
+                // Chosen while the plan had it, or on another device
+                value.setText(R.string.requires_pro)
+                item.setOnClickListener { startActivity(Intent(this, ProActivity::class.java)) }
+            } else {
+                value.text = favoriteValue(property.key, element.optString(property.field, "---"))
+            }
+            items.addView(item)
+        }
+    }
 
-        val phasePreferences = FavoritePhase(this)
-        val phasePrefValue = phasePreferences.getValue()
-        rootView.findViewById<LinearLayout>(R.id.phase_lay).visibility =
-            if (phasePrefValue == 1) View.VISIBLE else View.GONE
+    /** A value as its own card shows it. */
+    private fun favoriteValue(key: String, value: String): String = when (key) {
+        "ElementDensity", "ElectronConfiguration", "IonCharge" -> formatSuperscript(value)
+        "SuperconductingPoint" -> if (value == "---") value else "$value K"
+        else -> value
+    }
 
-        val electronegativityPreferences = ElectronegativityPreference(this)
-        val electronegativityPrefValue = electronegativityPreferences.getValue()
-        rootView.findViewById<LinearLayout>(R.id.electronegativity_lay).visibility =
-            if (electronegativityPrefValue == 1) View.VISIBLE else View.GONE
-
-        val densityPreference = DensityPreference(this)
-        val densityPrefValue = densityPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.density_lay).visibility =
-            if (densityPrefValue == 1) View.VISIBLE else View.GONE
-
-        val boilingPreference = BoilingPreference(this)
-        val boilingPrefValue = boilingPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.boiling_lay).visibility =
-            if (boilingPrefValue == 1) View.VISIBLE else View.GONE
-
-        val meltingPreference = MeltingPreference(this)
-        val meltingPrefValue = meltingPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.melting_lay).visibility =
-            if (meltingPrefValue == 1) View.VISIBLE else View.GONE
-
-        val empiricalPreference = AtomicRadiusEmpPreference(this)
-        val empiricalPrefValue = empiricalPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.a_empirical_lay).visibility =
-            if (empiricalPrefValue == 1) View.VISIBLE else View.GONE
-
-        val calculatedPreference = AtomicRadiusCalPreference(this)
-        val calculatedPrefValue = calculatedPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.a_calculated_lay).visibility =
-            if (calculatedPrefValue == 1) View.VISIBLE else View.GONE
-
-        val covalentPreference = AtomicCovalentPreference(this)
-        val covalentPrefValue = covalentPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.covalent_lay).visibility =
-            if (covalentPrefValue == 1) View.VISIBLE else View.GONE
-
-        val vanPreference = AtomicVanPreference(this)
-        val vanPrefValue = vanPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.van_lay).visibility =
-            if (vanPrefValue == 1) View.VISIBLE else View.GONE
-
-        val fusionHeatPreference = FusionHeatPreference(this)
-        val fusionHeatValue = fusionHeatPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.fusion_heat_lay).visibility =
-            if (fusionHeatValue == 1) View.VISIBLE else View.GONE
-
-        val specificHeatPreference = SpecificHeatPreference(this)
-        val specificHeatValue = specificHeatPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.specific_heat_lay).visibility =
-            if (specificHeatValue == 1) View.VISIBLE else View.GONE
-
-        val vaporizationHeatPreference = VaporizationHeatPreference(this)
-        val vaporizationHeatValue = vaporizationHeatPreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.vaporization_heat_lay).visibility =
-            if (vaporizationHeatValue == 1) View.VISIBLE else View.GONE
-
-        val radioactivePreference = RadioactivePreference(this)
-        val radioactiveValue = radioactivePreference.getValue()
-        rootView.findViewById<LinearLayout>(R.id.phase_lay).visibility =
-            if (radioactiveValue == 1) View.VISIBLE else View.GONE
+    /** Puts the cards below the overview in the order the user has chosen. */
+    fun cardOrderSetup(rootView: View = findViewById(android.R.id.content)) {
+        val views = CardOrder.cards(this).mapNotNull { rootView.findViewById<View>(it.view) }
+        val parent = views.firstOrNull()?.parent as? ViewGroup ?: return
+        val first = views.minOf(parent::indexOfChild)
+        if (views == List(views.size) { parent.getChildAt(first + it) }) return
+        views.forEach(parent::removeView)
+        views.forEachIndexed { i, view -> parent.addView(view, first + i) }
     }
 
     /**

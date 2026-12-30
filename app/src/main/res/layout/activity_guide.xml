@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A guide or an article as one page to scroll, as on the website: the header image, the title, and every section
-     after it. The top bar stays: back, what is being read, the contents, and how far down the page the reader is. -->
+<!-- A guide or an article as one page to scroll, as on the website: the header in the subject's colour, with the
+     title and the illustration, and every section after it. The top bar stays: back, what is being read, the
+     contents, and how far down the page the reader is. On a wide screen the contents stay at the side instead. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/view_guide"
@@ -69,61 +70,84 @@
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/guide_scroll"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="0dp"
         android:clipToPadding="false"
         app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/guide_side"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/guide_top_bar">
 
         <LinearLayout
             android:id="@+id/guide_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipToPadding="false"
             android:orientation="vertical"
             android:paddingHorizontal="20dp"
             android:paddingVertical="16dp">
 
-            <!-- The post's featured image, whole, as the header of the guide or article. -->
-            <com.google.android.material.imageview.ShapeableImageView
-                android:id="@+id/guide_hero"
+            <!-- The title, and under it, or beside it where there is room (GuideActivity.layOutHeader), the
+                 illustration from the guide's cover, or an article's image whole. -->
+            <LinearLayout
+                android:id="@+id/guide_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:adjustViewBounds="true"
-                android:importantForAccessibility="no"
-                android:maxHeight="@dimen/learn_hero_max_height"
-                android:scaleType="fitCenter"
-                android:visibility="gone"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Learn.Hero" />
-
-            <TextView
-                android:id="@+id/guide_overline"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textAllCaps="true"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/guide_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:letterSpacing="-0.01"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="30sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/guide_meta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginHorizontal="-4dp"
                 android:layout_marginBottom="8dp"
-                android:alpha="0.7"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="14sp" />
+                android:background="@drawable/bg_learn_panel"
+                android:gravity="center_vertical"
+                android:orientation="vertical"
+                android:padding="24dp">
+
+                <LinearLayout
+                    android:id="@+id/guide_words"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/guide_overline"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAllCaps="true"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/guide_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:letterSpacing="-0.02"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="28sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/guide_meta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:alpha="0.8"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/guide_hero"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:adjustViewBounds="true"
+                    android:importantForAccessibility="no"
+                    android:maxHeight="@dimen/learn_hero_max_height"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Learn.Hero" />
+            </LinearLayout>
 
             <!-- Every section's header and blocks, one after the other. -->
             <LinearLayout
@@ -139,6 +163,43 @@
                 android:layout_height="56dp"
                 android:layout_marginTop="24dp"
                 android:text="@string/learn_finish" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- The contents beside the page, on a wide screen. -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/guide_side"
+        android:layout_width="304dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/guide_top_bar">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="20dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="12dp"
+                android:paddingBottom="8dp"
+                android:text="@string/learn_contents"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/guide_side_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </androidx.constraintlayout.widget.ConstraintLayout>

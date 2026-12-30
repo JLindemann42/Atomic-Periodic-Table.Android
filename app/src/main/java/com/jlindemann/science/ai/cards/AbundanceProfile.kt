@@ -168,7 +168,7 @@ object AbundanceReducer {
         return if (text == null || text.startsWith("str:")) {
             spec.id.removePrefix("abundance_").replace('_', ' ')
         } else {
-            text.replace(":", "").trim()
+            text.replace(":", "").replace("：", "").trim()
         }
     }
 }

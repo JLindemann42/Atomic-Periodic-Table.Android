@@ -19,6 +19,18 @@ data class ChatAction(
     val args: Map<String, String> = emptyMap()
 )
 
+/**
+ * Enum names in a stored chat. The three platforms share it, so names are written one way, `ElementInfo`, and
+ * [read][readStoredName] in this app's own spelling, `ELEMENT_INFO`, as well.
+ */
+fun Enum<*>.storedName(): String = name.split('_').joinToString("") { it.take(1) + it.drop(1).lowercase() }
+
+/** The value [name] stands for in either spelling, or null. */
+inline fun <reified T : Enum<T>> readStoredName(name: String): T? {
+    val plain = name.replace("_", "")
+    return enumValues<T>().firstOrNull { it.name.replace("_", "").equals(plain, ignoreCase = true) }
+}
+
 /** Turn a citation into the chip a user can tap. */
 fun Citation.toAction(strings: StringProvider): ChatAction = ChatAction(
     label = runCatching { strings.get(R.string.ai_open_in_app, source) }
@@ -50,7 +62,7 @@ object ChatActionCodec {
         if (actions.isEmpty()) return null
         return actions.joinToString(RECORD.toString()) { action ->
             val args = action.args.entries.joinToString(PAIR.toString()) { "${it.key}=${it.value}" }
-            listOf(sanitise(action.label), action.target.name, args).joinToString(FIELD.toString())
+            listOf(sanitise(action.label), action.target.storedName(), args).joinToString(FIELD.toString())
         }
     }
 
@@ -61,8 +73,7 @@ object ChatActionCodec {
             val parts = record.split(FIELD)
             if (parts.size < 2) return@mapNotNull null
             val label = parts[0].takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val target = runCatching { DeepLinkTarget.valueOf(parts[1]) }.getOrNull()
-                ?: return@mapNotNull null
+            val target = readStoredName<DeepLinkTarget>(parts[1]) ?: return@mapNotNull null
             val args = parts.getOrNull(2)
                 ?.takeIf { it.isNotBlank() }
                 ?.split(PAIR)

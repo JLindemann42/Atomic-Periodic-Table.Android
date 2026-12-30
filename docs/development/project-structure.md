@@ -122,12 +122,14 @@ and its `getList(context)` overlays localised display names pulled from the JSON
 
 ```
 res/
-├── layout/           # phone layouts
+├── layout/           # layouts for all sizes (see UI patterns, Large screens)
+├── layout-w600dp/    # wide windows — main_navigation, the navigation rail
 ├── layout-sw600dp/   # tablet variants — only activity_tables,
 │                     # activity_tools, isotope_panel
 ├── layout-v31/       # Material You widget layouts (Android 12+)
 ├── values/           # default (English) strings, styles, themes
 ├── values-{locale}/  # 16 locale variants
+├── values-h480dp/    # space above titles, on all but low windows
 ├── values-night/     # dark-mode overrides
 ├── values-v23…v31/   # API-level style overrides
 ├── drawable/, drawable-v24/

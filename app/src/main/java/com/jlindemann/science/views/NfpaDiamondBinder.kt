@@ -8,8 +8,8 @@ import com.jlindemann.science.ai.cards.NfpaLabels
 /**
  * Fills in an already-inflated NFPA 704 diamond.
  *
- * Stateless, and every id is resolved against the passed-in root rather than an Activity — which is
- * what lets several diamonds exist at once, one per chat row. The binding logic previously lived
+ * The element screen's; the chat draws its own ([HazardDiamondView]) from the same [NfpaLabels].
+ * Stateless, and every id is resolved against the passed-in root rather than an Activity. The binding logic previously lived
  * inside `InfoExtension`, a 1000-line abstract Activity, with the hazard wording as hardcoded
  * English literals in an app that ships twelve languages.
  *
@@ -26,12 +26,7 @@ object NfpaDiamondBinder {
         root.findViewById<TextView>(R.id.specific_hazard_txt)?.text = labels.special
     }
 
-    /**
-     * The quadrants plus the description rows the element screen shows beneath them.
-     *
-     * The rows are optional: the chat card includes only the diamond, so these lookups return null
-     * there and are skipped.
-     */
+    /** The quadrants plus the description rows the element screen shows beneath them. */
     fun bindWithDescriptions(root: View, labels: NfpaLabels) {
         bindDiamond(root, labels)
         root.findViewById<TextView>(R.id.fire_hazard_text)?.text = labels.fireText

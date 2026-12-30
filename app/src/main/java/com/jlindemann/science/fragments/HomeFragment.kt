@@ -2,18 +2,21 @@ package com.jlindemann.science.fragments
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.doOnLayout
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -30,17 +33,50 @@ import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.ElementDataLoader
 import com.jlindemann.science.utils.ToastUtil
 import com.jlindemann.science.utils.Utils
+import com.jlindemann.science.utils.WideScreen
 import com.otaliastudios.zoom.ZoomLayout
 import java.io.IOException
 
 class HomeFragment : BaseFragment() {
 
+    private companion object {
+        /** The navigation rail beside the table, in dp. */
+        const val RAIL_WIDTH = 80
+        /** How much larger the text of a smaller table is than the table. */
+        const val TABLE_TEXT = 1.1f
+
+        const val STATE_SHOWN = "shown"
+        const val SHOWN_NAME = "name"
+        const val SHOWN_GROUPS = "groups"
+        const val SHOWN_ELECTRO = "electro"
+    }
+
     private var elementList = ArrayList<Element>()
+
+    /** What the tiles show under the symbols: one of the above, or the key of a value in the elements' data. */
+    private var shown = SHOWN_NAME
     private var isScrollViewRaised = false
     private val scrollHandler = Handler(Looper.getMainLooper())
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
-        return inflater.inflate(R.layout.fragment_home, container, false)
+        return tableInflater(inflater).inflate(R.layout.fragment_home, container, false)
+    }
+
+    /**
+     * Where the window is wide enough, the whole table is laid out to fit beside the navigation rail: everything in
+     * it smaller by the same amount, its text a little less so. Elsewhere it keeps its size and scrolls.
+     */
+    private fun tableInflater(inflater: LayoutInflater): LayoutInflater {
+        val window = resources.configuration
+        val rail = if (WideScreen.usesRail(window.screenWidthDp)) RAIL_WIDTH else 0
+        val scale = WideScreen.tableScale(window.screenWidthDp - rail)
+        if (scale == 1f) return inflater
+        val smaller = Configuration(window).apply {
+            densityDpi = (window.densityDpi * scale).toInt()
+            fontScale = window.fontScale * TABLE_TEXT
+        }
+        val theme = if (isDarkTheme()) R.style.AppThemeDark else R.style.AppTheme
+        return inflater.cloneInContext(ContextThemeWrapper(requireContext().createConfigurationContext(smaller), theme))
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -50,12 +86,26 @@ class HomeFragment : BaseFragment() {
         
         setupPeriodicTable(view)
         scrollAdapter(view)
-        initName(view, elementList)
+        shown = savedInstanceState?.getString(STATE_SHOWN) ?: SHOWN_NAME
+        show(view)
 
-        // Initial name refresh
+        // Initial refresh
         Handler(Looper.getMainLooper()).postDelayed({
-            if (isAdded) initName(view, elementList)
+            if (isAdded) show(view)
         }, 250)
+    }
+
+    /** What was chosen stays when the device is turned or unfolded. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SHOWN, shown)
+    }
+
+    private fun show(view: View) = when (val key = shown) {
+        SHOWN_NAME -> initName(view, elementList)
+        SHOWN_GROUPS -> initGroups(view, elementList)
+        SHOWN_ELECTRO -> initElectro(view, elementList, "element_electronegativty")
+        else -> initTableChange(view, elementList, key)
     }
 
     private fun setupPeriodicTable(view: View) {
@@ -109,6 +159,7 @@ class HomeFragment : BaseFragment() {
     }
 
     fun initName(view: View, list: ArrayList<Element>) {
+        shown = SHOWN_NAME
         val themePrefValue = ThemePreference(requireContext()).getValue()
         
         for (item in list) {
@@ -137,6 +188,7 @@ class HomeFragment : BaseFragment() {
     }
 
     fun initElectro(view: View, list: ArrayList<Element>, jsonName: String) {
+        shown = SHOWN_ELECTRO
         val themePrefValue = ThemePreference(requireContext()).getValue()
 
         for (item in list) {
@@ -183,9 +235,54 @@ class HomeFragment : BaseFragment() {
         }
     }
     
+    /** The tile's own colour, in the theme chosen in Settings. */
+    private fun tileColor(): Int =
+        ContextCompat.getColor(requireContext(), if (isDarkTheme()) R.color.element_box_dark else R.color.element_box_light)
+
+    private fun isDarkTheme(): Boolean = when (ThemePreference(requireContext()).getValue()) {
+        100 -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        1 -> true
+        else -> false
+    }
+
+    /**
+     * Element Groups: the group under the symbol and its colour on the tile, mixed with the tile's own as on the
+     * website (55 %, in dark mode 45 %) so that the text stays readable.
+     */
+    fun initGroups(view: View, list: ArrayList<Element>) {
+        initTableChange(view, list, "element_group")
+        shown = SHOWN_GROUPS
+        val tile = tileColor()
+        val share = if (isDarkTheme()) 0.45f else 0.55f
+        for (item in list) {
+            val btnResId = resources.getIdentifier("${item.elementKey}_btn", "id", requireContext().packageName)
+            val btnView = view.findViewById<TextView>(btnResId) ?: continue
+            btnView.background.setTint(ColorUtils.blendARGB(tile, groupColor(item.number), share))
+        }
+    }
+
+    /** The colour of an element's group. By number, as the data names the groups in the app's language. */
+    private fun groupColor(number: Int): Int = when (number) {
+        3, 11, 19, 37, 55, 87 -> Color.rgb(255, 102, 102) // alkali metals
+        4, 12, 20, 38, 56, 88 -> Color.rgb(255, 195, 112) // alkaline earth metals
+        in 57..71 -> Color.rgb(245, 197, 167) // lanthanoids
+        in 89..103 -> Color.rgb(230, 138, 92) // actinoids
+        5, 14, 32, 33, 51, 52, 84 -> Color.rgb(184, 184, 136) // metalloids
+        9, 17, 35, 53, 85, 117 -> Color.rgb(156, 196, 239) // halogens
+        2, 10, 18, 36, 54, 86, 118 -> Color.rgb(97, 193, 193) // noble gases
+        1, 6, 7, 8, 15, 16, 34 -> Color.rgb(129, 199, 132) // other nonmetals
+        13, 31, 49, 50, 81, 82, 83 -> Color.rgb(174, 174, 174) // post-transition metals
+        else -> Color.rgb(225, 168, 166) // transition metals
+    }
+
     fun initTableChange(view: View, list: ArrayList<Element>, jsonName: String) {
+        shown = jsonName
+        val tile = tileColor()
         for (item in list) {
             val name = item.elementKey
+            // Back to the plain tile: Electronegativity and Element Groups colour it.
+            val btnResId = resources.getIdentifier("${name}_btn", "id", requireContext().packageName)
+            view.findViewById<TextView>(btnResId)?.background?.setTint(tile)
             val resID = resources.getIdentifier("${name}_text", "id", requireContext().packageName)
             val iText = view.findViewById<TextView>(resID) ?: continue
             try {

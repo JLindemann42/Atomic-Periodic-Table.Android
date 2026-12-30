@@ -21,7 +21,6 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.cardview.widget.CardView
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.jlindemann.science.R
@@ -35,6 +34,7 @@ import com.jlindemann.science.preferences.PoissonPreferences
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.UnifiedTitleBarController
 import com.jlindemann.science.utils.Utils
+import com.jlindemann.science.utils.WideScreen
 import java.util.*
 import kotlin.collections.ArrayList
 
@@ -104,7 +104,7 @@ class PoissonActivity : BaseActivity(), PoissonAdapter.OnPoissonClickListener {
         setBackInterceptionEnabled(false)
 
         val recyclerView = findViewById<RecyclerView>(R.id.poi_view)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val itempoi = ArrayList<Poisson>()
         PoissonModel.getList(itempoi)
 

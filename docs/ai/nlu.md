@@ -202,13 +202,24 @@ directions per language.
 
 ## `ClauseSplitter.kt`
 
-`split(query): List<String>?` — splits compound questions so both halves get
-answered.
+`split(query): List<String>?` — splits a message that asks several things, so that
+all of them get answered. `sentences` takes only what is a question of its own beyond
+doubt: a new sentence or line, or "and what is". `clauses` also takes what "and"
+merely seems to join, and is tried only where the question cannot be answered whole.
 
 The restraint matters more than the splitting. It only splits when the tail
 genuinely reads as its own question. "Density of gold and how does it compare to
 lead" splits; "elements with high density and low melting point" is one question
 with two conditions and must not.
+
+## `QuestionParts.kt`
+
+`of(query, plan, state): List<QueryPlan>?` — the plans that together answer a
+question that names several things, or null when the planner's own plan is enough. It
+finds where each element and each value or topic stands in the question and groups
+them: "the density of gold and silver, and the melting point of iron" is two groups.
+Only things that stand as a list are taken, so "elements with high density and low
+melting point" stays one question. The planner knows nothing of it.
 
 ## `QueryPlanner.kt`
 

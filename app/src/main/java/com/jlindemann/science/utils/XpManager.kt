@@ -1,6 +1,8 @@
 package com.jlindemann.science.util
 
 import android.content.Context
+import com.jlindemann.science.utils.BonusTrack
+import com.jlindemann.science.utils.EntitlementManager
 import kotlin.math.roundToInt
 import kotlin.math.pow
 
@@ -8,11 +10,6 @@ object XpManager {
     private const val XP_KEY = "user_xp"
     private const val PREFS = "xp_prefs"
     private const val LEVELS = 100
-
-    // Reward prefs (stores the persistent XP bonus multiplier)
-    private const val REWARDS_PREFS = "rewards_prefs"
-    private const val XP_BONUS_KEY = "xp_bonus_multiplier"
-    private const val DEFAULT_XP_MULTIPLIER = 1.0f
 
     // Custom XP table for first 21 levels for fine control, then scale up exponentially
     private val xpTable = intArrayOf(
@@ -92,22 +89,8 @@ object XpManager {
         prefs.edit().putInt(XP_KEY, newXp).apply()
     }
 
-    /**
-     * Add XP that originates from completing a game/quiz.
-     * This method applies the persistent XP bonus multiplier (e.g. claimed +5% rewards).
-     *
-     * amount: base XP awarded for the game (before multiplier).
-     */
-    fun addGameXp(context: Context, amount: Int) {
-        if (amount <= 0) return
-        val multiplier = getXpBonusMultiplier(context).coerceAtLeast(DEFAULT_XP_MULTIPLIER)
-        val finalAmount = (amount * multiplier).roundToInt()
-
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val oldXp = prefs.getInt(XP_KEY, 0)
-        val newXp = oldXp + finalAmount
-        prefs.edit().putInt(XP_KEY, newXp).apply()
-    }
+    /** [amount] of game XP with the reward levels' bonus on it. */
+    fun withBonus(context: Context, amount: Int): Int = BonusTrack.withBonus(amount, getXpBonusPercent(context))
 
     fun getCurrentLevel(context: Context): Int {
         return getLevel(getXp(context))
@@ -121,33 +104,13 @@ object XpManager {
         return Pair(xp - minXp, maxXp - minXp)
     }
 
-    // ---- XP bonus multiplier helpers (stored in separate prefs file) ----
-
     /**
-     * Returns the current persistent XP multiplier (default 1.0f).
-     * Example: 1.05f means +5% to awarded game XP.
+     * What the reward levels reached add to game XP, in percent. Only PRO+ has it.
+     *
+     * Worked out from the level and the plan rather than stored, as on Windows and the website: XP
+     * syncs between devices and a claimed reward does not, so a stored bonus would differ from
+     * device to device.
      */
-    fun getXpBonusMultiplier(context: Context): Float {
-        return context.getSharedPreferences(REWARDS_PREFS, Context.MODE_PRIVATE)
-            .getFloat(XP_BONUS_KEY, DEFAULT_XP_MULTIPLIER)
-    }
-
-    /**
-     * Adds delta to the stored XP multiplier and persists it.
-     * Use a small positive delta (e.g. 0.05f for +5%).
-     */
-    fun addXpBonusMultiplier(context: Context, delta: Float) {
-        if (delta == 0f) return
-        val prefs = context.getSharedPreferences(REWARDS_PREFS, Context.MODE_PRIVATE)
-        val curr = prefs.getFloat(XP_BONUS_KEY, DEFAULT_XP_MULTIPLIER)
-        prefs.edit().putFloat(XP_BONUS_KEY, curr + delta).apply()
-    }
-
-    /**
-     * Overwrite the stored multiplier with an explicit value (e.g. for tests/admin).
-     */
-    fun setXpBonusMultiplier(context: Context, multiplier: Float) {
-        val prefs = context.getSharedPreferences(REWARDS_PREFS, Context.MODE_PRIVATE)
-        prefs.edit().putFloat(XP_BONUS_KEY, multiplier.coerceAtLeast(DEFAULT_XP_MULTIPLIER)).apply()
-    }
+    fun getXpBonusPercent(context: Context): Int =
+        BonusTrack.percentFor(getXp(context), EntitlementManager.isProPlus(context))
 }

@@ -143,7 +143,7 @@ class ProActivity : BaseActivity(), BillingManager.Listener {
         }
 
         runOnUiThread {
-            Toast.makeText(this@ProActivity, "Purchase complete!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@ProActivity, getString(R.string.purchase_done), Toast.LENGTH_SHORT).show()
             // small delay to let Google Play finalize state if needed
             android.os.Handler(mainLooper).postDelayed({
                 updateProOptionsUI()
@@ -238,7 +238,7 @@ class ProActivity : BaseActivity(), BillingManager.Listener {
     // Function to set preferences based on account products
     private fun checkAndSetPreferences() {
         reconcileEntitlements()
-        ToastUtil.showToast(this, "Preferences updated according to your products.")
+        ToastUtil.showToast(this, getString(R.string.preferences_updated))
     }
 
     private fun showUserProductsToast() {
@@ -362,6 +362,7 @@ class ProActivity : BaseActivity(), BillingManager.Listener {
         val params = findViewById<View>(R.id.pro_header_container).layoutParams as ViewGroup.LayoutParams
         params.height = top + resources.getDimensionPixelSize(R.dimen.title_bar)
         findViewById<View>(R.id.pro_header_container).layoutParams = params
+        findViewById<View>(R.id.pro_header_container).setPadding(0, top, 0, 0)
 
         val params2 = findViewById<LinearLayout>(R.id.pro_linear).layoutParams as ViewGroup.MarginLayoutParams
         params2.topMargin = 0 // Padding is enough

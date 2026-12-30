@@ -35,10 +35,12 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.jlindemann.science.R
 import com.jlindemann.science.animations.LearnMotion
+import com.jlindemann.science.learn.CoverPanelCut
 import com.jlindemann.science.learn.LearnBlock
 import com.jlindemann.science.learn.LearnEntry
 import com.jlindemann.science.learn.LearnProgress
 import com.jlindemann.science.learn.LearnStore
+import com.jlindemann.science.learn.LearnTints
 import com.jlindemann.science.learn.OrbitalFill
 import com.jlindemann.science.learn.Subshell
 import com.jlindemann.science.learn.WordPressPosts
@@ -114,9 +116,10 @@ class GuideActivity : BaseActivity() {
             finish()
         }
         findViewById<View>(R.id.guide_contents_btn).apply {
-            visibility = if (entry.isGuide && entry.sections.size > 1) View.VISIBLE else View.GONE
+            visibility = if (hasContents && !contentsBeside) View.VISIBLE else View.GONE
             setOnClickListener { showContents() }
         }
+        if (hasContents && contentsBeside) findViewById<View>(R.id.guide_side).visibility = View.VISIBLE
 
         val kind = getString(if (entry.isGuide) R.string.learn_kind_guide else R.string.learn_kind_article)
         findViewById<TextView>(R.id.guide_top_title).text =
@@ -145,6 +148,7 @@ class GuideActivity : BaseActivity() {
         section = resumeAt.coerceIn(0, entry.sections.lastIndex)
         progress.open(entry.id, if (finished) 0 else section)
         if (section > 0) resuming = section
+        fillSideContents()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -153,17 +157,28 @@ class GuideActivity : BaseActivity() {
         outState.putBundle(KEY_QUIZ, Bundle().apply { quizAnswers.forEach { (key, state) -> putIntArray(key, state) } })
     }
 
+    // The page has a layout of its own for wide windows, and its colours go to the edge.
+    override val keepsSidesClear = false
+    override fun pageScroll(): ViewGroup? = null
+
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
         findViewById<View>(R.id.guide_top_bar).setPadding(left, top, right, 0)
-        findViewById<View>(R.id.guide_content).setPadding(left + dp(20), dp(16), right + dp(20), bottom + dp(24))
+        val side = findViewById<View>(R.id.guide_side)
+        val beside = side.visibility == View.VISIBLE
+        side.setPadding(0, 0, right, bottom)
+        findViewById<View>(R.id.guide_content)
+            .setPadding(left + dp(20), dp(16), (if (beside) 0 else right) + dp(20), bottom + dp(24))
     }
 
     /**
-     * The whole entry, as the website shows it: the header image, what it is, its title and reading time, and then
-     * every section under its number and title.
+     * The whole entry, as the website shows it: the header with what it is, its title, reading time and picture, and
+     * then every section under its number and title.
      */
     private fun buildPage() {
-        val hero = showHero()
+        val header = findViewById<View>(R.id.guide_header)
+        header.backgroundTintList = ColorStateList.valueOf(LearnTints.header(header, entry))
+        layOutHeader()
+        showHero()
         val overline = findViewById<TextView>(R.id.guide_overline).apply {
             text = listOfNotNull(
                 getString(if (entry.isGuide) R.string.learn_kind_guide else R.string.learn_kind_article),
@@ -218,7 +233,7 @@ class GuideActivity : BaseActivity() {
         }
 
         LearnMotion.cascade(
-            listOfNotNull(hero, overline, title, meta).filter { it.visibility == View.VISIBLE },
+            listOf(header, overline, title, meta),
             dy = dp(RISE_DP).toFloat()
         )
         // Only the layout can tell which of these are in view: revealDue sees to them after it.
@@ -234,6 +249,7 @@ class GuideActivity : BaseActivity() {
         "physics" -> getString(R.string.learn_subject_physics)
         "mathematics" -> getString(R.string.learn_subject_mathematics)
         "biology" -> getString(R.string.learn_subject_biology)
+        "water" -> getString(R.string.learn_subject_water)
         else -> null
     }
 
@@ -271,6 +287,7 @@ class GuideActivity : BaseActivity() {
         if (reading != section) {
             section = reading
             if (!finished) progress.open(entry.id, reading)
+            fillSideContents()
         }
         if (!finished && resuming == null && range > 0 && !scroll.canScrollVertically(1)) {
             finished = true
@@ -278,11 +295,28 @@ class GuideActivity : BaseActivity() {
         }
     }
 
-    /** The sections, numbered, the one being read marked: a tap scrolls to it. */
+    private val hasContents: Boolean get() = entry.isGuide && entry.sections.size > 1
+
+    /** Whether the contents stay beside the page, from the width the website has them there. */
+    private val contentsBeside: Boolean get() = resources.configuration.screenWidthDp >= CONTENTS_BESIDE_DP
+
+    /** The contents in a sheet, from the button in the top bar. */
     private fun showContents() {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val view = LayoutInflater.from(this).inflate(R.layout.sheet_guide_contents, null)
-        val list = view.findViewById<LinearLayout>(R.id.contents_list)
+        fillContents(view.findViewById(R.id.contents_list)) { sheet.dismiss() }
+        sheet.setContentView(view)
+        useAppSurface(sheet)
+        sheet.show()
+    }
+
+    private fun fillSideContents() {
+        if (hasContents && contentsBeside) fillContents(findViewById(R.id.guide_side_list)) {}
+    }
+
+    /** The sections, numbered, the one being read marked: a tap scrolls to it, after [onChosen]. */
+    private fun fillContents(list: LinearLayout, onChosen: () -> Unit) {
+        list.removeAllViews()
         val primary = getColorFromAttr(R.attr.colorPrimary)
         for ((index, part) in entry.sections.withIndex()) {
             val row = LayoutInflater.from(this).inflate(R.layout.item_guide_contents_row, list, false) as MaterialCardView
@@ -303,29 +337,45 @@ class GuideActivity : BaseActivity() {
             }
             if (current) row.setCardBackgroundColor(getColorFromAttr(R.attr.colorSurfaceVariant))
             row.setOnClickListener {
-                sheet.dismiss()
+                onChosen()
                 resuming = null
                 findViewById<NestedScrollView>(R.id.guide_scroll).smoothScrollTo(0, sectionTop(index))
             }
             list.addView(row)
         }
-        sheet.setContentView(view)
-        sheet.show()
+    }
+
+    /** The picture two fifths of the header, beside the title, where there is room for both; under it otherwise. */
+    private fun layOutHeader() {
+        val header = findViewById<LinearLayout>(R.id.guide_header)
+        val side = if (hasContents && contentsBeside) SIDE_WIDTH_DP else 0
+        if (entry.imageUrl == null || resources.configuration.screenWidthDp - side < HEADER_BESIDE_DP) return
+        header.orientation = LinearLayout.HORIZONTAL
+        header.setPadding(dp(40), dp(40), dp(40), dp(40))
+        findViewById<View>(R.id.guide_words).layoutParams =
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f)
+        findViewById<View>(R.id.guide_hero).layoutParams =
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f).apply { marginStart = dp(32) }
+        findViewById<TextView>(R.id.guide_title).setTextSize(TypedValue.COMPLEX_UNIT_SP, WIDE_TITLE_SP)
     }
 
     /**
-     * The post's featured image as the header of the guide or article, as on the website: whole, in its own
-     * shape, above the title.
-     *
-     * @return the header, when there is one
+     * The picture in the header, as on the website: only the illustration on a guide's cover, whose title the
+     * header has as text, and an article's image whole.
      */
-    private fun showHero(): View? {
+    private fun showHero() {
         val hero = findViewById<ImageView>(R.id.guide_hero)
         val url = entry.imageUrl
         hero.visibility = if (url != null) View.VISIBLE else View.GONE
-        if (url == null) return null
-        Glide.with(this)
-            .load(WordPressPosts.thumbnail(url, HERO_WIDTH))
+        if (url == null) return
+        val picture = Glide.with(this).load(WordPressPosts.thumbnail(url, HERO_WIDTH))
+        // The whole cover is needed to find the illustration on it, with pixels that can be read.
+        val shown = if (entry.isGuide) {
+            picture.override(com.bumptech.glide.request.target.Target.SIZE_ORIGINAL).disallowHardwareConfig().transform(CoverPanelCut())
+        } else {
+            picture
+        }
+        shown
             .transition(DrawableTransitionOptions.withCrossFade())
             .listener(object : com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
                 override fun onLoadFailed(
@@ -343,7 +393,6 @@ class GuideActivity : BaseActivity() {
                 ): Boolean = false
             })
             .into(hero)
-        return hero
     }
 
     /** Bring in the blocks that have come into view, rising as they arrive. */
@@ -711,6 +760,12 @@ class GuideActivity : BaseActivity() {
 
         /** The width the header image is asked for, from the site's image service. */
         private const val HERO_WIDTH = 1200
+
+        /** The widths of the website: of the header for the picture beside the title, of the page for the contents. */
+        private const val HEADER_BESIDE_DP = 660
+        private const val CONTENTS_BESIDE_DP = 1180
+        private const val SIDE_WIDTH_DP = 304
+        private const val WIDE_TITLE_SP = 40f
         private const val RISE_DP = 16
 
         private const val ORBITALS_DELAY_MS = 200L

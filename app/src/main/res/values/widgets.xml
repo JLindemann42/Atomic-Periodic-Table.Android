@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything the home screen widgets share. The launcher draws them, outside the app's theme, so
+     ?attr/... does not resolve there and they use plain colours instead: these below Android 12, and the
+     wallpaper's from it (values-v31). Each has a dark twin, which the launcher picks by itself. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="widget_primary_container">#D9E2FF</color>
+    <color name="widget_on_primary_container">#00184A</color>
+    <color name="widget_accent">#1F5BC4</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_secondary_container">#DDE2FA</color>
+    <color name="widget_on_secondary_container">#151B2C</color>
+    <color name="widget_tertiary_container">#FED7F9</color>
+    <color name="widget_on_tertiary_container">#2B122C</color>
+    <!-- A flashcard's options, and how they are marked once it is answered. Text on them is on_primary_container. -->
+    <color name="widget_option">#FFFFFF</color>
+    <color name="widget_right">#B5E8B9</color>
+    <color name="widget_wrong">#FFCFCA</color>
+
+    <dimen name="widget_corner">24dp</dimen>
+    <dimen name="widget_padding">14dp</dimen>
+    <!-- Half the gutter between two shortcuts. -->
+    <dimen name="widget_tile_margin">3dp</dimen>
+
+    <!-- A line of a widget that is cut at its end. -->
+    <style name="WidgetLine">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/widget_on_primary_container</item>
+    </style>
+
+    <!-- The element's symbol, as large as its box. Autosizing needs Android 8; before it textSize holds. -->
+    <style name="WidgetSymbol">
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">36sp</item>
+        <item name="android:textColor">@color/widget_accent</item>
+        <item name="android:autoSizeTextType" tools:targetApi="26">uniform</item>
+        <item name="android:autoSizeMinTextSize" tools:targetApi="26">18sp</item>
+        <item name="android:autoSizeMaxTextSize" tools:targetApi="26">72sp</item>
+    </style>
+
+    <!-- A shortcut: its tile, and the drawing and the name on it. -->
+    <style name="WidgetTile">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">@dimen/widget_tile_margin</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">4dp</item>
+        <item name="android:background">@drawable/bg_nav_tile</item>
+    </style>
+    <style name="WidgetTileIcon">
+        <!-- Shrinks in a narrow tile. -->
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/widget_tile_icon</item>
+        <item name="android:tint">@color/widget_on_secondary_container</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+    <style name="WidgetTileLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/widget_on_secondary_container</item>
+    </style>
+
+    <!-- The filled button. -->
+    <style name="WidgetPill">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_widget_button</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingTop">9dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingBottom">9dp</item>
+        <item name="android:textColor">@color/widget_on_accent</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- A flashcard's option, whose text shrinks to fit. The provider changes the background once it is answered. -->
+    <style name="WidgetOption">
+        <item name="android:layout_margin">@dimen/widget_tile_margin</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/bg_widget_option</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/widget_on_primary_container</item>
+        <item name="android:autoSizeTextType" tools:targetApi="26">uniform</item>
+        <item name="android:autoSizeMinTextSize" tools:targetApi="26">6sp</item>
+        <item name="android:autoSizeMaxTextSize" tools:targetApi="26">16sp</item>
+        <item name="android:autoSizeStepGranularity" tools:targetApi="26">0.5sp</item>
+    </style>
+</resources>

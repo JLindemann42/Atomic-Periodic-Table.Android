@@ -12,7 +12,6 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
-import com.jlindemann.science.preferences.DegreePreference
 import com.jlindemann.science.preferences.TemperatureUnits
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.UnifiedTitleBarController

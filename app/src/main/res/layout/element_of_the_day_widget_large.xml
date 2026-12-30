@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tall: the tile and the name above the description, whose maxLines the provider sets from the height
+     (ElementOfTheDayWidget.LARGE_CHROME is what the rest takes). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_element_widget"
+    android:orientation="vertical"
+    android:padding="@dimen/widget_padding">
+
+    <TextView
+        android:id="@+id/widget_title"
+        style="@style/WidgetLine"
+        android:alpha="0.75"
+        android:text="@string/element_of_the_day"
+        android:textSize="11sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_element_widget_symbol"
+            android:orientation="vertical"
+            android:padding="6dp">
+    
+            <TextView
+                android:id="@+id/widget_element_symbol"
+                style="@style/WidgetSymbol"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:text="H"
+                android:textColor="@color/widget_on_accent"
+                android:textSize="24sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_element_name"
+                style="@style/WidgetLine"
+                android:text="Hydrogen"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_atomic_number"
+                style="@style/WidgetLine"
+                android:layout_marginTop="2dp"
+                android:text="1"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_element_description"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:alpha="0.9"
+        android:ellipsize="end"
+        android:maxLines="4"
+        android:textColor="@color/widget_on_primary_container"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/widget_read_more"
+        style="@style/WidgetLine"
+        android:layout_marginTop="6dp"
+        android:gravity="end"
+        android:text="@string/read_more_widget"
+        android:textColor="@color/widget_accent"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+</LinearLayout>

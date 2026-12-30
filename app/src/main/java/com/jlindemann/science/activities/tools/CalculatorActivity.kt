@@ -19,11 +19,12 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
+import com.jlindemann.science.ai.data.ChemistryMath
+import com.jlindemann.science.ai.data.FormulaResult
 import com.jlindemann.science.activities.BaseActivity
 import com.jlindemann.science.activities.FavoriteCompound
 import com.jlindemann.science.activities.FavoriteCompoundsAdapter
 import com.jlindemann.science.activities.IncludedElementsAdapter
-import com.jlindemann.science.activities.Quadruple
 import com.jlindemann.science.utils.UnifiedTitleBarController
 import com.jlindemann.science.model.Element
 import com.jlindemann.science.model.ElementModel
@@ -37,10 +38,14 @@ import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.ElementDataLoader
 import com.jlindemann.science.utils.EntitlementManager
 import com.jlindemann.science.utils.ToastUtil
-import org.json.JSONArray
 import java.io.IOException
 
 class CalculatorActivity : BaseActivity() {
+    private companion object {
+        /** A count after a symbol or a bracket; the number in front of a compound stays full size. */
+        val COUNT = Regex("(?<=[A-Za-z)\\]])\\d+")
+    }
+
     /** A chat opened here starts with this screen's questions (roadmap 2.9). */
     override val chatScreen = com.jlindemann.science.ai.chat.Screens.MOLAR_MASS
 
@@ -48,7 +53,6 @@ class CalculatorActivity : BaseActivity() {
     private lateinit var titleBar: UnifiedTitleBarController
     private lateinit var includedElementsAdapter: IncludedElementsAdapter
     private lateinit var favoriteCompoundsAdapter: FavoriteCompoundsAdapter
-    private var isFormatting: Boolean = false
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,7 +156,16 @@ class CalculatorActivity : BaseActivity() {
         }
 
         // Initialize RecyclerView for favorite compounds
-        favoriteCompoundsAdapter = FavoriteCompoundsAdapter({ compound -> removeFavorite(compound) }, { compound -> copyToClipboard(compound) })
+        favoriteCompoundsAdapter = FavoriteCompoundsAdapter(
+            { compound -> removeFavorite(compound) },
+            { compound -> copyToClipboard(compound) },
+            { compound ->
+                findViewById<EditText>(R.id.edit_text_cal).apply {
+                    setText(compound)
+                    setSelection(text.length)
+                }
+            }
+        )
         findViewById<RecyclerView>(R.id.fav_rec_list).apply {
             layoutManager = LinearLayoutManager(this@CalculatorActivity)
             adapter = favoriteCompoundsAdapter
@@ -163,13 +176,12 @@ class CalculatorActivity : BaseActivity() {
 
         // Set up favorite button
         findViewById<View>(R.id.fav_star_btn).setOnClickListener {
-            val compound = findViewById<EditText>(R.id.edit_text_cal).text.toString()
-            val molarWeight = findViewById<TextView>(R.id.out_text).text.toString()
-            if (compound.isNotEmpty() && molarWeight.isNotEmpty()) {
-                saveFavorite(compound, molarWeight)
+            val current = result
+            if (current != null) {
+                saveFavorite(current.formula, molarMassText(current))
                 loadFavorites()
             } else {
-                ToastUtil.showToast(this, "Please enter a valid compound and calculate its molar weight first.")
+                ToastUtil.showToast(this, getString(R.string.calculator_needs_compound))
             }
         }
     }
@@ -179,141 +191,58 @@ class CalculatorActivity : BaseActivity() {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable) {
-                if (!isFormatting) {
-                    formatChemicalFormula(s)
-                    collectJsonData(s.toString())
-                }
+                formatChemicalFormula(s)
+                calculate(s.toString())
             }
         })
     }
 
+    /** Lowers the counts, in place: replacing the text would throw the cursor to the end while editing. */
     private fun formatChemicalFormula(editable: Editable) {
-        isFormatting = true
-        val spannableString = SpannableString(editable.toString())
-        val elementRegex = Regex("([A-Z][a-z]*)(\\d*)")
-        val groupRegex = Regex("(\\)|\\])(\\d+)")
-
-        elementRegex.findAll(editable).forEach { matchResult ->
-            val start = matchResult.range.first
-            val end = matchResult.range.last + 1
-            val element = matchResult.groupValues[1]
-            val number = matchResult.groupValues[2]
-
-            if (number.isNotEmpty()) {
-                spannableString.setSpan(SubscriptSpan(), start + element.length, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
-
-        groupRegex.findAll(editable).forEach { matchResult ->
-            spannableString.setSpan(SubscriptSpan(), matchResult.range.first + 1, matchResult.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-
-        findViewById<EditText>(R.id.edit_text_cal).apply {
-            removeTextChangedListener(textWatcher)
-            setText(spannableString)
-            setSelection(spannableString.length)
-            addTextChangedListener(textWatcher)
-        }
-        isFormatting = false
-    }
-
-    private val textWatcher = object : TextWatcher {
-        override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
-        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
-        override fun afterTextChanged(s: Editable) {
-            if (!isFormatting) {
-                formatChemicalFormula(s)
-                collectJsonData(s.toString())
-            }
+        editable.getSpans(0, editable.length, SubscriptSpan::class.java).forEach(editable::removeSpan)
+        COUNT.findAll(editable).forEach { count ->
+            editable.setSpan(SubscriptSpan(), count.range.first, count.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
-    private fun collectJsonData(input: String?) {
-        if (input.isNullOrEmpty()) return
-
-        var result = 0.0
-        val elementList = ArrayList<Element>()
-        ElementModel.getList(elementList, this)
-
-        val elementWeights = mutableMapOf<String, Double>()
-        val elementNames = mutableMapOf<String, String>()
-        val includedElements = mutableListOf<Quadruple<String, Double, Double, Double, String>>()
-
-        for (element in elementList) {
+    /** Symbol to atomic mass and name, read once: every keystroke used to read all 118 element files. */
+    private val elements: Map<String, Pair<Double, String>> by lazy {
+        val list = ArrayList<Element>()
+        ElementModel.getList(list, this)
+        val found = HashMap<String, Pair<Double, String>>()
+        for (element in list) {
             try {
-                val jsonObject = ElementDataLoader.loadElementData(this, element.elementKey)
-                if (jsonObject != null) {
-                    val weightVal = jsonObject.optString("element_atomicmass", "---").removeSuffix(" (u)")
-                    val shortEl = jsonObject.optString("short", "---")
-                    val fullName = jsonObject.optString("element", "---")
-
-                    elementWeights[shortEl] = weightVal.toDoubleOrNull() ?: 0.0
-                    elementNames[shortEl] = fullName
-                }
+                val json = ElementDataLoader.loadElementData(this, element.elementKey) ?: continue
+                val mass = json.optString("element_atomicmass").substringBefore(' ').toDoubleOrNull() ?: continue
+                found[json.optString("short")] = mass to json.optString("element")
             } catch (e: IOException) {
-                ToastUtil.showToast(this, "Error")
+                ToastUtil.showToast(this, getString(R.string.element_load_failed))
             }
         }
+        found
+    }
 
-        fun computeWeight(formula: String, multiplier: Double = 1.0): Double {
-            val elementRegex = Regex("([A-Z][a-z]*)(\\d*)")
-            var weight = 0.0
-            elementRegex.findAll(formula).forEach { matchResult ->
-                val element = matchResult.groupValues[1]
-                val elementMultiplier = matchResult.groupValues[2].toDoubleOrNull() ?: 1.0
-                val atomicWeight = elementWeights[element] ?: 0.0
-                val fullName = elementNames[element] ?: "Unknown"
-                weight += (elementMultiplier * atomicWeight)
-                includedElements.add(Quadruple(element, elementMultiplier * multiplier, atomicWeight, 0.0, fullName))
-            }
-            return weight * multiplier
+    /** What the input says now; null while it is empty or cannot be read. */
+    private var result: FormulaResult? = null
+
+    private fun molarMassText(of: FormulaResult) = IncludedElementsAdapter.rounded(of.molarMass, 5) + " (g/mol)"
+
+    private fun calculate(input: String) {
+        val current = ChemistryMath.compoundMass(input) { elements[it]?.first }
+        result = current
+
+        findViewById<TextView>(R.id.out_text).text = when {
+            input.isBlank() -> getString(R.string.calculator_default_value)
+            current == null -> "— (g/mol)"
+            else -> molarMassText(current)
         }
+        findViewById<TextView>(R.id.hint_calc_text).visibility = if (current == null) View.VISIBLE else View.GONE
+        findViewById<RecyclerView>(R.id.inc_weight_list).visibility = if (current == null) View.GONE else View.VISIBLE
 
-        val mainRegex = Regex("(\\d+)?([A-Z][a-z]*\\d*|\\([A-Za-z0-9]*\\)\\d*|\\[[A-Za-z0-9]*\\]\\d*)")
-        val parts = input.split(" ")
-
-        for (part in parts) {
-            val matches = mainRegex.findAll(part)
-            var prefixMultiplier = 1.0
-
-            matches.forEachIndexed { index, matchResult ->
-                if (index == 0) {
-                    prefixMultiplier = matchResult.groupValues[1].toDoubleOrNull() ?: 1.0
-                }
-                val elementGroup = matchResult.groupValues[2]
-
-                val groupRegex = Regex("\\(([A-Za-z0-9]*)\\)(\\d*)|\\[([A-Za-z0-9]*)\\](\\d*)")
-                val groupMatch = groupRegex.matchEntire(elementGroup)
-
-                if (groupMatch != null) {
-                    val groupFormula = groupMatch.groupValues[1].ifEmpty { groupMatch.groupValues[3] }
-                    val groupMultiplier = groupMatch.groupValues[2].toDoubleOrNull() ?: groupMatch.groupValues[4].toDoubleOrNull() ?: 1.0
-                    result += computeWeight(groupFormula, prefixMultiplier * groupMultiplier)
-                } else {
-                    result += computeWeight(elementGroup, prefixMultiplier)
-                }
-            }
-        }
-
-        includedElements.forEachIndexed { index, (element, quantity, atomicWeight, _, fullName) ->
-            val percentage = (quantity * atomicWeight) / result * 100
-            includedElements[index] = Quadruple(element, quantity, atomicWeight, percentage, fullName)
-        }
-
-        val resultText = result.toString()
-        val unitText = " (g/mol)"
-        val outText = findViewById<TextView>(R.id.out_text)
-        outText.text = "$resultText$unitText"
-        if (resultText == "0.0") {
-            findViewById<TextView>(R.id.hint_calc_text).visibility = View.VISIBLE
-            findViewById<RecyclerView>(R.id.inc_weight_list).visibility = View.GONE
-        }
-        else {
-            findViewById<TextView>(R.id.hint_calc_text).visibility = View.GONE
-            findViewById<RecyclerView>(R.id.inc_weight_list).visibility = View.VISIBLE
-        }
-
-        includedElementsAdapter.updateElements(includedElements)
+        includedElementsAdapter.updateElements(current?.parts.orEmpty().map { part ->
+            val (weight, name) = elements.getValue(part.symbol)
+            IncludedElementsAdapter.Item(part.symbol, name, weight, part.count, part.percent)
+        })
     }
 
     // Favourites live in FavoritesStore, which keeps them where this screen always has (the
@@ -354,7 +283,7 @@ class CalculatorActivity : BaseActivity() {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Compound Formula", compound)
         clipboard.setPrimaryClip(clip)
-        ToastUtil.showToast(this, "Copied to clipboard")
+        ToastUtil.showToast(this, getString(R.string.copied_text))
     }
 
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {

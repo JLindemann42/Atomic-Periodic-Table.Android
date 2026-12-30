@@ -4,23 +4,28 @@ import com.jlindemann.science.util.XpManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Combines local and cloud progress.
  *
  * **This is the one place in the app where a bug destroys user data irrecoverably**, so it is pure,
- * it has no Android imports, and it is unit tested. Every rule below is monotonic - a merge can
- * only ever move a counter forward - which is what makes it safe to run on every launch and safe to
- * run twice.
+ * it has no Android imports, and it is unit tested. Every counter below is monotonic - a merge can
+ * only ever move one forward - which is what makes it safe to run on every launch and safe to run
+ * twice. The streak is the exception, since a streak can end: see [mergeStreak].
  *
- * The rules match the Windows app's `ProgressMerge.Merge` exactly. A disagreement would not show up
+ * The rules match the Windows app's `ProgressMerge.Merge` and the website's `sync.js` exactly. A disagreement would not show up
  * as an error; it would show up as a number that flips back and forth depending on which device
  * synced last.
  */
 object ProgressMerge {
 
-    fun merge(local: ProgressSnapshot, cloud: ProgressSnapshot): ProgressSnapshot {
-        val mergedXp = maxOf(local.xp, cloud.xp)
+    /** @param synced what this device and this account last agreed on, or null before their first sync. */
+    fun merge(local: ProgressSnapshot, cloud: ProgressSnapshot, synced: SyncedCounters? = null): ProgressSnapshot {
+        val mergedXp = mergeCounter(local.xp, cloud.xp, synced?.xp)
+        val (streak, streakLastPlay) = mergeStreak(
+            local.streak, local.streakLastPlay, cloud.streak, cloud.streakLastPlay
+        )
 
         return ProgressSnapshot(
             xp = mergedXp,
@@ -30,8 +35,8 @@ object ProgressMerge {
             // from the same curve.
             level = XpManager.getLevel(mergedXp.toInt()),
 
-            streak = maxOf(local.streak, cloud.streak),
-            streakLastPlay = laterDay(local.streakLastPlay, cloud.streakLastPlay),
+            streak = streak,
+            streakLastPlay = streakLastPlay,
             achievements = mergeAchievements(local.achievements, cloud.achievements),
             statistics = mergeStatistics(local.statistics, cloud.statistics),
             notes = NotesCodec.merge(local.notes, cloud.notes),
@@ -51,8 +56,63 @@ object ProgressMerge {
             study = mergeStudy(local.study, cloud.study),
             learn = com.jlindemann.science.learn.LearnEntryState.merge(local.learn, cloud.learn),
             gamesPlayed = com.jlindemann.science.utils.PlayedGames.merge(local.gamesPlayed, cloud.gamesPlayed),
+            gamesCompleted = mergeCounter(
+                local.gamesCompleted.toLong(), cloud.gamesCompleted.toLong(), synced?.gamesCompleted?.toLong()
+            ).toInt(),
+            // The better score of each exam, so a retake elsewhere cannot undo a pass.
+            examScores = (local.examScores.keys + cloud.examScores.keys).associateWith {
+                maxOf(local.examScores[it] ?: 0, cloud.examScores[it] ?: 0)
+            },
         )
     }
+
+    /**
+     * One number that every device adds to: what was earned here since the last sync goes on top of
+     * the account's.
+     *
+     * The larger number alone loses progress: 50 XP earned on the PC and 30 on this phone since they
+     * last agreed came out as 50. Without a last sync to measure from there is no telling which of
+     * it the account already has, so then the larger number does stand.
+     */
+    fun mergeCounter(local: Long, cloud: Long, synced: Long?): Long {
+        val largest = maxOf(local, cloud)
+        return if (synced == null) largest else maxOf(largest, cloud + maxOf(0L, local - synced))
+    }
+
+    /**
+     * What to measure this device's progress from.
+     *
+     * A sync that was cut off before its answer came may still have arrived. The account is then at
+     * or past what that write left it at, and adding the same progress again would count it twice.
+     */
+    fun baseline(synced: SyncedCounters?, attempt: SyncAttempt?, cloud: ProgressSnapshot): SyncedCounters? {
+        val arrived = attempt != null && cloud.xp >= attempt.merged.xp &&
+            cloud.gamesCompleted >= attempt.merged.gamesCompleted
+        return if (arrived) attempt!!.local else synced
+    }
+
+    /**
+     * Two devices' streaks as one, and the day it was last extended.
+     *
+     * A streak is the run of days up to its last play. Where the two runs overlap or follow on from
+     * each other they are one run, and otherwise the later one stands alone. The larger number must
+     * not simply win, as it used to: a 10 day streak that ended in November came back the next time
+     * a game was played in December, because the old length was paired with the new day.
+     */
+    fun mergeStreak(streakA: Int, dayA: String?, streakB: Int, dayB: String?): Pair<Int, String?> {
+        val a = parseDay(dayA)
+        val b = parseDay(dayB)
+        if (a == null || b == null) {
+            return if (a != null) maxOf(0, streakA) to dayA else if (b != null) maxOf(0, streakB) to dayB else 0 to null
+        }
+        // Rounded, since a day is an hour shorter or longer when the clocks change.
+        val gap = kotlin.math.abs(((a.time - b.time) / DAY_MS).roundToInt())
+        val (late, early) = if (a >= b) streakA to streakB else streakB to streakA
+        val joined = if (early > 0 && gap <= late) maxOf(late, early + gap) else late
+        return maxOf(0, joined) to if (a >= b) dayA else dayB
+    }
+
+    private const val DAY_MS = 86_400_000.0
 
     /**
      * Per card, the later review wins; on a tie the one with more reps, then the cloud's. Cards
@@ -65,24 +125,6 @@ object ProgressMerge {
         (local.keys + cloud.keys).associateWith { key ->
             com.jlindemann.science.study.StudyDeck.newer(local[key], cloud[key])!!
         }
-
-    /**
-     * The later of two ISO days.
-     *
-     * Compared as parsed dates, not as strings, and independently of the streak count. String
-     * comparison happens to work for `yyyy-MM-dd`, but it also silently "works" for malformed
-     * input, ordering "not-a-date" after every real one - and that value would then be written back
-     * to both devices.
-     */
-    fun laterDay(local: String?, cloud: String?): String? {
-        val localDay = parseDay(local)
-        val cloudDay = parseDay(cloud)
-
-        if (localDay == null) return if (cloudDay == null) null else cloud
-        if (cloudDay == null) return local
-
-        return if (cloudDay.after(localDay)) cloud else local
-    }
 
     /** Null for anything that is not a real `yyyy-MM-dd` day. */
     fun parseDay(day: String?): Date? {

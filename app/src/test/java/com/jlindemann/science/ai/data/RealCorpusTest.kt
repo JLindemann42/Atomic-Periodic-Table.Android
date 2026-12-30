@@ -112,6 +112,15 @@ class RealCorpusTest {
         assertEquals(3695.0, tungsten.quantity("melting_point")!!.value, 1.0)
     }
 
+    /** Elements 113 to 116 stand below thallium to polonium in the p-block; they used to be listed as transition metals. */
+    @Test
+    fun noTransitionMetalStandsOutsideTheMiddleOfTheTable() {
+        for (key in listOf("nihonium", "flerovium", "moscovium", "livermorium")) {
+            assertEquals(key, SeriesId.POST_TRANSITION_METAL, store.element(key)!!.series)
+        }
+        assertEquals(38, store.inSeries(SeriesId.TRANSITION_METAL).size)
+    }
+
     /**
      * All melting points must land on one scale so they can be ranked against each other, and no
      * element may melt above its own boiling point.

@@ -379,8 +379,10 @@ options as chips. The questions come from the Learning Games generators (`quiz/`
 answer earns that game's XP through `ChatOrchestrator`'s `onXp`. `AiChatAgent` passes
 `XpManager.addGameXp`, so chat XP counts towards the user's level like the games'.
 
-A request becomes a run when it names a scope, a count or a kind of question. A bare "quiz me" keeps
-the single free-text question of `ElementQuiz`. `QuizRun.request` reads:
+Every quiz request is a run, so it is always drawn as a quiz card. A bare "quiz me", or the "Start a
+quiz" chip, is five mixed questions about the whole table. The single free-text question of
+`ElementQuiz` is only the fallback for a bare request that no run can be built for.
+`QuizRun.request` reads:
 - the count: digits, or number words up to ten in each language; 5 by default and 10 at most. "Period
   3" is a scope, not a count, and Chinese needs a measure word (五道题), since 三 also opens 第三周期.
 - the kind: isotope words give the four isotope games, "molar mass" the molar-mass game, and
@@ -438,6 +440,9 @@ non-English files are machine-translated, with `reviewed` left blank until a nat
 them. A row a language lacks falls back to English, and the answer then says the text is in English,
 as a dictionary entry does. The texts cite numbers from the app's data (Na 0.93 and Cl 3.16, Hg
 −38.8 °C), so the card beside each one shows the same values.
+
+Every language also lists the questions each text answers. A question that the chat's language lists
+is answered in that language, before `LanguageDetector` looks at its letters.
 
 `Explanations` (`ai/data`) chooses one in two ways: by trigger phrase, where the longest match wins,
 so "why is fluorine the most electronegative" gets the fluorine explanation rather than the group

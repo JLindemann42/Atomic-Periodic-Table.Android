@@ -19,6 +19,11 @@ import kotlin.math.sqrt
  */
 object GuideMaths {
 
+    private val PERCENT_OF = Regex(
+        "^ (?:what is |what's |whats |calculate |work out |how much is |find )?(\\d+(?:[.,]\\d+)?) ?" +
+            "(?:%|percent|per cent|procent|prozent|por ciento|pour cent|per cento|por cento|persent|porsiyento) " +
+            "(?:of|av|von|de|di|van|ng) (\\d+(?:[.,]\\d+)?) $"
+    )
     private const val SUBSCRIPTS = "₀₁₂₃₄₅₆₇₈₉"
     private const val SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 
@@ -77,6 +82,13 @@ object GuideMaths {
             } catch (_: IllegalArgumentException) {
                 null
             }
+        }
+
+        // "25% of 80", "what is 15 percent of 200".
+        PERCENT_OF.find(q)?.let { share ->
+            val part = number(share.groupValues[1])
+            val whole = number(share.groupValues[2])
+            return show(part / 100 * whole, locale)?.let { "**${show(part, locale)}% × ${show(whole, locale)} = $it**" }
         }
 
         // Words for the signs.

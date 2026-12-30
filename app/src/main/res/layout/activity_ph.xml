@@ -26,7 +26,7 @@
                 android:layout_height="wrap_content"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
-                android:paddingTop="80dp"
+                android:paddingTop="@dimen/page_title_space"
                 android:paddingBottom="24dp"
                 android:text="@string/activity_ph_title"
                 android:textColor="?attr/colorOnSurface"
@@ -45,15 +45,14 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <FrameLayout
+                    <!-- pH runs from left to right in every language, and the labels follow the bar. -->
+                    <View
+                        android:id="@+id/ph_bar"
                         android:layout_width="match_parent"
-                        android:layout_height="40dp">
-                        <ImageView android:id="@+id/left" android:layout_width="match_parent" android:layout_height="match_parent" app:tint="#E91E63" app:srcCompat="@drawable/ph_edge" />
-                        <ImageView android:id="@+id/center" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.5" app:tint="#FF5722" app:srcCompat="@drawable/ph_center" />
-                        <ImageView android:id="@+id/right" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="180" app:tint="@color/alkaline" app:srcCompat="@drawable/ph_edge" />
-                    </FrameLayout>
+                        android:layout_height="40dp" />
 
                     <LinearLayout
+                        android:layoutDirection="ltr"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
@@ -74,6 +73,15 @@
                             <TextView android:id="@+id/alkaline_info" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/activity_ph_alkaline" android:textAlignment="center" android:textColor="?attr/colorPrimary" android:textSize="12sp" android:alpha="0.8" />
                         </LinearLayout>
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/ph_indicator_info"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/ph_info_bromothymol_blue"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="14sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

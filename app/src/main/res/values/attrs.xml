@@ -27,6 +27,25 @@
         <attr name="appWidgetTextColor" format="color" />
     </declare-styleable>
 
+    <!-- Equal columns that fill the width; how many there are follows the width (TileGrid.Columns). -->
+    <declare-styleable name="TileGrid">
+        <attr name="tileColumns" format="enum">
+            <enum name="covers" value="0" />
+            <enum name="tiles" value="1" />
+            <enum name="pair" value="2" />
+            <enum name="rows" value="3" />
+            <enum name="every_tile" value="4" />
+        </attr>
+        <!-- Only the first row, or the first two where there are two columns. -->
+        <attr name="tileShelf" format="boolean" />
+        <!-- Each row starts at the end: of two beside each other, the first is on the right. -->
+        <attr name="tileFromEnd" format="boolean" />
+        <!-- The first tile takes the place of two. -->
+        <attr name="tileWideFirst" format="boolean" />
+        <attr name="tileColumnGap" format="dimension" />
+        <attr name="tileRowGap" format="dimension" />
+    </declare-styleable>
+
     <!--
       Lets a layout embed the crystal model without its two screen-oriented behaviours. Both default
       to true, so d_grid.xml — the element screen — needs no change at all.
@@ -35,6 +54,8 @@
         <!-- Turn the model on its own. Off inside a list, where a permanent animator invalidates
              every frame for every pooled row. -->
         <attr name="autoRotate" format="boolean" />
+        <!-- Mark the atoms at the corners of the cell, as the chat's card does. -->
+        <attr name="showAtoms" format="boolean" />
         <!-- Drag to rotate. Off inside a scrolling container, which would otherwise never see the
              gesture. -->
         <attr name="interactive" format="boolean" />

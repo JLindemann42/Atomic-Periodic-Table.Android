@@ -1,8 +1,12 @@
 package com.jlindemann.science.ai.chat
 
+import com.jlindemann.science.R
+import com.jlindemann.science.ai.data.TestAssets
+import com.jlindemann.science.ai.retrieval.TextMatching
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -29,11 +33,39 @@ class QuizRunTest {
     }
 
     @Test
-    fun aBareQuizMeIsStillOneQuestion() {
-        val chat = ChatFixture.chat(2)
+    fun aBareQuizMeIsARunOverTheWholeTable() {
+        for (query in listOf("quiz me", "quiz", "give me a quiz question", "quiz mich")) {
+            val chat = ChatFixture.chat(2)
+            val reply = chat.ask(query)
+            assertNotNull(query, chat.quizRun)
+            assertNull(query, chat.quizRun!!.scopeKeys)
+            assertEquals(query, QuizRun.DEFAULT_COUNT, chat.quizRun!!.questions.size)
+            assertTrue(query, reply.quiz!!.asking)
+            assertNull(query, chat.state.pendingQuizAnswer)
+        }
+    }
+
+    /** The chip offered in each language draws a quiz card, about the whole table. */
+    @Test
+    fun theQuizChipStartsARunInEveryLanguage() {
+        for (language in TestAssets.availableLanguages()) {
+            val chips = ChatFixture.strings(language).array(R.array.ai_suggest_general)
+                .filter { ElementQuiz.asks(TextMatching.normalizeForLookup(it)) }
+            assertEquals("$language: $chips", 1, chips.size)
+            val chat = ChatFixture.chat(2, language)
+            assertTrue("$language: $chips", chat.ask(chips.single()).quiz?.asking == true)
+            assertNull("$language: $chips", chat.quizRun!!.scopeKeys)
+        }
+    }
+
+    @Test
+    fun askingAgainStartsANewRun() {
+        val chat = ChatFixture.chat(9)
         chat.ask("quiz me")
-        assertNull(chat.quizRun)
-        assertNotNull(chat.state.pendingQuizAnswer)
+        val first = chat.quizRun
+        chat.ask("quiz me again")
+        assertNotNull(chat.quizRun)
+        assertNotSame(first, chat.quizRun)
     }
 
     @Test

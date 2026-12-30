@@ -153,6 +153,52 @@ object TextMatching {
      * Hindi रेनियम (rhenium) sits inside यूरेनियम (uranium) preceded by ू — a mark — so rhenium
      * was found in every Hindi question about uranium, and the lookup became a comparison.
      */
+    /** Letters a phrase needs before a longer word is read as the phrase with an ending. */
+    private const val MIN_SUFFIX_MATCH = 5
+    private const val MAX_WORD_SUFFIX = 3
+
+    /** Whether [normalized] mentions any of [phrases] as words, a short grammatical ending aside. */
+    fun mentionsAny(normalized: String, phrases: List<String>): Boolean = phrases.any { phrase ->
+        if (phrase.contains(' ') || phrase.any { it.code > 0x2000 }) return@any normalized.contains(phrase)
+        if (containsWord(normalized, phrase)) return@any true
+        // A short grammatical ending is still the same word — Swedish "farligt" for "farlig",
+        // German "gefährliche" for "gefährlich". Only for phrases long enough that a suffix match
+        // cannot be an accident; that length floor is what keeps "sure" from matching "sur".
+        if (phrase.length < MIN_SUFFIX_MATCH) return@any false
+        splitQueryTokens(normalized).any { word ->
+            word.length > phrase.length &&
+                    word.length - phrase.length <= MAX_WORD_SUFFIX &&
+                    word.startsWith(phrase)
+        }
+    }
+
+    /** Element matches in the order the question names them; the resolver finds the longest names first. */
+    fun inAskedOrder(query: String, matches: List<ElementMatch>): List<ElementMatch> {
+        if (matches.size < 2) return matches
+        val raw = query.lowercase()
+        val normalized = normalizeForLookup(query)
+        return matches.sortedBy { match ->
+            val surface = match.matched.lowercase()
+            val folded = normalizeForLookup(surface)
+            wordIndex(normalized, folded).takeIf { it >= 0 }
+                ?: wordIndex(raw, surface).takeIf { it >= 0 }
+                ?: normalized.indexOf(folded).takeIf { it >= 0 }
+                ?: Int.MAX_VALUE
+        }
+    }
+
+    /** Where [needle] stands in [haystack] as a word of its own, or -1. */
+    private fun wordIndex(haystack: String, needle: String): Int {
+        if (needle.isEmpty()) return -1
+        var index = haystack.indexOf(needle)
+        if (isHanText(needle)) return index
+        while (index >= 0) {
+            if (!isWordChar(haystack.getOrNull(index - 1)) && !isWordChar(haystack.getOrNull(index + needle.length))) return index
+            index = haystack.indexOf(needle, index + 1)
+        }
+        return -1
+    }
+
     private fun isWordChar(c: Char?): Boolean =
         c != null && (c.isLetterOrDigit() || c == '_' || isCombiningMark(c))
 

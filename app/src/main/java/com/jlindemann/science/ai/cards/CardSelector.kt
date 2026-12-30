@@ -41,6 +41,20 @@ data class ChatCardPolicy(
  */
 object CardSelector {
 
+    /** Every card of an answer: none, one, or one for each element that it is about. */
+    fun selectAll(
+        result: ExecutionResult,
+        plan: QueryPlan,
+        store: KnowledgeStore,
+        strings: StringProvider,
+        localized: LocalizedView? = null,
+        policy: ChatCardPolicy = ChatCardPolicy.DEFAULT
+    ): List<ChatCard> = if (result is ExecutionResult.EmissionSpectrum) {
+        if (policy.allowNetworkCards) result.elements.map { card(ChatCardKind.EMISSION_SPECTRUM, it, strings, localized) } else emptyList()
+    } else {
+        listOfNotNull(select(result, plan, store, strings, localized, policy))
+    }
+
     fun select(
         result: ExecutionResult,
         plan: QueryPlan,
@@ -62,7 +76,7 @@ object CardSelector {
         // The one card that is not drawn from the app's own numbers: the spectrum is an image on the
         // author's server, so it is the one the policy can withhold when there is no network.
         is ExecutionResult.EmissionSpectrum ->
-            if (policy.allowNetworkCards) card(ChatCardKind.EMISSION_SPECTRUM, result.element, strings, localized)
+            if (policy.allowNetworkCards) card(ChatCardKind.EMISSION_SPECTRUM, result.elements.first(), strings, localized)
             else null
         // A single-element Comparison is what a category lookup produces. More than one element and
         // any single-element card would misattribute half the answer, so those get nothing.
@@ -80,6 +94,21 @@ object CardSelector {
         is ExecutionResult.Explanation ->
             result.trend?.let { forTrend(it, store, strings) }
                 ?: result.ionization?.let { ionization(it, strings, localized) }
+                ?: result.picture?.let { picture(it, strings, localized, policy) }
+        is ExecutionResult.Dataset -> result.more?.picture?.let { picture(it, strings, localized, policy) }
+        else -> null
+    }
+
+    /** The card an explanation names an element for, when that element has what it draws. */
+    private fun picture(
+        picture: ExecutionResult.Explanation.Picture, strings: StringProvider, localized: LocalizedView?, policy: ChatCardPolicy
+    ): ChatCard? = when (picture.kind) {
+        ChatCardKind.ELECTRON_SHELL -> electronShell(picture.element, strings, localized)
+        ChatCardKind.CRYSTAL_STRUCTURE -> crystal(picture.element, strings, localized)
+        ChatCardKind.NFPA_DIAMOND -> nfpa(picture.element, strings, localized)
+        ChatCardKind.ISOTOPE_DECAY -> IsotopeSeriesReducer.of(picture.element)?.let { card(picture.kind, picture.element, strings, localized) }
+        ChatCardKind.EMISSION_SPECTRUM ->
+            if (policy.allowNetworkCards) card(picture.kind, picture.element, strings, localized) else null
         else -> null
     }
 
@@ -92,7 +121,7 @@ object CardSelector {
     private fun forTrend(result: ExecutionResult.Trend, store: KnowledgeStore, strings: StringProvider): ChatCard? {
         val first = result.points.firstOrNull()?.element ?: return null
         val label = FieldRegistry.byId[result.fieldId]?.let { spec ->
-            runCatching { strings.get(spec.sentenceLabel()) }.getOrNull()?.replace(":", "")?.trim()
+            runCatching { strings.get(spec.sentenceLabel()) }.getOrNull()?.replace(":", "")?.replace("：", "")?.trim()
         } ?: result.fieldId
         if (result.wholeTable) {
             HeatMapReducer.of(result.fieldId, store) ?: return null
@@ -110,7 +139,7 @@ object CardSelector {
     }
 
     /** The card that goes with one field of one element, or none. */
-    private fun forField(
+    internal fun forField(
         element: ElementRecord,
         fieldId: String,
         store: KnowledgeStore,

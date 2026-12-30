@@ -4,11 +4,23 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.random.Random
 
-/** "Quiz me", and the verdict on the next reply. Ported from the Windows `ElementQuizTest`. */
+/**
+ * The single free-text question, and the verdict on the next reply. Ported from the Windows
+ * `ElementQuizTest`. A quiz request starts a run (`QuizRunTest`), and this question is the fallback
+ * when none can be built, so these tests ask it directly.
+ */
 class ElementQuizTest {
 
     @Before fun setUp() = assumeTrue(ChatFixture.available)
+
+    private fun question(seed: Int) =
+        ElementQuiz.ask(ChatFixture.service.store.elements, Random(seed), ChatFixture.strings())!!
+
+    /** A conversation with a single question open. */
+    private fun asked(seed: Int) =
+        ChatFixture.chat(seed).also { it.state.pendingQuizAnswer = question(seed).second.key }
 
     @Test fun askingForAQuizIsAnswered() {
         for (query in listOf("quiz", "quiz me", "give me a quiz question", "quiz mich")) {
@@ -20,7 +32,7 @@ class ElementQuizTest {
 
     @Test fun theQuestionIsOneOfTheThreeShapes() {
         for (seed in 0 until 12) {
-            val text = ChatFixture.chat(seed).ask("quiz me").text
+            val text = question(seed).first
             val isQuestion = listOf("symbol", "atomic number", "discovered").any { text.contains(it, ignoreCase = true) }
             assertTrue("seed $seed produced: $text", isQuestion)
         }
@@ -31,21 +43,19 @@ class ElementQuizTest {
      * `element_discovered_name`, which is not a field id, filters every candidate out (D53).
      */
     @Test fun theHistoryQuestionIsAskedForSomeSeed() {
-        val asked = (0 until 40).any { ChatFixture.chat(it).ask("quiz me").text.contains("discovered", ignoreCase = true) }
+        val asked = (0 until 40).any { question(it).first.contains("discovered", ignoreCase = true) }
         assertTrue(asked)
     }
 
     @Test fun theRightAnswerIsAccepted() {
-        val chat = ChatFixture.chat(3)
-        chat.ask("quiz me")
+        val chat = asked(3)
         val expected = chat.state.pendingQuizAnswer!!
         assertTrue(chat.ask(expected).text.contains("Correct", ignoreCase = true))
         assertNull(chat.state.pendingQuizAnswer)
     }
 
     @Test fun aWrongAnswerIsRejected() {
-        val chat = ChatFixture.chat(5)
-        chat.ask("quiz me")
+        val chat = asked(5)
         val expected = chat.state.pendingQuizAnswer!!
         val reply = chat.ask(if (expected == "gold") "iron" else "gold")
         assertFalse(reply.text.contains("Correct", ignoreCase = true))
@@ -53,17 +63,9 @@ class ElementQuizTest {
     }
 
     @Test fun anElementNameIsJudgedRatherThanLookedUp() {
-        val chat = ChatFixture.chat(7)
-        chat.ask("quiz me")
+        val chat = asked(7)
         val text = chat.ask("gold").text
         assertTrue(text, text.contains("Correct", ignoreCase = true) || text.contains("Not quite", ignoreCase = true))
-    }
-
-    @Test fun askingAgainStartsANewQuestion() {
-        val chat = ChatFixture.chat(9)
-        chat.ask("quiz me")
-        assertFalse(chat.ask("quiz me again").text.contains("Correct", ignoreCase = true))
-        assertNotNull(chat.state.pendingQuizAnswer)
     }
 
     @Test fun withNoQuestionOpenAnElementNameIsStillALookup() {
@@ -75,8 +77,7 @@ class ElementQuizTest {
     /** With a question open, "tell me more" was judged: "Not quite! The answer was Vanadium". */
     @Test fun anUnrelatedRequestIsNotJudgedAsAGuess() {
         for (query in listOf("tell me more", "what can you do")) {
-            val chat = ChatFixture.chat(13)
-            chat.ask("quiz me")
+            val chat = asked(13)
             val text = chat.ask(query).text
             assertFalse(query, text.contains("Not quite", ignoreCase = true))
             assertFalse(query, text.contains("Correct", ignoreCase = true))
@@ -91,7 +92,7 @@ class ElementQuizTest {
      */
     @Test fun aHistoryQuestionNeverHasBlanks() {
         for (seed in 0 until 25) {
-            val text = ChatFixture.chat(seed).ask("quiz me").text
+            val text = question(seed).first
             if (text.contains("discovered", ignoreCase = true)) {
                 assertFalse(text, text.contains("---"))
                 assertFalse(text, text.contains("****"))

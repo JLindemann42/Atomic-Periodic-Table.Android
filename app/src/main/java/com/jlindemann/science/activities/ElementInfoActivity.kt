@@ -95,7 +95,8 @@ class ElementInfoActivity : InfoExtension() {
     private var onBackInvokedCb: android.window.OnBackInvokedCallback? = null
     
     // Comparison mode tracking
-    private var isCompareMode = false
+    override var isCompareMode = false
+        private set
     private var compareElementKey: String? = null
     private var mainElementName: String? = null
     private var compareElementName: String? = null
@@ -144,7 +145,7 @@ class ElementInfoActivity : InfoExtension() {
         offlineCheck()
         nextPrev()
         favoriteBarSetup()
-        elementAnim(findViewById<FrameLayout>(R.id.overview_inc), findViewById<FrameLayout>(R.id.properties_inc))
+        elementAnim(findViewById<FrameLayout>(R.id.overview_inc), findViewById<View>(R.id.properties_inc))
         findViewById<View>(R.id.ai_panel_include)?.let { panelRoot ->
             aiPanel = AiChatPanelController(
                 activity = this,
@@ -391,6 +392,8 @@ class ElementInfoActivity : InfoExtension() {
         return false
     }
 
+    override fun pageScroll(): ViewGroup? = findViewById(R.id.scr_view)
+
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
         val commonTitleBack = findViewById<FrameLayout>(R.id.common_title_back)
         if (commonTitleBack != null) {
@@ -446,7 +449,11 @@ class ElementInfoActivity : InfoExtension() {
 
     override fun onResume() {
         super.onResume()
-        favoriteBarSetup()
+        // Both may have been changed in Settings since
+        listOfNotNull(findViewById(android.R.id.content), findViewById<View>(R.id.compare_element_content)).forEach {
+            favoriteBarSetup(it)
+            cardOrderSetup(it)
+        }
     }
 
     override fun updateElementUI(jsonObject: JSONObject, englishName: String, rootView: View, elementKey: String) {
@@ -605,10 +612,9 @@ class ElementInfoActivity : InfoExtension() {
         val view = layoutInflater.inflate(R.layout.bottom_sheet_element_selector, null)
         bottomSheetDialog.setContentView(view)
 
-        // Make the bottom sheet background transparent so our custom background is visible
+        useAppSurface(bottomSheetDialog)
         val bottomSheet = bottomSheetDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
         bottomSheet?.let {
-            it.background = null
             val behavior = BottomSheetBehavior.from(it)
             behavior.state = BottomSheetBehavior.STATE_EXPANDED
             behavior.skipCollapsed = true
@@ -655,6 +661,8 @@ class ElementInfoActivity : InfoExtension() {
         
         compareRoot.visibility = View.VISIBLE
         divider.visibility = View.VISIBLE
+        // Two elements beside each other need all of the width.
+        centrePage(false)
 
         // Hide navigation buttons for main view
         findViewById<MaterialButton>(R.id.previous_btn).visibility = View.GONE
@@ -1036,7 +1044,7 @@ private fun setupStaticDetailListeners() {
         val elementItem = elements.find { it.elementKey == elementKey.lowercase() }
         
         ionPanel.findViewById<TextView>(R.id.ion_detail_title).text = 
-            "${elementKey.replaceFirstChar { it.uppercase() }} ionization"
+            getString(R.string.ionization_of_name, elementItem?.element ?: elementKey.replaceFirstChar { it.uppercase() })
             
         try {
             val jsonObject = ElementDataLoader.loadElementData(this, elementKey)
@@ -1196,8 +1204,7 @@ private fun setupStaticDetailListeners() {
                 val fLayout: View = inflater.inflate(R.layout.row_iso_panel_title_item, aLayout, false)
 
                 val iTitle = fLayout.findViewById(R.id.iso_title) as TextView
-                val iExt = " Isotopes"
-                iTitle.text = "${elementKey.replaceFirstChar { it.uppercase() }}$iExt"
+                iTitle.text = getString(R.string.isotopes_of_name, item.element)
 
                 aLayout.addView(fLayout)
 
@@ -1209,8 +1216,6 @@ private fun setupStaticDetailListeners() {
                     val a = "iso_A_"
                     val half = "iso_half_"
                     val mass = "iso_mass_"
-                    val halfText = "Half-Time: "
-                    val massText = "Mass: "
 
                     val isoName = jsonObject.optString("$name$i", "")
                     if (isoName.isEmpty() || isoName == "---") continue
@@ -1232,14 +1237,14 @@ private fun setupStaticDetailListeners() {
                     iZ.text = isoZ
                     iN.text = isoN
                     iA.text = isoA
-                    iHalf.text = "$halfText$isoHalf"
-                    iMass.text = "$massText$isoMass"
+                    iHalf.text = "${getString(R.string.iso_half_life_colon)} $isoHalf"
+                    iMass.text = "${getString(R.string.isotope_mass_colon)} $isoMass"
 
                     aLayout.addView(myLayout)
                 }
             }
         } catch (e: Exception) {
-            ToastUtil.showToast(this, "Couldn't load Data")
+            ToastUtil.showToast(this, getString(R.string.element_load_failed))
         }
     }
 

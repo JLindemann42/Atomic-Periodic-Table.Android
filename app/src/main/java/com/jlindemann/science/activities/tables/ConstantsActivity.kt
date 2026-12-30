@@ -20,7 +20,6 @@ import android.widget.TextView
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
@@ -32,6 +31,7 @@ import com.jlindemann.science.preferences.ConstantsPreference
 import com.jlindemann.science.preferences.MostUsedPreference
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.UnifiedTitleBarController
+import com.jlindemann.science.utils.WideScreen
 import com.google.android.material.chip.Chip
 import java.util.*
 import kotlin.collections.ArrayList
@@ -85,7 +85,7 @@ class ConstantsActivity : BaseActivity(), ConstantsAdapter.OnConstantsClickListe
         setBackInterceptionEnabled(false)
 
         val recyclerView = findViewById<RecyclerView>(R.id.con_view)
-        recyclerView.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        recyclerView.layoutManager = WideScreen.listLayout(this)
         val itemCon = ArrayList<Constants>()
         ConstantsModel.getList(itemCon)
 

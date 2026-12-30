@@ -700,6 +700,15 @@ class EntityResolver(
             return formula to charge
         }
 
+        /** The formulas of the salts a cation of the solubility table forms: "Ag^+" with every anion that has a name. */
+        internal fun saltsOf(cationCode: String): List<String> {
+            val (cation, charge) = ion(cationCode)
+            return Lexicon.ANION_NAMES.values.distinct().map { code ->
+                val (anion, anionCharge) = ion(code)
+                compose(cation, charge, anion, anionCharge)
+            }
+        }
+
         /** One element and no count: "Cl", "O" - which never need brackets. */
         private fun isMonatomic(formula: String): Boolean =
             formula.count(Char::isUpperCase) == 1 && formula.none(Char::isDigit)
@@ -765,7 +774,9 @@ class EntityResolver(
             // boundaries costs nothing and makes the element stand free.
             '比', '較', '较', '危', '險', '险', '更', '最', '種', '种', '元', '素',
             '熔', '點', '点', '密', '度', '沸', '重', '輕', '轻', '致', '些', '哪', '幾', '几',
-            '以', '上', '下', '大', '小', '於', '于', '同', '位', '放', '射', '性', '質', '质'
+            '以', '上', '下', '大', '小', '於', '于', '同', '位', '放', '射', '性', '質', '质',
+            // "显示金和银": show gold and silver.
+            '示'
         )
 
         /**
@@ -867,7 +878,8 @@ class EntityResolver(
         fun buildAliases(
             tables: Map<String, Map<ElementKey, Triple<String, String, String>>>
         ): Map<String, List<ElementAlias>> {
-            val aliases = HashMap<String, MutableList<ElementAlias>>()
+            // In the order built: which of two equally long names is found first must not hang on a hash.
+            val aliases = LinkedHashMap<String, MutableList<ElementAlias>>()
 
             fun put(surface: String, alias: ElementAlias) {
                 if (surface.isBlank()) return

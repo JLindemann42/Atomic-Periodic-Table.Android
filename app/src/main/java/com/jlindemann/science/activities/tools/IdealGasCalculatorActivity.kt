@@ -176,7 +176,7 @@ class IdealGasCalculatorActivity : BaseActivity() {
                 saveFavorite(getCurrentCalculationString(), result)
                 loadFavorites()
             } else {
-                ToastUtil.showToast(this, "Please perform a valid calculation first.")
+                ToastUtil.showToast(this, getString(R.string.calculator_needs_result))
             }
         }
     }
@@ -462,7 +462,7 @@ class IdealGasCalculatorActivity : BaseActivity() {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Ideal Gas Calculation", calculation)
         clipboard.setPrimaryClip(clip)
-        ToastUtil.showToast(this, "Copied to clipboard")
+        ToastUtil.showToast(this, getString(R.string.copied_text))
     }
 
     override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {

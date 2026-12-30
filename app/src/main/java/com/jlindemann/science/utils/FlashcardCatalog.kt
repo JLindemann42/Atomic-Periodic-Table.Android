@@ -100,6 +100,31 @@ object FlashcardCatalog {
         ))
     )
 
+    /** XP for playing a game to the end, and again for getting everything right. */
+    const val COMPLETION_XP = 25
+    const val PERFECT_XP = 25
+
+    /** What a right answer gives in the games that look a value up. The same on every platform. */
+    fun baseXp(category: String): Int = when (category) {
+        "element_symbols", "element_names" -> 10
+        "element_classifications" -> 13
+        "discovered_by", "discovery_year" -> 15
+        "appearance", "atomic_number" -> 20
+        "electrical_type", "radioactive" -> 25
+        "atomic_mass", "density" -> 30
+        "electronegativity", "block" -> 35
+        "magnetic_type", "phase_stp" -> 40
+        "crystal_structure", "superconducting_point" -> 45
+        "neutron_cross_sectional", "specific_heat_capacity" -> 50
+        "mohs_hardness", "vickers_hardness", "brinell_hardness" -> 55
+        "element_boiling_kelvin", "element_boiling_celsius", "element_boiling_fahrenheit",
+        "element_melting_kelvin", "element_melting_celsius", "element_melting_fahrenheit" -> 60
+        "earth_crust", "earth_soils" -> 70
+        "nfpa_health", "nfpa_flammability", "nfpa_instability" -> 80
+        "nfpa_diamond" -> 85
+        else -> 20
+    }
+
     /** The categories someone at [level] can play, lives aside. */
     fun unlockedCategories(level: Int, hasProPlus: Boolean): List<CategorySpec> =
         levelBoxes.filter { level >= it.range.first }

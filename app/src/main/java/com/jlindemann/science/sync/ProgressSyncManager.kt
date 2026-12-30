@@ -5,6 +5,7 @@ import android.util.Log
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.jlindemann.science.model.Achievement
 import com.jlindemann.science.model.AchievementModel
 import com.jlindemann.science.model.Statistics
@@ -13,6 +14,8 @@ import com.jlindemann.science.preferences.NotesPreference
 import com.jlindemann.science.preferences.WindowsTierPreference
 import com.jlindemann.science.util.XpManager
 import com.jlindemann.science.utils.EntitlementManager
+import com.jlindemann.science.utils.ExamManager
+import com.jlindemann.science.utils.GameStats
 import com.jlindemann.science.utils.StreakManager
 
 /**
@@ -36,9 +39,12 @@ object ProgressSyncManager {
      * A missing document is [ProgressSnapshot.EMPTY] - a first sign-in has nothing yet, which is
      * the empty side of the merge rather than an error. Null means the read itself failed, and a
      * caller must not treat that as "the cloud is empty" and upload over it.
+     *
+     * From the server, never the offline cache: progress is added to what this returns, and what
+     * the cache remembers may be behind what another device has added since.
      */
     fun loadCloudProgress(uid: String, onLoaded: (ProgressSnapshot?) -> Unit) {
-        docRefForUid(uid).get()
+        docRefForUid(uid).get(Source.SERVER)
             .addOnSuccessListener { snap ->
                 onLoaded(
                     try {
@@ -106,7 +112,7 @@ object ProgressSyncManager {
     /**
      * Merge local and cloud progress, write the result back, then move local state forward.
      *
-     * The merge is monotonic, so running this twice is harmless and running it on every launch is
+     * The merge only adds what was earned since the last sync, so running this twice is harmless and running it on every launch is
      * safe.
      */
     fun mergeAndUploadLocalProgress(
@@ -125,10 +131,19 @@ object ProgressSyncManager {
             }
 
             try {
-                val merged = ProgressMerge.merge(local, cloud)
+                val synced = ProgressMerge.baseline(
+                    SyncBaseline.synced(context, uid), SyncBaseline.attempt(context, uid), cloud
+                )
+                val merged = ProgressMerge.merge(local, cloud, synced)
+                // An earlier write that did arrive is settled first, before this one takes its place.
+                if (synced != null) SyncBaseline.complete(context, uid, synced)
+                val after = SyncedCounters(merged.xp, merged.gamesCompleted)
+                SyncBaseline.begin(context, uid, SyncAttempt(SyncedCounters(local.xp, local.gamesCompleted), after))
 
                 saveProgressToCloud(uid, merged) { success, _ ->
                     if (success) {
+                        // First, so that an app closed between the two is behind and not counted twice.
+                        SyncBaseline.complete(context, uid, after)
                         applyLocally(context, local, merged)
                         onComplete?.invoke(true)
                     } else {
@@ -156,17 +171,11 @@ object ProgressSyncManager {
         StatisticsModel.getList(context, statistics)
         statistics.forEach { it.loadProgress(context) }
 
-        val streak = try {
-            StreakManager.getCurrentStreak(context)
+        val (streak, lastPlay) = try {
+            StreakManager.getStored(context)
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to read local streak", t)
-            0
-        }
-        val lastPlay = try {
-            StreakManager.getLastPlayDate(context)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to read local last play date", t)
-            null
+            0 to null
         }
 
         return ProgressSnapshot(
@@ -190,22 +199,33 @@ object ProgressSyncManager {
             study = com.jlindemann.science.study.StudyStore.deck(context).snapshot(),
             learn = com.jlindemann.science.learn.LearnProgress(context).snapshot(),
             gamesPlayed = com.jlindemann.science.utils.PlayedGames.snapshot(context),
+            gamesCompleted = GameStats.completed(context),
+            examScores = ExamManager.snapshot(context),
         )
     }
 
     /**
      * Move local state forward to the merged values.
      *
-     * Only ever forward. The merge already guarantees it, but writing it as an explicit comparison
-     * means a future change to either side cannot quietly start moving a counter backwards.
+     * Only ever forward, the streak aside. What was earned while the write was on its way is not in
+     * [merged], so it is kept on top and goes up with the next sync.
+     *
+     * @param local what this device had when the merge was made
      */
     private fun applyLocally(context: Context, local: ProgressSnapshot, merged: ProgressSnapshot) {
-        if (merged.xp > local.xp) {
-            try {
-                XpManager.setXp(context, merged.xp.toInt())
-            } catch (t: Throwable) {
-                Log.w(TAG, "Failed to update local XP", t)
-            }
+        try {
+            val since = (XpManager.getXp(context) - local.xp).coerceAtLeast(0)
+            XpManager.setXp(context, (merged.xp + since).toInt())
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to update local XP", t)
+        }
+
+        try {
+            val since = (GameStats.completed(context) - local.gamesCompleted).coerceAtLeast(0)
+            GameStats.setCompleted(context, merged.gamesCompleted + since)
+            ExamManager.mergeFrom(context, merged.examScores)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to update local games and exams", t)
         }
 
         val achievements = ArrayList<Achievement>()
@@ -229,7 +249,12 @@ object ProgressSyncManager {
         }
 
         try {
-            StreakManager.setCurrentStreakWithDate(context, merged.streak, merged.streakLastPlay)
+            // Against what is here now, since a game may have been finished meanwhile.
+            val (streakNow, lastPlayNow) = StreakManager.getStored(context)
+            val (streak, lastPlay) = ProgressMerge.mergeStreak(
+                streakNow, lastPlayNow, merged.streak, merged.streakLastPlay
+            )
+            StreakManager.setCurrentStreakWithDate(context, streak, lastPlay)
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to update local streak", t)
         }

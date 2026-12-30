@@ -10,16 +10,17 @@ data class ChatMessage(
     val isFromUser: Boolean = true,
     val timestamp: Long = System.currentTimeMillis(),
     /**
-     * Tappable actions offered alongside the message, as a JSON array from
+     * Tappable actions offered alongside the message, encoded by
      * `ChatActionCodec` — normally the sources an answer was drawn from.
      *
-     * A JSON string rather than a typed list so `@Parcelize` needs no custom writers, and
+     * A string rather than a typed list so `@Parcelize` needs no custom writers, and
      * trailing-and-defaulted so every existing positional constructor call still compiles.
-     * Not persisted: these are ephemeral UI affordances, and stored chats decode to null.
+     * Stored with the chat, in the form the website and the Windows app use, so an answer keeps its
+     * buttons on every platform.
      */
     val actions: String? = null,
     /**
-     * The visual card attached to this answer, encoded by
+     * The visual cards of this answer, each with its place in the text, encoded by
      * [com.jlindemann.science.ai.cards.ChatCardCodec].
      *
      * A string for the same reasons as [actions]: `@Parcelize` needs no custom writer, the field is
@@ -32,10 +33,10 @@ data class ChatMessage(
     val cards: String? = null,
     /**
      * A quiz step drawn as a card with tappable answers, from
-     * [com.jlindemann.science.ai.chat.RichReplyCodec]. Not persisted, like [actions]: a restored
-     * chat shows the text, which says the same.
+     * [com.jlindemann.science.ai.chat.RichReplyCodec]. Not stored, on any platform: a
+     * restored chat shows the text, which says the same.
      */
     val quiz: String? = null,
-    /** The element tile of an overview, from [com.jlindemann.science.ai.chat.RichReplyCodec]. */
+    /** The element tiles of an overview, or of several, from [com.jlindemann.science.ai.chat.RichReplyCodec]. */
     val tile: String? = null
 ) : Parcelable

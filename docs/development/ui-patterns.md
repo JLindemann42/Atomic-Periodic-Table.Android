@@ -157,14 +157,31 @@ keyboard-gap logic so the chat input tracks the keyboard.
 
 ## Large screens and orientation
 
-Only three layouts have `layout-sw600dp` tablet variants: `activity_tables`,
-`activity_tools` and `isotope_panel`. Everything else uses the phone layout at
-all sizes. There are no landscape-specific layouts;
-`LearningGamesActivity` declares `configChanges` for orientation so it handles
-rotation itself rather than being recreated.
+Screens adapt to the size of their window, not to the kind of device, so the
+same rules cover a tablet, an unfolded foldable, split screen and a phone on its
+side. The breakpoints are in `utils/WideScreen.kt`:
 
-This is a genuine gap rather than a decision — tablet layouts for the element
-detail page and the periodic table would be a worthwhile contribution.
+- From 600dp wide, `layout-w600dp/main_navigation.xml` puts a navigation rail at
+  the side in place of the bottom bar. Both have the id `bottom_nav`; use
+  `NavigationBarView`, which both are.
+- Lists take their layout manager from `WideScreen.listLayout`: one to three
+  columns of about 400dp.
+- `BaseActivity` centres the scrolling page of a screen at 840dp. Override
+  `pageScroll()` to return null where a screen needs the full width.
+- `HomeFragment` lays the periodic table out smaller where that makes all 18
+  columns fit.
+- Below 480dp of height the space above page titles goes: the defaults in
+  `values/dimens.xml` are for low windows, `values-h480dp` has the rest.
+- `BaseActivity.clearSides` keeps every screen clear of a camera cutout or
+  navigation buttons at the side.
+
+Three layouts also have older `layout-sw600dp` variants: `activity_tables`,
+`activity_tools` and `isotope_panel`.
+
+Activities are recreated when the window changes, so keep state in
+`onSaveInstanceState`. The exception is `LearningGamesActivity`, which declares
+`configChanges` so that a timed question goes on; it re-applies its sizes in
+`onConfigurationChanged`.
 
 ## Accessibility
 

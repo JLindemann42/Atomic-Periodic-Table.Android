@@ -3,6 +3,7 @@ package com.jlindemann.science.fragments
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -13,7 +14,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,7 +24,12 @@ import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
@@ -36,10 +41,13 @@ import com.jlindemann.science.activities.tools.LearningGamesActivity
 import com.jlindemann.science.animations.LearnMotion
 import com.jlindemann.science.learn.GuideLevel
 import com.jlindemann.science.learn.GuideProgress
+import com.jlindemann.science.learn.Journey
 import com.jlindemann.science.learn.LearnContent
 import com.jlindemann.science.learn.LearnEntry
 import com.jlindemann.science.learn.LearnProgress
 import com.jlindemann.science.learn.LearnStore
+import com.jlindemann.science.learn.LearnSubject
+import com.jlindemann.science.learn.LearnTints
 import com.jlindemann.science.learn.WordPressPosts
 import com.jlindemann.science.preferences.ProPlusVersion
 import com.jlindemann.science.study.StudyStore
@@ -47,15 +55,21 @@ import com.jlindemann.science.util.LivesManager
 import com.jlindemann.science.util.XpManager
 import com.jlindemann.science.utils.AnalyticsSource
 import com.jlindemann.science.utils.EntitlementManager
+import com.jlindemann.science.utils.BonusTrack
 import com.jlindemann.science.utils.FlashcardCatalog
+import com.jlindemann.science.utils.GameStats
 import com.jlindemann.science.utils.PlayedGames
+import com.jlindemann.science.sync.AutoSync
+import com.jlindemann.science.views.TileGrid
 import com.jlindemann.science.utils.StreakManager
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
 /**
- * The Learn tab: guides, articles and the flashcards, under one set of chips.
+ * The Learn tab: guides, articles and the flashcards, under one set of chips. Laid out as the website's
+ * Learn page and the Windows app's: a band with a tile per subject, and guides and articles as covers, as
+ * many beside each other as the width has room for ([TileGrid]).
  *
  * Practice is the whole of [FlashcardFragment], hosted as a child and rebuilt each time it is
  * selected, just as the bottom navigation rebuilds a tab. The rest are plain views in one scroll.
@@ -71,24 +85,14 @@ class LearnFragment : BaseFragment() {
 
     private enum class PostsState { LOADING, LOADED, FAILED }
 
-    /**
-     * @property wide whether its card takes the width of two
-     * @property onGuides whether it has a card on the Guides section, and not only under View all
-     */
-    private class Subject(
-        val key: String,
-        val nameRes: Int,
-        val iconRes: Int,
-        @AttrRes val card: Int,
-        @AttrRes val onCard: Int,
-        val wide: Boolean = false,
-        val onGuides: Boolean = true
-    )
+    /** A subject under its name: on Guides its [levels], and on All a row of what to read next of them. */
+    private class Shelf(val subject: LearnSubject, val levels: List<GuideLevel>) {
+        val guides: List<LearnEntry> get() = levels.flatMap { it.guides }
+    }
 
-    /** A page of its own over the section it was opened from, going back to [parent] and then to that section. */
-    private sealed class GuidesPage(val parent: GuidesPage? = null) {
-        object AllSubjects : GuidesPage()
-        class OfSubject(val key: String, parent: GuidesPage?) : GuidesPage(parent)
+    /** A page of its own over the section it was opened from. */
+    private sealed class GuidesPage {
+        class OfSubject(val key: String) : GuidesPage()
         class OfTopic(val name: String) : GuidesPage()
     }
 
@@ -102,6 +106,9 @@ class LearnFragment : BaseFragment() {
     private var guidesPage: GuidesPage? = null
     private var breakdownOpen = false
 
+    /** Whether the band on All has every subject, rather than the one to go on with and a few more. */
+    private var subjectsOpen = false
+
     private val pageBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             // This was added after MainActivity's callback, so it comes first and has to step aside.
@@ -110,7 +117,7 @@ class LearnFragment : BaseFragment() {
     }
 
     /** What is on its way out, until [requested] replaces it. */
-    private var leaving: View? = null
+    private var leaving: List<View> = emptyList()
 
     /** A section is replacing another, which brings in all it needs without [applyVisibleSection]'s help. */
     private var switching = false
@@ -127,7 +134,7 @@ class LearnFragment : BaseFragment() {
         content = LearnStore.content(requireContext())
         progress = LearnProgress(requireContext())
         entrancePending = true
-        leaving = null
+        leaving = emptyList()
 
         setupSearch(view)
         setupAllSection(view)
@@ -136,10 +143,9 @@ class LearnFragment : BaseFragment() {
 
         savedInstanceState?.getString(KEY_SECTION)?.let { section = Section.valueOf(it) }
         breakdownOpen = savedInstanceState?.getBoolean(KEY_BREAKDOWN) == true
-        val allSubjects = GuidesPage.AllSubjects.takeIf { savedInstanceState?.getBoolean(KEY_ALL_SUBJECTS) == true }
-        guidesPage = savedInstanceState?.getString(KEY_SUBJECT)?.let { GuidesPage.OfSubject(it, allSubjects) }
+        subjectsOpen = savedInstanceState?.getBoolean(KEY_SUBJECTS) == true
+        guidesPage = savedInstanceState?.getString(KEY_SUBJECT)?.let { GuidesPage.OfSubject(it) }
             ?: savedInstanceState?.getString(KEY_TOPIC)?.let { GuidesPage.OfTopic(it) }
-            ?: allSubjects
         requested = section
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, pageBack)
         view.findViewById<ChipGroup>(R.id.chipGroup).apply {
@@ -157,25 +163,37 @@ class LearnFragment : BaseFragment() {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_SECTION, requested.name)
         outState.putBoolean(KEY_BREAKDOWN, breakdownOpen)
+        outState.putBoolean(KEY_SUBJECTS, subjectsOpen)
         if (requested != section) return
-        val page = guidesPage
-        outState.putBoolean(KEY_ALL_SUBJECTS, page === GuidesPage.AllSubjects || page?.parent === GuidesPage.AllSubjects)
-        when (page) {
+        when (val page = guidesPage) {
             is GuidesPage.OfSubject -> outState.putString(KEY_SUBJECT, page.key)
             is GuidesPage.OfTopic -> outState.putString(KEY_TOPIC, page.name)
-            GuidesPage.AllSubjects, null -> Unit
+            null -> Unit
         }
+    }
+
+    /** What was played or read on another platform, once a sync has brought it. */
+    private val showSynced: () -> Unit = { view?.let { bindProgress(it) } }
+
+    override fun onPause() {
+        super.onPause()
+        AutoSync.removeListener(showSynced)
+    }
+
+    private fun bindProgress(root: View) {
+        bindStreak(root)
+        bindToday(root)
+        bindFlashcardSummary(root)
+        bindContinueCard(root)
+        // Again on every return, for the read marks.
+        bindLists(root)
     }
 
     override fun onResume() {
         super.onResume()
+        AutoSync.addListener(showSynced)
         view?.let {
-            bindStreak(it)
-            bindToday(it)
-            bindFlashcardSummary(it)
-            bindContinueCard(it)
-            // Again on every return, for the read marks.
-            bindLists(it)
+            bindProgress(it)
             // Here rather than on creation, since only now is there anything to bring in.
             if (entrancePending) {
                 entrancePending = false
@@ -215,7 +233,6 @@ class LearnFragment : BaseFragment() {
 
     private fun visibleSectionId(root: View): Int = when {
         root.findViewById<EditText>(R.id.searchBar).text.isNotBlank() -> R.id.section_results
-        guidesPage === GuidesPage.AllSubjects -> R.id.section_subjects
         guidesPage != null -> R.id.section_levels
         section == Section.GUIDES -> R.id.section_guides
         section == Section.ARTICLES -> R.id.section_articles
@@ -251,16 +268,192 @@ class LearnFragment : BaseFragment() {
 
     private fun bindLists(root: View) {
         bindTopics(root)
-        fillEntries(root.findViewById(R.id.popular_list), content.guides)
-        fillEntries(root.findViewById(R.id.articles_list), content.articles)
-        fillEntries(root.findViewById(R.id.learn_new_articles), content.articles.take(NEW_ARTICLES))
-        root.findViewById<View>(R.id.new_articles_group).visibility = visibleIf(content.articles.isNotEmpty())
-        root.findViewById<View>(R.id.textView3).visibility = visibleIf(content.guides.isNotEmpty())
-        bindSubjects(root)
+        bindShelves(root)
+        fillCovers(root.findViewById(R.id.articles_list), content.articles)
+        bindNews(root)
         bindLevelsPage(root)
         bindGuideProgress(root)
         bindStatus(root)
         applyVisibleSection(root)
+    }
+
+    /** The bands and the covers of All and Guides. Those of Guides, a row for each subject, only while it is the section. */
+    private fun bindShelves(root: View) {
+        bindAllBand(root.findViewById(R.id.band_all))
+        val shelves = SUBJECTS.map { Shelf(it, content.guidesByLevel(it.key)) }
+        // One subject at a time: the next one takes its place once it is read. The others are a tile away in the band.
+        val current = currentSubject()
+        fillShelves(root.findViewById(R.id.learn_shelves), shelves.filter { it.subject.key == current }, byLevel = false)
+        if (section != Section.GUIDES) return
+        bindBand(root.findViewById(R.id.band_guides), EVERY_TILE, current = EVERYTHING)
+        fillShelves(root.findViewById(R.id.guide_shelves), shelves, byLevel = true)
+    }
+
+    private fun currentSubject(): String? = content.currentSubject(SUBJECTS.map { it.key }, progress.snapshot())
+
+    /** What to read next of [subject], [count] at most, starting with what is not read yet. */
+    private fun shelf(subject: String, count: Int): List<LearnEntry> = content.shelf(subject, count) { progress.isFinished(it.id) }
+
+    /**
+     * The band on All, under its headline: the subject to go on with, two wide, and four more. The rest, and
+     * [EVERYTHING], once they are asked for.
+     */
+    private fun bindAllBand(band: View) {
+        val next = currentSubject()
+        val order = content.bandOrder(SUBJECTS.map { it.key }, next)
+        // Nothing is left to go on with once every guide is read.
+        val label = next?.let {
+            val opened = progress.snapshot()
+            val started = content.guides.any { guide -> guide.subject == it && guide.id in opened }
+            if (started) R.string.continue_learning else R.string.learn_band_next
+        }
+        bindBand(band, if (subjectsOpen) order + EVERYTHING else order.take(BAND_SIZE), current = null, label = label)
+        band.findViewById<TextView>(R.id.band_title).apply {
+            visibility = View.VISIBLE
+            setText(HEADLINES.getValue(content.guideProgress(progress::percent).journey))
+        }
+        band.findViewById<TextView>(R.id.band_toggle).apply {
+            visibility = View.VISIBLE
+            setText(if (subjectsOpen) R.string.learn_show_fewer_subjects else R.string.learn_show_all_subjects)
+        }
+    }
+
+    private fun toggleSubjects(root: View) {
+        TransitionManager.beginDelayedTransition(root.findViewById(R.id.section_all), LearnMotion.layoutChange())
+        subjectsOpen = !subjectsOpen
+        bindAllBand(root.findViewById(R.id.band_all))
+    }
+
+    /**
+     * Tiles stay in place from one call to the next, just as [fill] keeps its entries.
+     *
+     * @param keys the tiles, each a subject or [EVERYTHING]
+     * @param current the one shown, or null where none of them is
+     * @param label what the first tile has over its name
+     */
+    private fun bindBand(band: View, keys: List<String>, current: String?, label: Int? = null) {
+        band.visibility = visibleIf(content.guides.isNotEmpty())
+        band.backgroundTintList = ColorStateList.valueOf(LearnTints.band(band))
+        band.findViewById<View>(R.id.band_title).visibility = View.GONE
+        val tiles = band.findViewById<TileGrid>(R.id.band_tiles)
+        tiles.columns = if (EVERYTHING in keys) TileGrid.Columns.EVERY_TILE else TileGrid.Columns.TILES
+        val existing = tiles.children.associateBy { it.tag as String }
+        val changed = existing.keys.toList() != keys
+        if (changed) tiles.removeAllViews()
+        val inflater = LayoutInflater.from(tiles.context)
+        keys.forEachIndexed { index, key ->
+            val tile = existing[key] ?: inflater.inflate(R.layout.item_learn_band_tile, tiles, false).also {
+                it.tag = key
+                it.setOnClickListener { openTile(key) }
+                LearnMotion.pressable(it)
+            }
+            bindTile(tile as MaterialCardView, key, key == current)
+            val first = label.takeIf { index == 0 }
+            tile.findViewById<TextView>(R.id.tile_label).apply {
+                visibility = visibleIf(first != null)
+                first?.let(::setText)
+            }
+            tile.findViewById<TextView>(R.id.tile_name)
+                .setTextSize(TypedValue.COMPLEX_UNIT_SP, if (first != null) NEXT_TILE_SP else TILE_SP)
+            if (changed) tiles.addView(tile)
+        }
+    }
+
+    private fun bindTile(tile: MaterialCardView, key: String, current: Boolean) {
+        val subject = SUBJECTS.firstOrNull { it.key == key }
+        val part = if (subject == null) content.guideProgress(progress::percent) else content.subjectProgress(key, progress::percent)
+        // The one shown swaps its colours round, as the website marks it.
+        val fill = MaterialColors.getColor(tile, if (current) R.attr.colorOnPrimaryContainer else R.attr.colorSurface)
+        val text = MaterialColors.getColor(tile, if (current) R.attr.colorPrimaryContainer else R.attr.colorOnSurface)
+        tile.setCardBackgroundColor(fill)
+        tile.isEnabled = part.total > 0
+        tile.alpha = if (part.total > 0) 1f else DISABLED_ALPHA
+        tile.isSelected = current
+        tile.findViewById<TextView>(R.id.tile_name).apply {
+            setText(subject?.nameRes ?: R.string.learn_everything)
+            setTextColor(text)
+        }
+        tile.findViewById<TextView>(R.id.tile_count).apply {
+            this.text = resources.getQuantityString(R.plurals.learn_guide_count, part.total, part.total)
+            setTextColor(text)
+        }
+        tile.findViewById<LinearProgressIndicator>(R.id.tile_progress).apply {
+            visibility = visibleIf(part.percent > 0)
+            setIndicatorColor(if (current) text else MaterialColors.getColor(tile, R.attr.colorPrimary))
+            trackColor = MaterialColors.compositeARGBWithAlpha(text, TRACK_ALPHA)
+            setProgressCompat(part.percent, false)
+        }
+    }
+
+    /** Everything leads to Guides, and a subject to its page. */
+    private fun openTile(key: String) {
+        val shown = (guidesPage as? GuidesPage.OfSubject)?.key
+        when {
+            key != EVERYTHING -> if (key != shown) showGuidesPage(GuidesPage.OfSubject(key))
+            section != Section.GUIDES -> select(Section.GUIDES)
+            guidesPage != null -> showGuidesPage(null, side = -1)
+        }
+    }
+
+    /**
+     * Shelves stay in place from one call to the next, just as [fill] keeps its entries.
+     *
+     * @param byLevel only guides of the level to go on with, under its name, rather than what is next of them all
+     */
+    private fun fillShelves(container: LinearLayout, shelves: List<Shelf>, byLevel: Boolean) {
+        val shown = shelves.filter { it.levels.isNotEmpty() }
+        val existing = container.children.associateBy { it.tag as String }
+        val changed = existing.keys.toList() != shown.map { it.subject.key }
+        if (changed) container.removeAllViews()
+        val inflater = LayoutInflater.from(container.context)
+        for (shelf in shown) {
+            val name = getString(shelf.subject.nameRes)
+            val view = existing[shelf.subject.key] ?: inflater.inflate(R.layout.item_learn_shelf, container, false).also {
+                it.tag = shelf.subject.key
+                it.findViewById<TextView>(R.id.shelf_title).text = name
+                it.findViewById<MaterialButton>(R.id.shelf_see_all).apply {
+                    contentDescription = seeAllLabel(name)
+                    setOnClickListener { showGuidesPage(GuidesPage.OfSubject(shelf.subject.key)) }
+                }
+            }
+            view.findViewById<TextView>(R.id.shelf_read).text = readCount(shelf.guides)
+            val level = if (byLevel) content.currentLevel(shelf.subject.key) { progress.isFinished(it.id) } else null
+            // "More guides" means nothing when they are the only ones.
+            view.findViewById<View>(R.id.shelf_level).visibility =
+                visibleIf(level != null && (level.level != null || shelf.levels.size > 1))
+            if (level != null) {
+                view.findViewById<TextView>(R.id.shelf_level_title).setText(LEVEL_NAMES.getValue(level.level))
+                view.findViewById<TextView>(R.id.shelf_level_read).apply {
+                    // A single level has read as many as its subject, which says so already.
+                    visibility = visibleIf(shelf.levels.size > 1)
+                    text = readCount(level.guides)
+                }
+            }
+            fillCovers(
+                view.findViewById(R.id.shelf_covers),
+                level?.guides?.take(SHELF_SIZE) ?: shelf(shelf.subject.key, SHELF_SIZE)
+            )
+            if (changed) container.addView(view)
+        }
+    }
+
+    private fun seeAllLabel(name: String): String = "${getString(R.string.learn_see_all)}, $name"
+
+    private fun readCount(guides: List<LearnEntry>): String =
+        getString(R.string.learn_level_read, guides.count { progress.isFinished(it.id) }, guides.size)
+
+    /** The newest articles as the homepage lists its news: the day, the title and how long it takes. */
+    private fun bindNews(root: View) {
+        root.findViewById<View>(R.id.new_articles_group).apply {
+            visibility = visibleIf(content.articles.isNotEmpty())
+            backgroundTintList = ColorStateList.valueOf(LearnTints.news(this))
+        }
+        fill(root.findViewById(R.id.learn_new_articles), content.articles.take(NEW_ARTICLES), R.layout.item_learn_news_row) { row, article, _ ->
+            row.findViewById<TextView>(R.id.news_day).text = dayOf(article) ?: kindLabel(article)
+            row.findViewById<TextView>(R.id.news_minutes).text = getString(R.string.learn_min_read, article.minutes)
+            row.findViewById<TextView>(R.id.entry_title).text = article.title
+            row.setOnClickListener { open(article, it) }
+        }
     }
 
     /** One line of the breakdown. @param onClick where it leads, if anywhere */
@@ -286,6 +479,8 @@ class LearnFragment : BaseFragment() {
             else -> resources.getQuantityString(R.plurals.learn_guides_left, left, left)
         }
         root.findViewById<View>(R.id.guide_progress_breakdown).visibility = visibleIf(breakdownOpen)
+        // Beside each other, the flashcards keep their own height while the breakdown is open.
+        root.findViewById<TileGrid>(R.id.learn_dash).stretch = !breakdownOpen
         root.findViewById<TextView>(R.id.guide_progress_toggle)
             .setText(if (breakdownOpen) R.string.learn_hide_breakdown else R.string.learn_show_breakdown)
         bindBreakdown(root)
@@ -295,7 +490,7 @@ class LearnFragment : BaseFragment() {
         val subjects = SUBJECTS.mapNotNull { subject ->
             content.subjectProgress(subject.key, progress::percent).takeIf { it.total > 0 }?.let {
                 ProgressRow(subject.key, getString(subject.nameRes), it) {
-                    showGuidesPage(GuidesPage.OfSubject(subject.key, parent = null))
+                    showGuidesPage(GuidesPage.OfSubject(subject.key))
                 }
             }
         }
@@ -312,7 +507,7 @@ class LearnFragment : BaseFragment() {
         fillProgressRows(root.findViewById(R.id.guide_progress_levels), if (showLevels) levels else emptyList())
     }
 
-    /** Rows stay in place from one call to the next, just as [fillEntries] keeps its rows. */
+    /** Rows stay in place from one call to the next, just as [fill] keeps its entries. */
     private fun fillProgressRows(container: LinearLayout, rows: List<ProgressRow>) {
         val existing = container.children.associateBy { it.tag as String }
         val changed = existing.keys.toList() != rows.map { it.key }
@@ -351,79 +546,32 @@ class LearnFragment : BaseFragment() {
         }
     }
 
-    /** Introduction has done its job once its guides are read, and moves out of the way to View all. */
-    private fun bindSubjects(root: View) {
-        val introductionDone = content.isSubjectFinished(LearnEntry.INTRODUCTION) { progress.isFinished(it.id) }
-        fillSubjects(
-            root.findViewById(R.id.subject_grid),
-            SUBJECTS.filter { it.onGuides && !(it.key == LearnEntry.INTRODUCTION && introductionDone) },
-            parent = null
-        )
-        fillSubjects(root.findViewById(R.id.all_subjects_grid), SUBJECTS, parent = GuidesPage.AllSubjects)
-    }
-
-    /** Cards stay in place from one call to the next, just as [fillEntries] keeps its rows. */
-    private fun fillSubjects(grid: GridLayout, subjects: List<Subject>, parent: GuidesPage?) {
-        val existing = grid.children.associateBy { it.tag as String }
-        val changed = existing.keys.toList() != subjects.map { it.key }
-        if (changed) {
-            TransitionManager.beginDelayedTransition(grid, LearnMotion.layoutChange())
-            grid.removeAllViews()
-        }
-        val inflater = LayoutInflater.from(grid.context)
-        for (subject in subjects) {
-            val card = existing[subject.key] ?: subjectCard(inflater, grid, subject, parent)
-            val count = content.guideCount(subject.key)
-            card.findViewById<TextView>(R.id.subject_guide_count).text =
-                resources.getQuantityString(R.plurals.learn_guide_count, count, count)
-            if (changed) grid.addView(card)
-        }
-    }
-
-    private fun subjectCard(inflater: LayoutInflater, grid: GridLayout, subject: Subject, parent: GuidesPage?): View {
-        val card = inflater.inflate(R.layout.item_learn_subject, grid, false) as MaterialCardView
-        card.tag = subject.key
-        card.setCardBackgroundColor(MaterialColors.getColor(card, subject.card))
-        val onCard = MaterialColors.getColor(card, subject.onCard)
-        card.findViewById<ImageView>(R.id.subject_icon).apply {
-            setImageResource(subject.iconRes)
-            imageTintList = ColorStateList.valueOf(onCard)
-        }
-        card.findViewById<TextView>(R.id.subject_name).apply {
-            setText(subject.nameRes)
-            setTextColor(onCard)
-        }
-        card.findViewById<TextView>(R.id.subject_guide_count).setTextColor(onCard)
-        if (subject.wide) {
-            (card.layoutParams as GridLayout.LayoutParams).columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 2, 1f)
-        }
-        card.setOnClickListener { showGuidesPage(GuidesPage.OfSubject(subject.key, parent)) }
-        LearnMotion.pressable(card)
-        return card
-    }
-
-    /** What the page lists by level. The page of all subjects has no such thing. */
+    /** What the page lists by level. */
     private fun groupsOf(page: GuidesPage): List<GuideLevel> = when (page) {
         is GuidesPage.OfSubject -> content.guidesByLevel(page.key)
         is GuidesPage.OfTopic -> content.topicGuidesByLevel(page.name)
-        GuidesPage.AllSubjects -> emptyList()
     }
 
-    /** Levels and rows stay in place from one call to the next, just as [fillEntries] keeps its rows. */
     private fun bindLevelsPage(root: View) {
         val page = guidesPage ?: return
-        if (page === GuidesPage.AllSubjects) return
+        bindBand(root.findViewById(R.id.band_levels), EVERY_TILE, current = (page as? GuidesPage.OfSubject)?.key)
         val groups = groupsOf(page)
         val total = groups.sumOf { it.guides.size }
         root.findViewById<TextView>(R.id.levels_title).text = when (page) {
             is GuidesPage.OfSubject -> SUBJECTS.firstOrNull { it.key == page.key }?.let { getString(it.nameRes) }
             is GuidesPage.OfTopic -> page.name
-            GuidesPage.AllSubjects -> null
         }
         root.findViewById<TextView>(R.id.levels_count).text =
             resources.getQuantityString(R.plurals.learn_guide_count, total, total)
 
-        val levels = root.findViewById<LinearLayout>(R.id.levels_list)
+        fillLevels(root.findViewById(R.id.levels_list), groups)
+    }
+
+    /**
+     * Guides by level, each level under its name. Levels stay in place from one call to the next, just as [fill]
+     * keeps its entries.
+     */
+    private fun fillLevels(levels: LinearLayout, groups: List<GuideLevel>) {
         val existing = levels.children.associateBy { it.tag as String }
         val changed = existing.keys.toList() != groups.map { it.level.orEmpty() }
         if (changed) levels.removeAllViews()
@@ -434,16 +582,14 @@ class LearnFragment : BaseFragment() {
             // "More guides" means nothing when they are the only ones.
             view.findViewById<View>(R.id.level_header).visibility = visibleIf(group.level != null || groups.size > 1)
             view.findViewById<TextView>(R.id.level_title).setText(LEVEL_NAMES.getValue(group.level))
-            view.findViewById<TextView>(R.id.level_read).text = getString(
-                R.string.learn_level_read, group.guides.count { progress.isFinished(it.id) }, group.guides.size
-            )
-            fillEntries(view.findViewById(R.id.level_entries), group.guides)
+            view.findViewById<TextView>(R.id.level_read).text = readCount(group.guides)
+            fillCovers(view.findViewById(R.id.level_entries), group.guides)
             if (changed) levels.addView(view)
         }
     }
 
     private fun bindTopics(root: View) {
-        val topics = root.findViewById<LinearLayout>(R.id.learn_topics)
+        val topics = root.findViewById<ChipGroup>(R.id.learn_topics)
         root.findViewById<View>(R.id.topics_group).visibility = visibleIf(content.topics.isNotEmpty())
         val shown = content.topics.take(MAX_TOPICS)
         if (topics.tag == shown) return
@@ -500,8 +646,8 @@ class LearnFragment : BaseFragment() {
         val root = view ?: return
         requested = target
         root.findViewById<ChipGroup>(R.id.chipGroup).check(target.chipId)
-        leaving?.let(LearnMotion::settle)
-        leaving = null
+        leaving.forEach(LearnMotion::settle)
+        leaving = emptyList()
 
         if (!animated || target == section) {
             showSection(root, target, practiceSource)
@@ -511,37 +657,57 @@ class LearnFragment : BaseFragment() {
         // The search box goes along when the section it is in does, but stays through the others.
         val wholePage = target == Section.PRACTICE || section == Section.PRACTICE
         val side = if (target.ordinal > section.ordinal) 1 else -1
-        swap(root, side, wholePage) { showSection(root, target, practiceSource) }
+        // From a subject's page to Everything, still among the guides.
+        val fade = guidesPage != null && target == Section.GUIDES
+        swap(root, if (fade) 0 else side, wholePage) { showSection(root, target, practiceSource) }
     }
 
-    /** Slide what is showing out away from [side], make the [change], and slide in what it left showing. */
+    /**
+     * Slide what is showing out away from [side], make the [change], and slide in what it left showing.
+     *
+     * With a [side] of 0 it only fades, and the band of subjects stays where it is while it can be seen: what was
+     * tapped in it then changes what is below.
+     */
     private fun swap(root: View, side: Int, wholePage: Boolean, change: () -> Unit) {
         val shift = side * dp(TAB_SHIFT_DP)
-        val outgoing = sectionView(root, wholePage)
+        val keepBand = side == 0 && root.findViewById<View>(R.id.learn_scroll).scrollY == 0
+        val outgoing = movingViews(root, wholePage, keepBand)
         leaving = outgoing
-        LearnMotion.leave(outgoing, -shift) {
+        val afterwards = {
             // This view may have been replaced while the last moments of it played out.
             if (view === root) {
-                leaving = null
+                leaving = emptyList()
                 change()
-                LearnMotion.settle(outgoing)
-                LearnMotion.enter(sectionView(root, wholePage), dx = shift, duration = LearnMotion.QUICK_ENTER_MS)
+                outgoing.forEach(LearnMotion::settle)
+                for (incoming in movingViews(root, wholePage, keepBand)) {
+                    LearnMotion.enter(incoming, dx = shift, duration = LearnMotion.QUICK_ENTER_MS)
+                }
                 sweepProgress(root)
             }
         }
+        // They end together, so the last one stands for them all.
+        outgoing.forEach { LearnMotion.leave(it, -shift, if (it === outgoing.last()) afterwards else ({})) }
     }
 
-    private fun leaveGuidesPage() = showGuidesPage(guidesPage?.parent, side = -1)
+    private fun movingViews(root: View, wholePage: Boolean, keepBand: Boolean): List<View> {
+        val view = sectionView(root, wholePage)
+        if (!keepBand || view !is ViewGroup) return listOf(view)
+        return view.children.filter { it.visibility == View.VISIBLE && it.id !in BANDS }.toList().ifEmpty { listOf(view) }
+    }
+
+    private fun leaveGuidesPage() = showGuidesPage(null, side = -1)
 
     /**
-     * Change to [page], or to the section underneath when it is null.
+     * Change to [page], or to the section underneath when it is null. Among the guides, from one subject to another
+     * or to all of them, it fades; from All or back to it, it slides.
      *
      * @param side 1 when moving further in, -1 when coming back
      */
     private fun showGuidesPage(page: GuidesPage?, side: Int = 1) {
         val root = view ?: return
-        leaving?.let(LearnMotion::settle)
-        swap(root, side, wholePage = false) {
+        leaving.forEach(LearnMotion::settle)
+        val fade = section == Section.GUIDES || (guidesPage != null && page != null)
+        swap(root, if (fade) 0 else side, wholePage = false) {
             switching = true
             dismissSearch(root)
             switching = false
@@ -579,6 +745,8 @@ class LearnFragment : BaseFragment() {
         // A finished game is counted after this tab resumes, while its results are on Practice.
         if (target == Section.ALL) bindFlashcardSummary(root)
 
+        if (target == Section.GUIDES) bindShelves(root)
+
         applyVisibleSection(root)
         root.findViewById<View>(R.id.learn_scroll).scrollTo(0, 0)
     }
@@ -615,9 +783,7 @@ class LearnFragment : BaseFragment() {
         val page = guidesPage
         root.findViewById<View>(R.id.section_all).visibility = visibleIf(section == Section.ALL && page == null && !hasQuery)
         root.findViewById<View>(R.id.section_guides).visibility = visibleIf(section == Section.GUIDES && page == null && !hasQuery)
-        root.findViewById<View>(R.id.section_levels).visibility =
-            visibleIf(page != null && page !== GuidesPage.AllSubjects && !hasQuery)
-        root.findViewById<View>(R.id.section_subjects).visibility = visibleIf(page === GuidesPage.AllSubjects && !hasQuery)
+        root.findViewById<View>(R.id.section_levels).visibility = visibleIf(page != null && !hasQuery)
         pageBack.isEnabled = page != null
         root.findViewById<View>(R.id.section_articles).visibility = visibleIf(section == Section.ARTICLES && !hasQuery)
         resultsSection.visibility = visibleIf(hasQuery)
@@ -625,7 +791,7 @@ class LearnFragment : BaseFragment() {
 
         if (hasQuery) {
             val results = content.search(query)
-            fillEntries(root.findViewById(R.id.results_list), results)
+            fill(root.findViewById(R.id.results_list), results, R.layout.item_learn_entry, ::bindEntry)
             root.findViewById<View>(R.id.results_empty).visibility = visibleIf(results.isEmpty())
         }
         if (hasQuery != wasSearching && !switching) animateSection(root, dy = dp(ENTER_SHIFT_DP))
@@ -649,10 +815,17 @@ class LearnFragment : BaseFragment() {
             LearnMotion.spin(root.findViewById(R.id.tile_shuffle_icon))
             startRandomGame()
         }
-        root.findViewById<View>(R.id.topics_see_all).setOnClickListener { select(Section.GUIDES) }
-        root.findViewById<View>(R.id.articles_see_all).setOnClickListener { select(Section.ARTICLES) }
+        root.findViewById<View>(R.id.topics_see_all).apply {
+            contentDescription = seeAllLabel(getString(R.string.learn_topics))
+            setOnClickListener { select(Section.GUIDES) }
+        }
+        root.findViewById<View>(R.id.articles_see_all).apply {
+            contentDescription = seeAllLabel(getString(R.string.learn_new_articles))
+            setOnClickListener { select(Section.ARTICLES) }
+        }
         root.findViewById<View>(R.id.today_review_btn).setOnClickListener { getMainActivity()?.startStudyReview() }
         root.findViewById<View>(R.id.guide_progress_toggle).setOnClickListener { toggleBreakdown(root) }
+        root.findViewById<View>(R.id.band_all).findViewById<View>(R.id.band_toggle).setOnClickListener { toggleSubjects(root) }
         for (id in PRESSABLE_VIEWS) LearnMotion.pressable(root.findViewById(id))
     }
 
@@ -686,14 +859,12 @@ class LearnFragment : BaseFragment() {
         }
         startActivity(
             Intent(context, LearningGamesActivity::class.java)
-                .putExtra("difficulty", HUB_DIFFICULTY)
+                .putExtra("difficulty", GameStats.difficulty(context))
                 .putExtra("category", category)
         )
     }
 
     private fun setupSubjects(root: View) {
-        root.findViewById<View>(R.id.subjects_view_all).setOnClickListener { showGuidesPage(GuidesPage.AllSubjects) }
-        root.findViewById<View>(R.id.subjects_back).setOnClickListener { leaveGuidesPage() }
         root.findViewById<View>(R.id.levels_back).setOnClickListener { leaveGuidesPage() }
         // The chip of the section underneath is already checked, so tapping it changes nothing by itself.
         for (underneath in listOf(Section.ALL, Section.GUIDES)) {
@@ -704,11 +875,13 @@ class LearnFragment : BaseFragment() {
     }
 
     /**
-     * Rows stay in place from one call to the next, and this runs on every return to the tab, so that
+     * Entries stay in place from one call to the next, and this runs on every return to the tab, so that
      * a refresh neither restarts an animation nor rebuilds what has not changed. Only a change to which
      * posts are listed moves anything.
+     *
+     * @param layout one entry, which [bind] fills in, told whether it is new here
      */
-    private fun fillEntries(container: LinearLayout, entries: List<LearnEntry>) {
+    private fun fill(container: ViewGroup, entries: List<LearnEntry>, layout: Int, bind: (View, LearnEntry, Boolean) -> Unit) {
         val existing = container.children.associateBy { it.tag as String }
         val changed = existing.keys.toList() != entries.map { it.id }
         if (changed) {
@@ -718,48 +891,109 @@ class LearnFragment : BaseFragment() {
         val inflater = LayoutInflater.from(container.context)
         for (entry in entries) {
             val kept = existing[entry.id]
-            val row = kept ?: inflater.inflate(R.layout.item_learn_entry, container, false).also {
+            val view = kept ?: inflater.inflate(layout, container, false).also {
                 it.tag = entry.id
                 LearnMotion.pressable(it)
             }
-            bindEntry(row, entry, isNew = kept == null)
-            if (changed) container.addView(row)
+            bind(view, entry, kept == null)
+            if (changed) container.addView(view)
         }
     }
 
-    private fun bindEntry(row: View, entry: LearnEntry, isNew: Boolean) {
-        row.findViewById<TextView>(R.id.entry_title).text = entry.title
-        val label = entry.published?.takeUnless { entry.isGuide }
-            ?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) }
-            ?: kindLabel(entry)
-        row.findViewById<TextView>(R.id.entry_meta).text = getString(R.string.learn_entry_meta, label, entry.minutes)
-        row.findViewById<TextView>(R.id.entry_tile).apply {
-            // Not under an image: it would show through a transparent one.
-            text = if (entry.imageUrl == null) entry.tile else ""
-            val (tile, onTile) = subjectColors(entry.subject)
-            tint(this, tile, onTile)
+    private fun fillCovers(grid: TileGrid, entries: List<LearnEntry>) = fill(grid, entries, R.layout.item_learn_cover, ::bindCover)
+
+    /** The header image large and whole; without one, or when it does not load, the title is the cover. */
+    private fun bindCover(cover: View, entry: LearnEntry, isNew: Boolean) {
+        cover.findViewById<TextView>(R.id.entry_title).text = entry.title
+        cover.findViewById<TextView>(R.id.entry_meta).text = metaOf(entry)
+
+        val (tone, onTone) = subjectColors(entry.subject)
+        cover.findViewById<View>(R.id.cover_frame).backgroundTintList = ColorStateList.valueOf(
+            if (entry.isGuide) MaterialColors.getColor(cover, tone) else LearnTints.news(cover)
+        )
+        val title = cover.findViewById<TextView>(R.id.cover_title).apply {
+            text = entry.title
+            setTextColor(MaterialColors.getColor(cover, if (entry.isGuide) onTone else R.attr.colorOnSurface))
+            visibility = visibleIf(entry.imageUrl == null)
         }
-        // The header image whole, in a 4:3 thumbnail (the shape the homepage's featured images have) rather
-        // than a square that cut it off, as on the website; the tile stays square.
-        row.findViewById<View>(R.id.entry_tile_box).updateLayoutParams<ViewGroup.LayoutParams> {
-            val density = resources.displayMetrics.density
-            width = ((if (entry.imageUrl != null) THUMBNAIL_BOX_WIDTH_DP else TILE_DP) * density).toInt()
-            height = ((if (entry.imageUrl != null) THUMBNAIL_BOX_HEIGHT_DP else TILE_DP) * density).toInt()
-        }
-        row.findViewById<ImageView>(R.id.entry_image).apply {
+        cover.findViewById<ImageView>(R.id.cover_image).apply {
             visibility = visibleIf(entry.imageUrl != null)
             entry.imageUrl?.let { url ->
                 Glide.with(this@LearnFragment)
-                    .load(WordPressPosts.thumbnail(url, THUMBNAIL_WIDTH))
+                    .load(WordPressPosts.thumbnail(url, COVER_WIDTH))
                     .transition(DrawableTransitionOptions.withCrossFade())
+                    .listener(object : RequestListener<Drawable> {
+                        override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {
+                            title.visibility = View.VISIBLE
+                            return false
+                        }
+
+                        override fun onResourceReady(
+                            resource: Drawable, model: Any, target: Target<Drawable>?, dataSource: DataSource, isFirstResource: Boolean
+                        ): Boolean {
+                            title.visibility = View.GONE
+                            return false
+                        }
+                    })
                     .into(this)
             }
         }
-        val done = row.findViewById<View>(R.id.entry_done)
+        // Part read: how far, as on the website.
+        val percent = progress.percent(entry)
+        cover.findViewById<LinearProgressIndicator>(R.id.entry_progress).apply {
+            visibility = visibleIf(percent in 1..99)
+            setProgressCompat(percent, false)
+        }
+        bindDone(cover, entry, isNew)
+        cover.setOnClickListener { open(entry, it) }
+    }
+
+    /** An entry as a row, which the search finds. */
+    private fun bindEntry(row: View, entry: LearnEntry, isNew: Boolean) {
+        row.findViewById<TextView>(R.id.entry_title).text = entry.title
+        row.findViewById<TextView>(R.id.entry_meta).text = metaOf(entry)
+        bindThumbnail(row.findViewById(R.id.entry_tile_box), row.findViewById(R.id.entry_tile), row.findViewById(R.id.entry_image), entry)
+        bindDone(row, entry, isNew)
+        row.setOnClickListener { open(entry, it) }
+    }
+
+    /** "Guide · Beginner · 4 min read"; an article has the day it was published instead. */
+    private fun metaOf(entry: LearnEntry): String {
+        val label = if (entry.isGuide) kindLabel(entry) else dayOf(entry) ?: kindLabel(entry)
+        val level = entry.level?.let { LEVEL_NAMES[it] }?.let { getString(it) }
+        return getString(R.string.learn_entry_meta, listOfNotNull(label, level).joinToString(" · "), entry.minutes)
+    }
+
+    private fun dayOf(entry: LearnEntry): String? =
+        entry.published?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) }
+
+    private fun bindDone(view: View, entry: LearnEntry, isNew: Boolean) {
+        val done = view.findViewById<View>(R.id.entry_done)
         val finished = progress.isFinished(entry.id)
         // After the reader has closed, so that the mark earned there is seen arriving.
         if (isNew) done.visibility = visibleIf(finished) else LearnMotion.pop(done, finished, READ_MARK_DELAY_MS)
-        row.setOnClickListener { open(entry, it) }
+    }
+
+    /**
+     * The header image whole, in a 4:3 thumbnail (the shape the homepage's featured images have) rather than
+     * a square that cut it off, as on the website; the tile it has without one stays square.
+     */
+    private fun bindThumbnail(box: View, tile: TextView, image: ImageView, entry: LearnEntry) {
+        // Not under an image: it would show through a transparent one.
+        tile.text = if (entry.imageUrl == null) entry.tile else ""
+        val (container, onContainer) = subjectColors(entry.subject)
+        tint(tile, container, onContainer)
+        box.updateLayoutParams<ViewGroup.LayoutParams> {
+            width = dp(if (entry.imageUrl != null) THUMBNAIL_BOX_WIDTH_DP else TILE_DP).toInt()
+            height = dp(if (entry.imageUrl != null) THUMBNAIL_BOX_HEIGHT_DP else TILE_DP).toInt()
+        }
+        image.visibility = visibleIf(entry.imageUrl != null)
+        entry.imageUrl?.let { url ->
+            Glide.with(this)
+                .load(WordPressPosts.thumbnail(url, THUMBNAIL_WIDTH))
+                .transition(DrawableTransitionOptions.withCrossFade())
+                .into(image)
+        }
     }
 
     private fun bindStreak(root: View) {
@@ -772,14 +1006,18 @@ class LearnFragment : BaseFragment() {
 
     private fun bindToday(root: View) {
         val inProgress = progress.inProgress(content)
-        val entry = inProgress ?: content.guides.firstOrNull { !progress.isFinished(it.id) }
+        // The next one of the subject All shows below.
+        val entry = inProgress ?: currentSubject()?.let { shelf(it, 1).firstOrNull() }
 
         root.findViewById<View>(R.id.today_continue).apply {
             visibility = visibleIf(entry != null)
             setOnClickListener { view -> entry?.let { open(it, view) } }
         }
         if (entry != null) {
-            root.findViewById<TextView>(R.id.today_continue_tile).text = entry.tile
+            bindThumbnail(
+                root.findViewById(R.id.today_continue_tile_box), root.findViewById(R.id.today_continue_tile),
+                root.findViewById(R.id.today_continue_image), entry
+            )
             root.findViewById<TextView>(R.id.today_continue_title).text = entry.title
             root.findViewById<LinearProgressIndicator>(R.id.today_continue_progress)
                 .setProgressCompat(progress.percent(entry), true)
@@ -811,8 +1049,8 @@ class LearnFragment : BaseFragment() {
         val level = XpManager.getLevel(xp)
         val xpInLevel = xp - XpManager.getXpForLevel(level)
         val xpRequired = XpManager.getXpForLevel(level + 1) - XpManager.getXpForLevel(level)
-        val games = context.getSharedPreferences("game_stats", Context.MODE_PRIVATE).getInt("completed_quizzes", 0)
-        val bonus = ((XpManager.getXpBonusMultiplier(context) - 1.0f) * 100).toInt()
+        val games = GameStats.completed(context)
+        val bonus = XpManager.getXpBonusPercent(context)
 
         bindNextGame(root, level)
         root.findViewById<TextView>(R.id.summary_level).text = level.toString()
@@ -825,9 +1063,18 @@ class LearnFragment : BaseFragment() {
             setProgressCompat(xpInLevel, true)
         }
         val played = resources.getQuantityString(R.plurals.learn_games_played, games, games)
-        root.findViewById<TextView>(R.id.summary_detail).text =
-            if (bonus > 0) getString(R.string.learn_reader_title, played, getString(R.string.learn_bonus_xp, bonus))
-            else played
+        val track = BonusTrack.forXp(xp)
+        root.findViewById<TextView>(R.id.summary_detail).text = listOfNotNull(
+            played,
+            if (bonus > 0) getString(R.string.learn_bonus_xp, bonus) else null,
+            // The bonuses are for PRO+, so others are told that next to the level.
+            track?.let {
+                getString(
+                    if (hasProPlus(context)) R.string.learn_next_bonus else R.string.learn_next_bonus_pro_plus,
+                    it.bonusLevel
+                )
+            }
+        ).joinToString(" · ")
     }
 
     private fun bindContinueCard(root: View) {
@@ -860,6 +1107,7 @@ class LearnFragment : BaseFragment() {
         "physics" -> TILE_COLORS[1]
         "mathematics" -> TILE_COLORS[2]
         "biology" -> TILE_COLORS[3]
+        "water" -> TILE_COLORS[1]
         else -> TILE_COLORS[0]
     }
 
@@ -874,12 +1122,37 @@ class LearnFragment : BaseFragment() {
         const val KEY_SECTION = "learn_section"
         const val KEY_SUBJECT = "learn_subject"
         const val KEY_TOPIC = "learn_topic"
-        const val KEY_ALL_SUBJECTS = "learn_all_subjects"
         const val KEY_BREAKDOWN = "learn_breakdown"
+        const val KEY_SUBJECTS = "learn_subjects_open"
         const val TAG_PRACTICE = "practice"
-        const val NEW_ARTICLES = 2
-        const val HUB_DIFFICULTY = "easy"
-        const val MAX_TOPICS = 4
+        /** The tile for every guide, among the keys of the subjects. */
+        const val EVERYTHING = ""
+
+        /** The subjects in the band on All before the rest are asked for: the one to go on with, and four more. */
+        const val BAND_SIZE = 5
+
+        const val TILE_SP = 16f
+        const val NEXT_TILE_SP = 22f
+
+        /** What a shelf holds: a row on the widest screen. A narrower one leaves out what does not fit. */
+        const val SHELF_SIZE = 5
+        /** The band's headline on All, which moves on as guides are read. */
+        val HEADLINES = mapOf(
+            Journey.NEW to R.string.learn_band_title,
+            Journey.STARTED to R.string.learn_band_started,
+            Journey.QUARTER to R.string.learn_band_quarter,
+            Journey.HALF to R.string.learn_band_half,
+            Journey.MOST to R.string.learn_band_most,
+            Journey.ALL to R.string.learn_band_all
+        )
+        val BANDS = setOf(R.id.band_guides, R.id.band_levels)
+        const val NEW_ARTICLES = 5
+        const val MAX_TOPICS = 12
+
+        const val DISABLED_ALPHA = 0.45f
+
+        /** Of 255, for the track of a tile's progress. */
+        const val TRACK_ALPHA = 46
         val STATUS_VIEWS = listOf(R.id.all_status, R.id.guides_status, R.id.articles_status, R.id.levels_status)
 
         val LEVEL_NAMES = mapOf(
@@ -894,14 +1167,16 @@ class LearnFragment : BaseFragment() {
         const val READ_MARK_DELAY_MS = 250L
 
         val CASCADE_GROUPS = setOf(
-            R.id.topics_group, R.id.learn_topics, R.id.new_articles_group, R.id.learn_new_articles,
-            R.id.subject_grid, R.id.all_subjects_grid, R.id.continue_group, R.id.popular_list, R.id.articles_list, R.id.results_list,
-            R.id.levels_list, R.id.level_group, R.id.level_entries
+            R.id.learn_dash, R.id.learn_dash_side, R.id.learn_shelves, R.id.guide_shelves, R.id.continue_group,
+            R.id.articles_list, R.id.results_list, R.id.levels_list
         )
         val PRESSABLE_VIEWS = listOf(
             R.id.today_continue, R.id.card_flashcards, R.id.tile_next, R.id.tile_shuffle, R.id.summary_play_btn,
             R.id.card_continue
         )
+
+        /** Pixels: enough for a cover of two beside each other on a phone. */
+        const val COVER_WIDTH = 640
 
         /** Pixels, for an 80dp thumbnail on the densest screens. */
         const val THUMBNAIL_WIDTH = 320
@@ -911,20 +1186,10 @@ class LearnFragment : BaseFragment() {
         const val THUMBNAIL_BOX_WIDTH_DP = 80
         const val THUMBNAIL_BOX_HEIGHT_DP = 60
 
-        /**
-         * Every subject, in the order they are listed. A new one needs a line here, with `onGuides = false`
-         * to appear only under View all, and its tag added to [WordPressPosts].
-         */
-        val SUBJECTS = listOf(
-            Subject(
-                LearnEntry.INTRODUCTION, R.string.learn_subject_introduction, R.drawable.ic_learn,
-                R.attr.colorPrimary, R.attr.colorOnPrimary, wide = true
-            ),
-            Subject("chemistry", R.string.learn_subject_chemistry, R.drawable.ic_chemistry, R.attr.colorPrimaryContainer, R.attr.colorOnPrimaryContainer),
-            Subject("physics", R.string.learn_subject_physics, R.drawable.ic_physics, R.attr.colorSecondaryContainer, R.attr.colorOnSecondaryContainer),
-            Subject("mathematics", R.string.learn_subject_mathematics, R.drawable.ic_math, R.attr.colorTertiaryContainer, R.attr.colorOnTertiaryContainer),
-            Subject("biology", R.string.learn_subject_biology, R.drawable.ic_biology, R.attr.colorSurfaceVariant, R.attr.colorOnSurfaceVariant)
-        )
+        val SUBJECTS = LearnSubject.ALL
+
+        /** The tiles of a band with every subject in it. */
+        val EVERY_TILE = listOf(EVERYTHING) + SUBJECTS.map { it.key }
 
         val TILE_COLORS = listOf(
             R.attr.colorPrimaryContainer to R.attr.colorOnPrimaryContainer,

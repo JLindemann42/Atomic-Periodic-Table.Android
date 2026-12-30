@@ -36,6 +36,8 @@ class ArbitrationTest {
             val planner = CorpusHarness.stackFor(case.lang).planner
             val proposals = planner.proposals(case.query, DialogueState())
             assertEquals(case.where, Branch.NO_MATCH, proposals.last().branch)
+            // A question an explanation lists is answered by it before any branch is asked.
+            if (planner.listedPlan(case.query) != null) continue
             val plan = planner.plan(case.query, DialogueState())
             // The speller may plan a corrected query after a NO_MATCH; otherwise the plan is the pick.
             if (plan.evidence.none { it.startsWith("spelling: ") }) {

@@ -1,39 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- A search field. It keeps its height on launchers with tall cells, in the middle of them. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_container"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="horizontal"
-    android:background="@drawable/bg_ai_quick_ask_widget"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp"
-    android:gravity="center_vertical">
+    android:layout_height="match_parent">
 
-    <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:src="@drawable/ic_widget_ai"
-        android:tint="@color/widget_on_primary_container"
-        android:contentDescription="@null"
-        android:layout_marginEnd="12dp" />
-
-    <TextView
-        android:layout_width="0dp"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:text="@string/ask_atomic"
-        android:textSize="16sp"
-        android:textColor="@color/widget_on_primary_container"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:alpha="0.75" />
+        android:layout_gravity="center"
+        android:background="@drawable/bg_ai_quick_ask_widget"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp">
 
-    <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:src="@drawable/ic_widget_search"
-        android:tint="@color/widget_on_primary_container"
-        android:contentDescription="@null"
-        android:layout_marginStart="12dp" />
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_ai"
+            android:tint="@color/widget_accent" />
 
-</LinearLayout>
+        <TextView
+            style="@style/WidgetLine"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/ask_atomic"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/widget_search_icon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="8dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_search"
+            android:tint="@color/widget_on_primary_container" />
+    </LinearLayout>
+</FrameLayout>

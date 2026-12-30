@@ -1,5 +1,7 @@
 package com.jlindemann.science.learn
 
+import org.jsoup.Jsoup
+
 /**
  * One piece of a section. [type] says which fields are in use:
  * - [TEXT]: [text], or [html] for rich text
@@ -93,7 +95,21 @@ data class GuideLevel(val level: String?, val guides: List<LearnEntry>)
  *
  * @property percent across them all, counting those part read. It only reaches 100 once all are finished.
  */
-data class GuideProgress(val finished: Int, val total: Int, val percent: Int)
+data class GuideProgress(val finished: Int, val total: Int, val percent: Int) {
+
+    /** How far along the user is, by the share of guides finished. The headline on All follows it. */
+    val journey: Journey
+        get() = when {
+            finished == 0 -> Journey.NEW
+            finished >= total -> Journey.ALL
+            finished * 4 >= total * 3 -> Journey.MOST
+            finished * 2 >= total -> Journey.HALF
+            finished * 4 >= total -> Journey.QUARTER
+            else -> Journey.STARTED
+        }
+}
+
+enum class Journey { NEW, STARTED, QUARTER, HALF, MOST, ALL }
 
 /** Everything the Learn tab offers, newest first as the homepage lists it. */
 data class LearnContent(val entries: List<LearnEntry>) {
@@ -136,7 +152,8 @@ data class LearnContent(val entries: List<LearnEntry>) {
     /**
      * The guides of [subject], easiest level first and those without a level last. Levels with no
      * guides are left out. Within a level the oldest comes first, so that a series reads in the order
-     * it was published.
+     * it was published, and guides published together go by the number they give themselves
+     * ("Guide 4 of 20"), as on the website.
      */
     fun guidesByLevel(subject: String): List<GuideLevel> = byLevel(guides.filter { it.subject == subject })
 
@@ -144,10 +161,56 @@ data class LearnContent(val entries: List<LearnEntry>) {
     fun topicGuidesByLevel(topic: String): List<GuideLevel> = byLevel(guides.filter { it.topic == topic })
 
     private fun byLevel(guides: List<LearnEntry>): List<GuideLevel> {
-        val oldestFirst = guides.sortedBy { it.published ?: Long.MAX_VALUE }
+        val oldestFirst = inReadingOrder(guides)
         return (LearnEntry.LEVELS + null).mapNotNull { level ->
             oldestFirst.filter { it.level == level }.takeIf { it.isNotEmpty() }?.let { GuideLevel(level, it) }
         }
+    }
+
+    private val numbers: Map<String, Int?> by lazy { guides.associate { it.id to seriesNumber(it) } }
+
+    private fun inReadingOrder(guides: List<LearnEntry>): List<LearnEntry> =
+        guides.sortedWith(compareBy({ it.published ?: Long.MAX_VALUE }, { numbers[it.id] ?: Int.MAX_VALUE }))
+
+    /**
+     * The subject of [subjects] to go on with, the only one All shows: the one of the guide being read, or of the
+     * guide read last, and once all of that subject is read the next one in order that is not. Null when every
+     * guide is read.
+     *
+     * @param states every entry the user has opened
+     */
+    fun currentSubject(subjects: List<String>, states: Map<String, LearnEntryState>): String? {
+        val finished = { guide: LearnEntry -> states[guide.id]?.finished == true }
+        val opened = guides.filter { it.id in states }.sortedByDescending { states.getValue(it.id).opened }
+        val last = opened.firstOrNull { !finished(it) } ?: opened.firstOrNull()
+        val at = subjects.indexOf(last?.subject).coerceAtLeast(0)
+        return (subjects.drop(at) + subjects.take(at)).firstOrNull { guideCount(it) > 0 && !isSubjectFinished(it, finished) }
+    }
+
+    /**
+     * [subjects] as the band on All lists them: the one to go on with ([current]) first, then those after it in order,
+     * round to the start, and those without a guide last.
+     */
+    fun bandOrder(subjects: List<String>, current: String?): List<String> {
+        val at = subjects.indexOf(current).coerceAtLeast(0)
+        return (subjects.drop(at) + subjects.take(at)).sortedBy { guideCount(it) == 0 }
+    }
+
+    /**
+     * What a shelf of [subject] holds, [count] at most: its guides from the easiest level on, those not
+     * [isFinished] first, so that it always starts with what to read next.
+     */
+    fun shelf(subject: String, count: Int, isFinished: (LearnEntry) -> Boolean): List<LearnEntry> =
+        guidesByLevel(subject).flatMap { it.guides }.sortedBy(isFinished).take(count)
+
+    /**
+     * What Guides shows of [subject]: the level to go on with, which is the easiest one with a guide that is not
+     * [isFinished], or the first once all are. Its guides not read yet come first, as on a [shelf]. Null without guides.
+     */
+    fun currentLevel(subject: String, isFinished: (LearnEntry) -> Boolean): GuideLevel? {
+        val levels = guidesByLevel(subject)
+        val level = levels.firstOrNull { !it.guides.all(isFinished) } ?: levels.firstOrNull() ?: return null
+        return level.copy(guides = level.guides.sortedBy(isFinished))
     }
 
     /** The entries matching every word of [query], in order. A word can match the title, the subject, the topic or the level. */
@@ -160,5 +223,16 @@ data class LearnContent(val entries: List<LearnEntry>) {
                 .lowercase()
             words.all { it in haystack }
         }
+    }
+
+    companion object {
+        private val SERIES = Regex("\\bGuide\\s+(\\d+)\\s+of\\s+\\d+")
+
+        /** The number a guide gives itself in a series, "Guide 4 of 20", in its opening lines; null when it gives none. */
+        fun seriesNumber(guide: LearnEntry): Int? =
+            guide.sections.firstOrNull()?.blocks.orEmpty().take(3).firstNotNullOfOrNull { block ->
+                val text = block.text ?: block.html?.let { Jsoup.parse(it).text() }
+                text?.let { SERIES.find(it) }?.groupValues?.get(1)?.toIntOrNull()
+            }
     }
 }

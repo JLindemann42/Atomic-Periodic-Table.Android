@@ -62,7 +62,7 @@
                     android:id="@+id/emi_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Emission spectrum"
+                    android:text="@string/emission_spectrum_colon"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="24sp"
                     android:textStyle="bold"
@@ -123,7 +123,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
-                    android:text="Visible emission lines in nanometers (nm)."
+                    android:text="@string/emission_lines_unit"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="14sp"
                     android:alpha="0.7" />

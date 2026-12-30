@@ -7,11 +7,13 @@ import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.jlindemann.science.auth.AuthManager
+import com.jlindemann.science.preferences.FavoriteBar
 import com.jlindemann.science.utils.EntitlementManager
 
 /**
  * Shares the tools' saved items with the user's other devices - this phone, another phone, the PC -
- * through `users/{uid}.favorites`.
+ * through `users/{uid}.favorites`, and the element page's favorite bar through
+ * `users/{uid}.favoriteBar` ([FavoriteBarDocument]).
  *
  * The format and the merge are [FavoritesDocument], pure and unit tested; the local half is
  * [FavoritesStore]. What lives here is the round trip: read the document, merge each tool's list
@@ -70,7 +72,9 @@ object FavoritesSyncManager {
         val doc = db.collection("users").document(uid)
         doc.get()
             .addOnSuccessListener { snap ->
+                val cloudBar: FavoriteBarChoice?
                 val cloud = try {
+                    cloudBar = FavoriteBarDocument.fromField(if (snap.exists()) snap.get(FavoriteBarDocument.FAVORITE_BAR) else null)
                     FavoritesDocument.fromField(if (snap.exists()) snap.get(FavoritesDocument.FAVORITES) else null)
                 } catch (t: Throwable) {
                     Log.w(TAG, "Could not read cloud favourites", t)
@@ -87,14 +91,20 @@ object FavoritesSyncManager {
                     result
                 }
 
-                if (!differs) {
+                val bar = FavoriteBarDocument.merge(FavoriteBar.stored(appContext), cloudBar)
+                if (bar != null) FavoriteBar.store(appContext, bar)
+
+                val changed = mutableMapOf<String, Any?>()
+                if (differs) changed[FavoritesDocument.FAVORITES] = FavoritesDocument.toField(merged)
+                if (bar != null && bar != cloudBar) changed[FavoriteBarDocument.FAVORITE_BAR] = FavoriteBarDocument.toField(bar)
+                if (changed.isEmpty()) {
                     finish(appContext, true, onComplete)
                     return@addOnSuccessListener
                 }
 
                 // merge() deep-merges the favorites map, so any other key under it survives; only
-                // the three lists are replaced.
-                doc.set(mapOf(FavoritesDocument.FAVORITES to FavoritesDocument.toField(merged)), SetOptions.merge())
+                // the lists are replaced.
+                doc.set(changed, SetOptions.merge())
                     .addOnSuccessListener { finish(appContext, true, onComplete) }
                     .addOnFailureListener { e ->
                         Log.w(TAG, "Could not write favourites", e)

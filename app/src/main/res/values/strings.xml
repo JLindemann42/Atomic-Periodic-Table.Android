@@ -2,7 +2,7 @@
     <string name="app_name">Atomic</string>
 
     <string name="personalization_settings">Personalization</string>
-    <string name="app_version" translatable="false">v5.3.0m-Build.236</string>
+    <string name="app_version" translatable="false">v6.0.0m-Build.237</string>
     <string name="next_sale_start" translatable="false" >2024/08/05</string>
     <string name="next_sale_end" translatable="false" >2024/09/15</string>
 
@@ -105,13 +105,34 @@
     <string name="element_quick_nav_description" translatable="false">Quick navigation to Periodic Table, Quiz, and AI tools</string>
 
     <!-- Widget labels. Kept short: they sit under an icon on a small tile. -->
+    <string name="widget_quick_nav_title">Shortcuts</string>
+    <string name="widget_next_card">Next card</string>
+    <string name="widget_flashcards_description">Answer a flashcard on your home screen</string>
+    <string name="widget_flashcard_placeholder">What is the symbol for Helium?</string>
+    <string name="widget_learn_description">Your streak, and what to play next</string>
+    <string name="widget_streak_start">Start a streak</string>
+    <string name="widget_streak_next">Play today to make it %1$d</string>
+    <string name="widget_streak_done">Done for today</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_tap_to_play">Tap to play</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_play_round">Play a round</string>
+    <string name="widget_answer_here">Answer right here</string>
+    <plurals name="widget_streak_title">
+        <item quantity="one">%1$d-day streak</item>
+        <item quantity="other">%1$d-day streak</item>
+    </plurals>
+    <plurals name="widget_streak_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="widget_nav_table">Table</string>
     <string name="widget_nav_quiz">Quiz</string>
     <string name="widget_nav_ai">AI</string>
     <string name="widget_nav_molar">Molar</string>
     <string name="science_daily_title">Science Daily Fact</string>
     <string name="widget_ask_science_ai">Ask Science AI</string>
-    <string name="widget_fact_placeholder" translatable="false">Did you know? Oxygen is the most abundant element in Earth\'s crust!</string>
+    <string name="widget_fact_placeholder">Did you know? Oxygen is the most abundant element in Earth\'s crust!</string>
     <string name="ai_rich_overview_basic_facts">Basic Facts</string>
     <string name="ai_rich_overview_where_found">Where is %1$s found?</string>
     <string name="ai_rich_overview_applications">Applications &amp; Uses</string>
@@ -474,6 +495,9 @@
     <string name="settings_favorite_title" >Favorite Bar</string>
     <string name="settings_favorite_content" >Personalise the favorite bar</string>
     <string name="settings_order_title" >Detail Card Order</string>
+    <string name="reset">Reset</string>
+    <string name="move_name_up">Move %1$s up</string>
+    <string name="move_name_down">Move %1$s down</string>
     <string name="settings_order_content" >Customize order of Detail Cards</string>
     <string name="settings_unit_title" >Table Units</string>
     <string name="settings_unit_content" >Customize the units in the main table</string>
@@ -732,6 +756,16 @@
     <string name="ai_unit_atoms_per_si">atoms per 10⁶ atoms of silicon</string>
     <string name="ai_value_trace">trace</string>
     <string name="ai_abundance_caption">Log scale. Units differ by reservoir and do not convert between them.</string>
+    <!-- The legends of the chat's charts. -->
+    <string name="ai_legend_log_scale">Logarithmic scale</string>
+    <string name="ai_legend_shell_emptied">A shell has been emptied</string>
+    <string name="ai_legend_ionization">Energy to remove each electron in turn</string>
+    <string name="ai_legend_half_life">Half-life by mass number</string>
+    <string name="ai_legend_materials">Common materials</string>
+    <string name="ai_legend_poisson_limit">Upper limit, 0.5</string>
+    <string name="ai_legend_no_value">No value</string>
+    <string name="ai_legend_electrons">Electrons in each shell, from the inside out</string>
+    <string name="ai_legend_unit_cell">Unit cell: %1$s</string>
 
     <string name="ai_isotope_decay">(Decay: %1$s)</string>
     <string name="ai_quiz_not_active">I\'m not in quiz mode right now.</string>
@@ -750,7 +784,7 @@
     <string name="facebook_label" translatable="false">Facebook</string>
 
     <string name="solubility_info_t">Solubility Help</string>
-    <string name="solubility_info_c" >"S: Soluble\nSs: Slightly Soluble\nI: Insoluble"</string>
+    <string name="solubility_info_c" >"S: Soluble\nSs: Slightly Soluble\nI: Insoluble\n-: Decomposed by water"</string>
 
     <string name="electrochemical_series" >Electrochemical Series</string>
     <string name="electrochemical_series_search" >Search for Element</string>
@@ -1596,6 +1630,10 @@
     <string name="ai_ion_cation">A cation loses its outermost electrons first: the highest shell, and within it the highest subshell.</string>
     <string name="ai_ion_anion">An anion takes its extra electrons into the next places in filling order.</string>
     <string name="ai_ion_isoelectronic">That is the same configuration as %1$s.</string>
+    <string name="ai_ion_electrons">**%1$s** has **%2$s electrons**. A neutral atom of %3$s has %4$s.</string>
+    <string name="ai_moles_mass">**%1$s mol** of %2$s has a mass of **%3$s g**, at %4$s g/mol.</string>
+    <string name="ai_family_yes">**Yes.** The family of %1$s in the periodic table: **%2$s**.</string>
+    <string name="ai_family_no">**No.** The family of %1$s in the periodic table: **%2$s**.</string>
     <string name="ai_steps_ion">Start from the neutral atom and remove or add electrons:</string>
     <string name="ai_composition_element">%1$s makes up **%2$s** of %3$s by mass.</string>
     <string name="ai_empirical_result">The empirical formula is **%1$s**.</string>
@@ -1639,15 +1677,23 @@
     <string name="guide_title" translatable="false">Guides</string>
     <string name="articles_title" translatable="false">Articles</string>
     <string name="search_guides_and_articles" translatable="false">Search guides and articles</string>
-    <string name="subjects" translatable="false">Subjects</string>
     <string name="continue_learning" translatable="false">Continue learning</string>
-    <string name="popular" translatable="false">Popular</string>
     <string name="learn_tab_all" translatable="false">All</string>
     <string name="learn_tab_practice" translatable="false">Practice</string>
     <string name="learn_today" translatable="false">Today</string>
     <string name="learn_see_all" translatable="false">See all</string>
     <string name="learn_topics" translatable="false">Topics</string>
     <string name="learn_new_articles" translatable="false">New articles</string>
+    <string name="learn_everything" translatable="false">Everything</string>
+    <string name="learn_band_next" translatable="false">Up next</string>
+    <string name="learn_show_all_subjects" translatable="false">Show all subjects</string>
+    <string name="learn_show_fewer_subjects" translatable="false">Show fewer</string>
+    <string name="learn_band_title" translatable="false">Short guides that start with the first element and build up from there.</string>
+    <string name="learn_band_started" translatable="false">Good start. Every guide builds on the last one.</string>
+    <string name="learn_band_quarter" translatable="false">You\'ve got the basics. Time to go deeper.</string>
+    <string name="learn_band_half" translatable="false">Halfway there. You know more than most.</string>
+    <string name="learn_band_most" translatable="false">The finish line is in sight.</string>
+    <string name="learn_band_all" translatable="false">You\'ve read every guide. Pick any one to refresh your memory.</string>
     <string name="learn_results" translatable="false">Results</string>
     <string name="learn_no_results" translatable="false">Nothing matches that search yet.</string>
     <string name="learn_clear_search" translatable="false">Clear search</string>
@@ -1692,12 +1738,12 @@
     <string name="learn_question_of" translatable="false">Question %1$d of %2$d</string>
     <string name="learn_quiz_correct" translatable="false">Correct!</string>
     <string name="learn_quiz_wrong" translatable="false">Not quite. Try another option.</string>
-    <string name="learn_view_all" translatable="false">View all</string>
     <string name="learn_subject_introduction" translatable="false">Introduction</string>
     <string name="learn_subject_chemistry" translatable="false">Chemistry</string>
     <string name="learn_subject_physics" translatable="false">Physics</string>
     <string name="learn_subject_mathematics" translatable="false">Mathematics</string>
     <string name="learn_subject_biology" translatable="false">Biology</string>
+    <string name="learn_subject_water" translatable="false">Water</string>
     <string name="learn_level_beginner" translatable="false">Beginner</string>
     <string name="learn_level_intermediate" translatable="false">Intermediate</string>
     <string name="learn_level_advanced" translatable="false">Advanced</string>
@@ -1715,6 +1761,9 @@
     <string name="learn_games" translatable="false">Games</string>
     <string name="learn_shuffle_game" translatable="false">Shuffle game</string>
     <string name="learn_streak_label" translatable="false">Streak</string>
+    <string name="xp_reward_badge" translatable="false">+%1$d%% XP</string>
+    <string name="learn_next_bonus" translatable="false">Level %1$d: +5%% XP</string>
+    <string name="learn_next_bonus_pro_plus" translatable="false">Level %1$d: +5%% XP (PRO+)</string>
     <string name="learn_xp_to_next_level" translatable="false">%1$d XP to level %2$d</string>
     <plurals name="learn_guide_count" translatable="false">
         <item quantity="one">%1$d guide</item>
@@ -1740,4 +1789,147 @@
     <string name="ai_math_solved">**%1$s = %2$s**. Check: putting it back in, both sides of %3$s come to %4$s.</string>
     <string name="ai_math_decimal">%1$s as a decimal is **%2$s**.</string>
     <string name="learn_ask_atomic_question">Ask Atomic: %1$s</string>
+    <string name="equations_category_mechanics">Mechanics</string>
+    <string name="equations_category_wavelengths">Wavelengths</string>
+    <string name="equations_category_electricity">Electricity</string>
+    <string name="equations_category_magnetism">Magnetism and Induction</string>
+    <string name="equations_category_atomic_physics">Atomic Physics</string>
+    <string name="equations_category_nuclear_physics">Nuclear Physics</string>
+    <string name="equations_category_relativity">Theory of Relativity</string>
+    <string name="achievement_name_1">It\'s a start!</string>
+    <string name="achievement_goal_1">Open information about elements 10 times</string>
+    <string name="achievement_name_2">Chemical Junior Certified!</string>
+    <string name="achievement_goal_2">Open information about elements 100 times</string>
+    <string name="achievement_name_3">Chemical Professional Certified!</string>
+    <string name="achievement_goal_3">Open information about elements 1000 times</string>
+    <string name="achievement_name_4">Chemical Obsession Certified!</string>
+    <string name="achievement_goal_4">Open information about elements 10000 times</string>
+    <string name="achievement_name_5">Master of Table Manners!</string>
+    <string name="achievement_goal_5">Open different tables a 1000 times</string>
+    <string name="achievement_name_6">Starting to get a hang of stuff!</string>
+    <string name="achievement_goal_6">Enter the dictionary 50 times</string>
+    <string name="achievement_name_7">Element of Surprise!</string>
+    <string name="achievement_goal_7">Open a random element from the random button</string>
+    <string name="achievement_name_8">Your own search engine</string>
+    <string name="achievement_goal_8">Search 1000 times in the app</string>
+    <string name="achievement_name_101001">Perfect Game</string>
+    <string name="achievement_goal_101001">Get all questions correct in a game</string>
+    <string name="achievement_name_101002">Quiz Enthusiast</string>
+    <string name="achievement_goal_101002">Play 10 games</string>
+    <string name="achievement_name_101003">Quiz Master</string>
+    <string name="achievement_goal_101003">Play 100 games</string>
+    <string name="achievement_name_101004">Getting the hang of it</string>
+    <string name="achievement_goal_101004">Play 500 games</string>
+    <string name="ai_chat_history_title">Chat history</string>
+    <string name="ai_chat_history_none">No conversations yet</string>
+    <string name="close_label">Close</string>
+    <string name="notes_title">Notes</string>
+    <string name="most_common_isotope">Most Common Isotope</string>
+    <string name="nuclide_info_title">Nuclide Table Info</string>
+    <string name="isotopes_of_name">%1$s Isotopes</string>
+    <string name="ionization_of_name">%1$s Ionization Energies</string>
+    <string name="emission_of_name">Emission spectrum of %1$s</string>
+    <string name="emission_none">No emission spectrum available.</string>
+    <string name="isotope_mass_colon">Mass:</string>
+    <string name="copied_text">Copied</string>
+    <string name="purchase_done">Purchase Complete</string>
+    <string name="electron_configuration_title">Electron Configuration</string>
+    <string name="electrons_per_shell">Electrons per Shell</string>
+    <string name="ai_chat_untitled">Untitled chat</string>
+    <string name="read_less">..less</string>
+    <string name="preferences_updated">Preferences updated according to your products.</string>
+    <string name="calculator_needs_compound">Please enter a valid compound and calculate its molar weight first.</string>
+    <string name="calculator_needs_result">Please perform a valid calculation first.</string>
+    <string name="element_load_failed">Couldn’t load the element</string>
+    <string name="emission_lines_unit">Visible emission lines in nanometers (nm).</string>
+    <string name="poisson_explanation">Poisson\'s ratio is a measure of the Poisson effect, the phenomenon in which a material tends to expand in directions perpendicular to the direction of compression.</string>
+    <string name="electron_configuration_full">Full configuration</string>
+    <string name="electrons_label">Electrons</string>
+    <string name="unit_category_length">Length</string>
+    <string name="unit_category_mass">Mass</string>
+    <string name="unit_category_volume">Volume</string>
+    <string name="unit_category_area">Area</string>
+    <string name="unit_category_velocity">Velocity</string>
+    <string name="unit_category_energy">Energy</string>
+    <string name="unit_category_frequency">Frequency</string>
+    <string name="unit_category_temperature">Temperature</string>
+    <string name="unit_category_time">Time</string>
+    <string name="unit_category_force">Force</string>
+    <string name="unit_category_power">Power</string>
+    <string name="unit_category_voltage">Voltage</string>
+    <string name="unit_category_resistance">Resistance</string>
+    <string name="unit_category_pressure">Pressure</string>
+    <string name="unit_name_meter">Meter</string>
+    <string name="unit_name_kilometer">Kilometer</string>
+    <string name="unit_name_centimeter">Centimeter</string>
+    <string name="unit_name_millimeter">Millimeter</string>
+    <string name="unit_name_inch">Inch</string>
+    <string name="unit_name_foot">Foot</string>
+    <string name="unit_name_yard">Yard</string>
+    <string name="unit_name_mile">Mile</string>
+    <string name="unit_name_kilogram">Kilogram</string>
+    <string name="unit_name_gram">Gram</string>
+    <string name="unit_name_milligram">Milligram</string>
+    <string name="unit_name_pound">Pound</string>
+    <string name="unit_name_ounce">Ounce</string>
+    <string name="unit_name_liter">Liter</string>
+    <string name="unit_name_milliliter">Milliliter</string>
+    <string name="unit_name_cubic_meter">Cubic meter</string>
+    <string name="unit_name_gallon">Gallon</string>
+    <string name="unit_name_pint">Pint</string>
+    <string name="unit_name_square_meter">Square meter</string>
+    <string name="unit_name_square_kilometer">Square kilometer</string>
+    <string name="unit_name_square_centimeter">Square centimeter</string>
+    <string name="unit_name_square_mile">Square mile</string>
+    <string name="unit_name_acre">Acre</string>
+    <string name="unit_name_meter_second">Meter/second</string>
+    <string name="unit_name_kilometer_hour">Kilometer/hour</string>
+    <string name="unit_name_mile_hour">Mile/hour</string>
+    <string name="unit_name_foot_second">Foot/second</string>
+    <string name="unit_name_joule">Joule</string>
+    <string name="unit_name_kilojoule">Kilojoule</string>
+    <string name="unit_name_calorie">Calorie</string>
+    <string name="unit_name_kilocalorie">Kilocalorie</string>
+    <string name="unit_name_watt_hour">Watt hour</string>
+    <string name="unit_name_hertz">Hertz</string>
+    <string name="unit_name_kilohertz">Kilohertz</string>
+    <string name="unit_name_megahertz">Megahertz</string>
+    <string name="unit_name_gigahertz">Gigahertz</string>
+    <string name="unit_name_celsius">Celsius</string>
+    <string name="unit_name_fahrenheit">Fahrenheit</string>
+    <string name="unit_name_kelvin">Kelvin</string>
+    <string name="unit_name_second">Second</string>
+    <string name="unit_name_millisecond">Millisecond</string>
+    <string name="unit_name_minute">Minute</string>
+    <string name="unit_name_hour">Hour</string>
+    <string name="unit_name_day">Day</string>
+    <string name="unit_name_newton">Newton</string>
+    <string name="unit_name_kilonewton">Kilonewton</string>
+    <string name="unit_name_dyne">Dyne</string>
+    <string name="unit_name_pound_force">Pound-force</string>
+    <string name="unit_name_kilogram_force">Kilogram-force</string>
+    <string name="unit_name_watt">Watt</string>
+    <string name="unit_name_kilowatt">Kilowatt</string>
+    <string name="unit_name_megawatt">Megawatt</string>
+    <string name="unit_name_horsepower">Horsepower</string>
+    <string name="unit_name_volt">Volt</string>
+    <string name="unit_name_millivolt">Millivolt</string>
+    <string name="unit_name_kilovolt">Kilovolt</string>
+    <string name="unit_name_ohm">Ohm</string>
+    <string name="unit_name_milliohm">Milliohm</string>
+    <string name="unit_name_kiloohm">Kiloohm</string>
+    <string name="unit_name_megaohm">Megaohm</string>
+    <string name="unit_name_pascal">Pascal</string>
+    <string name="unit_name_kilopascal">Kilopascal</string>
+    <string name="unit_name_bar">Bar</string>
+    <string name="unit_name_atmosphere">Atmosphere</string>
+    <string name="unit_name_psi">PSI</string>
+    <string name="ph_bromothymol_desc">Also known as bromothymol sulfone phthalein and BTB</string>
+    <string name="ph_info_bromothymol_blue">Bromothymol Blue, also known as bromothymol sulfone phthalein and BTB is mostly used in applications that require measuring substances that have relatively neutral pH of around 7. Common usage is measuring the presence of carbonic acid in liquid. Typically sold in solid form as the sodium salt of the acid indicator.</string>
+    <string name="ph_info_congo_red">Congo Red is an organic compound and is an azo dye. Furthermore it\'s a water-soluble, resulting in a red colloidal solution and its solubility is greater in organic solvents.</string>
+    <string name="ph_info_methyl_orange">Methyl Orange is frequently used in titration as it has a clear and distinct color variance at different pH values. Usually used in titration of strong acids in weak bases. Does not have a full spectrum of color change, but a sharp end point.</string>
+    <string name="ph_info_universal">A universal indicator is usually composed of water, 1-propanol, phenolphthalein, sodium hydroxide, methyl red, bromothymol blue, sodium bisulfite and thymol blue.</string>
+    <string name="ph_universal_desc">A solution made of several compounds</string>
+    <string name="ph_universal_indicator">Universal Indicator</string>
+    <string name="ph_info_phenolphthalein">Phenolphthalein is colorless in acidic and neutral solutions and turns pink in basic ones. It is often used in titrations of acids with strong bases, since the change from colorless to pink is easy to see. In very strong bases the color slowly fades again.</string>
 </resources>

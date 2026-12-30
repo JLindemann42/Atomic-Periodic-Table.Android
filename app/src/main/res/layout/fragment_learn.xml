@@ -78,6 +78,14 @@
                     app:chipStrokeWidth="0dp" />
 
                 <com.google.android.material.chip.Chip
+                    android:id="@+id/chipPractice"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/flashcards_title"
+                    app:chipStrokeWidth="0dp" />
+
+                <com.google.android.material.chip.Chip
                     android:id="@+id/chipGuides"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
@@ -93,13 +101,6 @@
                     android:text="@string/articles_title"
                     app:chipStrokeWidth="0dp" />
 
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipPractice"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/flashcards_title"
-                    app:chipStrokeWidth="0dp" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
     </LinearLayout>
@@ -195,11 +196,13 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
-                <LinearLayout
+                <com.jlindemann.science.views.TileGrid
                     android:id="@+id/results_list"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                    app:tileColumnGap="8dp"
+                    app:tileColumns="rows"
+                    app:tileRowGap="6dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -207,55 +210,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
+                android:paddingTop="8dp"
                 android:visibility="gone">
 
-                <LinearLayout
+                <include
+                    android:id="@+id/band_guides"
+                    layout="@layout/learn_band"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="8dp">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/subjects"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/subjects_view_all"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:padding="8dp"
-                        android:text="@string/learn_view_all"
-                        android:textColor="?attr/colorPrimary"
-                        android:textSize="14sp" />
-                </LinearLayout>
-
-                <!-- Filled from LearnFragment's list of subjects. Margins allow for those of the cards. -->
-                <GridLayout
-                    android:id="@+id/subject_grid"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="13dp"
-                    android:alignmentMode="alignMargins"
-                    android:columnCount="2"
-                    android:columnOrderPreserved="false" />
-
-                <TextView
-                    android:id="@+id/subject_separator"
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginHorizontal="16dp"
-                    android:background="?attr/actionMenuTextColor"
-                    android:alpha="0.1"/>
+                    android:layout_marginHorizontal="16dp" />
 
                 <!-- Shown only when a guide or article has been left unfinished. -->
                 <LinearLayout
@@ -269,7 +232,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginHorizontal="16dp"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="20dp"
                         android:layout_marginBottom="4dp"
                         android:text="@string/continue_learning"
                         android:textColor="?attr/colorOnSurface"
@@ -367,18 +330,6 @@
                 </LinearLayout>
 
                 <TextView
-                    android:id="@+id/textView3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="4dp"
-                    android:text="@string/popular"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-
-                <TextView
                     android:id="@+id/guides_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -389,8 +340,9 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
+                <!-- Every subject's covers. -->
                 <LinearLayout
-                    android:id="@+id/popular_list"
+                    android:id="@+id/guide_shelves"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
@@ -403,7 +355,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
+                android:paddingTop="8dp"
                 android:visibility="gone">
+
+                <include
+                    android:id="@+id/band_levels"
+                    layout="@layout/learn_band"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginBottom="12dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -420,6 +381,7 @@
                         android:layout_marginStart="4dp"
                         android:contentDescription="@string/back"
                         android:rotation="180"
+                        android:visibility="gone"
                         app:icon="@drawable/ic_arrow_back_whit"
                         app:iconTint="?attr/colorOnSurface" />
 
@@ -427,7 +389,7 @@
                         android:id="@+id/levels_title"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginStart="16dp"
                         android:layout_weight="1"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="24sp"
@@ -461,53 +423,6 @@
                     android:orientation="vertical" />
             </LinearLayout>
 
-            <!-- Every subject, including those with no card on the Guides section. -->
-            <LinearLayout
-                android:id="@+id/section_subjects"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingEnd="16dp">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/subjects_back"
-                        style="@style/Widget.Material3.Button.IconButton"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_marginStart="4dp"
-                        android:contentDescription="@string/back"
-                        android:rotation="180"
-                        app:icon="@drawable/ic_arrow_back_whit"
-                        app:iconTint="?attr/colorOnSurface" />
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:layout_weight="1"
-                        android:text="@string/subjects"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <GridLayout
-                    android:id="@+id/all_subjects_grid"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="13dp"
-                    android:alignmentMode="alignMargins"
-                    android:columnCount="2"
-                    android:columnOrderPreserved="false" />
-            </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/section_articles"
                 android:layout_width="match_parent"
@@ -528,11 +443,13 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
-                <LinearLayout
+                <com.jlindemann.science.views.TileGrid
                     android:id="@+id/articles_list"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                    app:tileColumnGap="14dp"
+                    app:tileColumns="covers"
+                    app:tileRowGap="14dp" />
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

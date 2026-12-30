@@ -43,11 +43,16 @@ import com.jlindemann.science.sync.AutoSync
 import com.jlindemann.science.util.LivesManager
 import com.jlindemann.science.util.XpManager
 import com.jlindemann.science.utils.UnifiedTitleBarController
+import com.jlindemann.science.utils.BonusTrack
 import com.jlindemann.science.utils.ExamManager
 import com.jlindemann.science.utils.FlashcardCatalog
+import com.jlindemann.science.utils.GameStats
+import com.jlindemann.science.utils.LevelRewardBadge
+import com.jlindemann.science.utils.PlayedGames
 import com.jlindemann.science.utils.FlashcardCatalog.CategorySpec
 import com.jlindemann.science.utils.FlashcardCatalog.ExamSpec
 import com.jlindemann.science.utils.StreakManager
+import com.jlindemann.science.views.BonusTrackView
 import java.util.concurrent.TimeUnit
 
 class FlashcardFragment : BaseFragment() {
@@ -136,7 +141,6 @@ class FlashcardFragment : BaseFragment() {
     }
 
     private val createdExamRows = mutableListOf<Pair<View, ExamSpec>>()
-    private val REWARD_LEVELS = listOf(10, 15, 20, 30, 40)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         return inflater.inflate(R.layout.fragment_flashcards, container, false)
@@ -275,13 +279,10 @@ class FlashcardFragment : BaseFragment() {
         createdExamRows.clear()
 
         val inflater = LayoutInflater.from(requireContext())
-        val isProUser = checkProPlusStatus()
         for (boxSpec in FlashcardCatalog.levelBoxes) {
             val boxView = inflater.inflate(R.layout.level_box, container, false)
             val titleView = boxView.findViewById<TextView>(R.id.level_box_title)
             val categoriesContainer = boxView.findViewById<LinearLayout>(R.id.level_categories_container)
-            val rewardsContainer = boxView.findViewById<LinearLayout>(R.id.level_rewards_container)
-            val rewardsButtons = boxView.findViewById<LinearLayout>(R.id.level_rewards_buttons)
 
             titleView.text = getString(R.string.level_range_format, boxSpec.range.first)
             boxView.tag = boxSpec.range
@@ -309,37 +310,6 @@ class FlashcardFragment : BaseFragment() {
                 categoriesContainer.addView(row)
             }
 
-            val rewardLevelsInBox = REWARD_LEVELS.filter { it in boxSpec.range }
-            rewardsButtons.removeAllViews()
-            if (rewardLevelsInBox.isNotEmpty()) {
-                rewardsContainer.visibility = View.VISIBLE
-                for (rl in rewardLevelsInBox) {
-                    val rewardView = inflater.inflate(R.layout.reward_button, rewardsButtons, false)
-                    rewardView.tag = rl
-                    val text = rewardView.findViewById<TextView>(R.id.reward_button_text)
-                    val checkIcon = rewardView.findViewById<ImageView>(R.id.reward_check_icon)
-                    text.text = getString(R.string.pro_plus_rewards, getString(R.string.reward_5pct_title))
-                    val claimed = isRewardClaimed(rl)
-                    if (claimed) {
-                        checkIcon.setImageResource(R.drawable.ic_check)
-                        checkIcon.visibility = View.VISIBLE
-                        rewardView.alpha = 1f
-                    } else {
-                        checkIcon.visibility = View.GONE
-                        rewardView.alpha = 0.6f
-                    }
-                    rewardView.isClickable = false
-                    if (rl == 10 && !isProUser) {
-                        rewardView.isEnabled = false
-                        rewardView.alpha = 0.35f
-                    } else {
-                        rewardView.isEnabled = true
-                    }
-                    rewardsButtons.addView(rewardView)
-                }
-            } else {
-                rewardsContainer.visibility = View.GONE
-            }
             container.addView(boxView)
 
             FlashcardCatalog.examAfterBox(boxSpec.range)?.let { exam ->
@@ -391,7 +361,8 @@ class FlashcardFragment : BaseFragment() {
             val score = examView.findViewById<TextView>(R.id.exam_score)
 
             examView.alpha = if (levelReached) 1f else 0.5f
-            startRow.isEnabled = playable
+            // Without PRO+ a tap leads to the PRO page, which takes no lives.
+            startRow.isEnabled = levelReached && (!proSatisfied || hasLives)
             startRow.alpha = if (playable) 1f else 0.5f
 
             label.text = when {
@@ -411,23 +382,14 @@ class FlashcardFragment : BaseFragment() {
         }
     }
 
-    private fun isRewardClaimed(level: Int): Boolean {
-        return requireContext().getSharedPreferences("rewards_prefs", Context.MODE_PRIVATE).getBoolean("claimed_reward_$level", false)
-    }
-
-    private fun setRewardClaimed(level: Int) {
-        requireContext().getSharedPreferences("rewards_prefs", Context.MODE_PRIVATE).edit().putBoolean("claimed_reward_$level", true).apply()
-    }
-
-    private fun applyRewardIfNeeded(level: Int) {
-        if (level == 10 && !checkProPlusStatus()) return
-        if (isRewardClaimed(level)) return
-        val userLevel = XpManager.getLevel(XpManager.getXp(requireContext()))
-        if (userLevel < level) return
-        XpManager.addXpBonusMultiplier(requireContext(), 0.05f)
-        setRewardClaimed(level)
-        Toast.makeText(requireContext(), getString(R.string.xp_bonus_unlocked, level), Toast.LENGTH_SHORT).show()
-        updateXpAndLevelStats(requireView())
+    /** Says once that a reward level's bonus was unlocked. The bonus itself follows from the level (see XpManager). */
+    private fun announceRewards(userLevel: Int, hasProPlus: Boolean) {
+        if (!hasProPlus) return
+        val prefs = requireContext().getSharedPreferences("rewards_prefs", Context.MODE_PRIVATE)
+        val unlocked = BonusTrack.REWARD_LEVELS.filter { it <= userLevel && !prefs.getBoolean("claimed_reward_$it", false) }
+        if (unlocked.isEmpty()) return
+        prefs.edit().apply { unlocked.forEach { putBoolean("claimed_reward_$it", true) } }.apply()
+        Toast.makeText(requireContext(), getString(R.string.xp_bonus_unlocked, unlocked.last()), Toast.LENGTH_SHORT).show()
     }
 
     private fun setProFabVisibility(view: View) {
@@ -459,6 +421,18 @@ class FlashcardFragment : BaseFragment() {
             }
             showLevelUpPopupIfNeeded()
             startLivesPolling()
+            AutoSync.addListener(showSynced)
+        }
+    }
+
+    /** What was played on another platform, once a sync has brought it. */
+    private val showSynced: () -> Unit = {
+        view?.let {
+            updateXpAndLevelStats(it)
+            updateCategoryBoxes(it)
+            refreshStreakDisplay(it)
+            // Reached elsewhere, so it is not announced here as if a game had just done it.
+            lastLevel = XpManager.getLevel(XpManager.getXp(requireContext()))
         }
     }
 
@@ -472,6 +446,7 @@ class FlashcardFragment : BaseFragment() {
 
     override fun onPause() {
         super.onPause()
+        AutoSync.removeListener(showSynced)
         stopLivesPolling()
     }
 
@@ -501,8 +476,15 @@ class FlashcardFragment : BaseFragment() {
 
     private fun setupDifficultyToggles(view: View) {
         val toggleGroup = view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.difficulty_toggle_group)
-        toggleGroup.addOnButtonCheckedListener { group, checkedId, isChecked ->
-            // MaterialButtonToggleGroup handles single selection via xml attribute app:singleSelection="true"
+        toggleGroup.check(
+            when (GameStats.difficulty(requireContext())) {
+                "medium" -> R.id.toggle_medium
+                "hard" -> R.id.toggle_hard
+                else -> R.id.toggle_easy
+            }
+        )
+        toggleGroup.addOnButtonCheckedListener { _, _, isChecked ->
+            if (isChecked) GameStats.setDifficulty(requireContext(), getSelectedDifficulty())
         }
     }
 
@@ -529,38 +511,28 @@ class FlashcardFragment : BaseFragment() {
             val levelRange = box.tag as? IntRange ?: continue
             val title = box.findViewById<TextView>(R.id.level_box_title)
             val categoriesContainer = box.findViewById<LinearLayout>(R.id.level_categories_container)
-            val rewardsButtons = box.findViewById<LinearLayout>(R.id.level_rewards_buttons)
 
             val boxIsUnlocked = userLevel >= levelRange.first
             box.alpha = if (boxIsUnlocked) 1f else 0.5f
             title.setLockDrawable(boxIsUnlocked)
+            LevelRewardBadge.bind(box, levelRange, userLevel, isProUser)
 
             for (j in 0 until categoriesContainer.childCount) {
                 val child = categoriesContainer.getChildAt(j)
                 val cat = child.tag as? CategorySpec
                 if (cat != null) {
-                    val childIsEnabled = boxIsUnlocked && isEnabled && (!cat.isPro || isProUser)
-                    child.isEnabled = childIsEnabled
-                    child.alpha = if (childIsEnabled) 1f else 0.5f
+                    // Without PRO+ a tap leads to the PRO page, which takes no lives.
+                    val needsProPlus = cat.isPro && !isProUser
+                    child.isEnabled = boxIsUnlocked && (needsProPlus || isEnabled)
+                    child.alpha = if (child.isEnabled && !needsProPlus) 1f else 0.5f
                 }
             }
 
-            if (rewardsButtons != null) {
-                for (k in 0 until rewardsButtons.childCount) {
-                    val child = rewardsButtons.getChildAt(k)
-                    val rl = child.tag as? Int ?: continue
-                    if (!isRewardClaimed(rl) && userLevel >= rl) applyRewardIfNeeded(rl)
-                    val claimed = isRewardClaimed(rl)
-                    child.findViewById<ImageView?>(R.id.reward_check_icon)?.apply {
-                        setImageResource(R.drawable.ic_check)
-                        visibility = if (claimed) View.VISIBLE else View.GONE
-                    }
-                    child.alpha = if (claimed) 1f else 0.5f
-                }
-            }
         }
 
+        announceRewards(userLevel, isProUser)
         updateExamBoxes()
+        bindNextGame(view, userLevel)
     }
 
     private fun checkProPlusStatus() = ProPlusVersion(requireContext()).getValue() == 100
@@ -587,27 +559,58 @@ class FlashcardFragment : BaseFragment() {
         val maxXp = XpManager.getXpForLevel(level + 1)
         val xpInLevel = xp - minXp
         val xpRequired = maxXp - minXp
-        val multiplier = XpManager.getXpBonusMultiplier(requireContext())
-        val multiplierPct = ((multiplier - 1.0f) * 100).toInt()
+        val bonusPercent = XpManager.getXpBonusPercent(requireContext())
 
-        view.findViewById<TextView>(R.id.completed_quizzes_stat).text = getCompletedQuizzes().toString()
+        view.findViewById<TextView>(R.id.completed_quizzes_stat).text = GameStats.completed(requireContext()).toString()
         view.findViewById<TextView>(R.id.total_xp_stat).text = xp.toString()
         view.findViewById<TextView>(R.id.xp_bonus).apply {
-            text = getString(R.string.xp_bonus, multiplierPct)
-            visibility = if (multiplierPct > 0) View.VISIBLE else View.GONE
+            text = getString(R.string.xp_bonus, bonusPercent)
+            visibility = if (bonusPercent > 0) View.VISIBLE else View.GONE
         }
         view.findViewById<TextView>(R.id.level_stat).text = level.toString()
-        val xpProgress = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.xp_progress)
-        xpProgress.max = xpRequired
-        xpProgress.setProgress(xpInLevel, true)
         val xpRing = view.findViewById<com.google.android.material.progressindicator.CircularProgressIndicator>(R.id.xp_ring)
         xpRing.max = xpRequired
         xpRing.setProgress(xpInLevel, true)
         view.findViewById<TextView>(R.id.progress_text).text =
             getString(R.string.learn_xp_to_next_level, xpRequired - xpInLevel, level + 1)
+        updateBonusTrack(view, xp)
     }
 
-    private fun getCompletedQuizzes(): Int = requireContext().getSharedPreferences("game_stats", Context.MODE_PRIVATE).getInt("completed_quizzes", 0)
+    private fun updateBonusTrack(view: View, xp: Int) {
+        val track = BonusTrack.forXp(xp)
+        val trackView = view.findViewById<BonusTrackView>(R.id.bonus_track)
+        val nextBonus = view.findViewById<TextView>(R.id.next_bonus)
+        trackView.visibility = if (track != null) View.VISIBLE else View.GONE
+        nextBonus.visibility = trackView.visibility
+        if (track != null) {
+            trackView.setTrack(track)
+            // The bonuses are for PRO+, so others are told that next to the level.
+            nextBonus.text = getString(
+                if (checkProPlusStatus()) R.string.learn_next_bonus else R.string.learn_next_bonus_pro_plus,
+                track.bonusLevel
+            )
+        }
+    }
+
+    /** The game to suggest: one not played yet, or else the one played longest ago. As on Learn's All tab. */
+    private fun bindNextGame(view: View, level: Int) {
+        val played = PlayedGames.snapshot(requireContext())
+        val next = FlashcardCatalog.nextGame(level, checkProPlusStatus(), played)
+        view.findViewById<TextView>(R.id.next_game_label).setText(
+            if (next.key in played) R.string.learn_tile_play_again else R.string.learn_tile_next_game
+        )
+        view.findViewById<TextView>(R.id.next_game_name).setText(next.labelRes)
+        view.findViewById<View>(R.id.next_game).apply {
+            isEnabled = LivesManager.getLives(requireContext()) > 0
+            alpha = if (isEnabled) 1f else 0.5f
+            setOnClickListener {
+                startActivity(Intent(requireContext(), LearningGamesActivity::class.java).apply {
+                    putExtra("difficulty", getSelectedDifficulty())
+                    putExtra("category", next.key)
+                })
+            }
+        }
+    }
 
     private fun launchRandomUnlockedGame() {
         val level = XpManager.getLevel(XpManager.getXp(requireContext()))
@@ -689,13 +692,7 @@ class FlashcardFragment : BaseFragment() {
         AutoSync.syncNow(requireContext(), force = true) { outcome ->
             activity?.runOnUiThread {
                 when (outcome) {
-                    AutoSync.Outcome.SUCCESS -> {
-                        view?.let {
-                            updateXpAndLevelStats(it)
-                            updateCategoryBoxes(it)
-                        }
-                        setSyncStatus(getString(R.string.sync_complete))
-                    }
+                    AutoSync.Outcome.SUCCESS -> setSyncStatus(getString(R.string.sync_complete))
                     AutoSync.Outcome.FAILED -> setSyncStatus(getString(R.string.sync_failed))
                     // Another sync is already running, so "syncing" is still the truth.
                     AutoSync.Outcome.SKIPPED -> Unit
@@ -734,23 +731,18 @@ class FlashcardFragment : BaseFragment() {
             val category = intent.getStringExtra("category") ?: "element_symbols"
 
             if (resultDialog?.isVisible == true) return
-            resultDialog = ResultDialogFragment.newInstance(results, gameFinished, totalQuestions, difficulty, totalXp, category)
+            resultDialog = ResultDialogFragment.newInstance(
+                results, gameFinished, totalQuestions, difficulty, totalXp, category,
+                intent.getIntExtra("xp_bonus_percent", 0)
+            )
             resultDialog?.show(childFragmentManager, "GameResultsPopup")
 
             view?.let {
                 updateXpAndLevelStats(it)
                 updateCategoryBoxes(it)
-                if (gameFinished) {
-                    incrementCompletedQuizzes()
-                }
             }
             attemptSyncIfAllowed()
         }
     }
 
-    private fun incrementCompletedQuizzes() {
-        val prefs = requireContext().getSharedPreferences("game_stats", Context.MODE_PRIVATE)
-        val current = prefs.getInt("completed_quizzes", 0)
-        prefs.edit().putInt("completed_quizzes", current + 1).apply()
-    }
 }

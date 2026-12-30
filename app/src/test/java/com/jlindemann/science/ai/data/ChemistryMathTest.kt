@@ -195,6 +195,46 @@ class ChemistryMathTest {
         assertEquals(2, soda["H"])
     }
 
+    private fun reading(input: String) = ChemistryMath.compoundMass(input) { masses[it] }
+        ?.parts?.associate { it.symbol to it.count }
+
+    /** The calculator page's input. The same cases as in the Windows app and on the website. */
+    @Test
+    fun theCalculatorReadsWhatPeopleType() {
+        for ((input, expected) in listOf(
+            "H2O" to "H2 O1",
+            "CH3COOH" to "C2 H4 O2",
+            "2H2O + CO2" to "H4 O4 C1",
+            "2 H2O" to "H4 O2",
+            "Ca(OH)2" to "Ca1 O2 H2",
+            "(NH4)2SO4" to "N2 H8 S1 O4",
+            "K4[Fe(CN)6]" to "K4 Fe1 C6 N6",
+            "[Fe(NH3)6]2(SO4)3" to "Fe2 N12 H36 S3 O12",
+            "CuSO4·5H2O" to "Cu1 S1 O9 H10",
+            "CuSO4•5H2O" to "Cu1 S1 O9 H10",
+            "cuso4*5h2o" to "Cu1 S1 O9 H10",
+            "H₂SO₄" to "H2 S1 O4",
+            "h2so4" to "H2 S1 O4",
+            "H2O +" to "H2 O1",
+        )) {
+            val counts = expected.split(' ').associate { it.trimEnd { c -> c.isDigit() } to it.trimStart { c -> c.isLetter() }.toInt() }
+            assertEquals(input, counts, reading(input))
+        }
+    }
+
+    @Test
+    fun theCalculatorShowsNoTotalForWhatItCannotRead() {
+        for (input in listOf("", "  ", "+", "Ca(", "Ca(OH", "Ca)", "Xy2", "H2,O", "hello", "CuSO4·", "H999999999999", "H99999999(H99999999)99999999")) assertNull(input, reading(input))
+    }
+
+    @Test
+    fun theCalculatorListsTheLargestShareFirst() {
+        val result = ChemistryMath.compoundMass("CH3COOH") { masses[it] }!!
+        assertEquals(listOf("O", "C", "H"), result.parts.map { it.symbol })
+        assertEquals(100.0, result.parts.sumOf { it.percent }, 1e-9)
+        assertEquals(60.052, result.molarMass, 1e-9)
+    }
+
     @Test
     fun anEmptyHydrateSegmentIsNotAFormula() {
         assertNull(counts("CuSO4·"))

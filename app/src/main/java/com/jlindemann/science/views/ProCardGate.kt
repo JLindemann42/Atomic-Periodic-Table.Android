@@ -25,6 +25,9 @@ object ProCardGate {
     /** How opaque the pre-31 scrim is. High enough to hide values, low enough to keep the shape. */
     const val SCRIM_ALPHA = 0.92f
 
+    /** The scrim over a blurred card: only enough for the lock's text to stand out from the drawing. */
+    const val BLURRED_SCRIM_ALPHA = 0.6f
+
     /** Obscure [cardView], or reveal it again when [locked] is false. */
     fun apply(cardView: View?, locked: Boolean) {
         if (cardView == null) return
@@ -36,7 +39,7 @@ object ProCardGate {
                     null
                 }
             )
-            // The blur alone is the whole treatment on API 31+; no scrim needed.
+            // The blur does the hiding on API 31+; the scrim there is a light one, for legibility.
             cardView.alpha = 1f
         } else {
             // No view-level blur available. Fade the card back hard so the scrim above it does the
@@ -45,6 +48,6 @@ object ProCardGate {
         }
     }
 
-    /** True when the scrim view above the card is needed on this device. */
+    /** True when the scrim above the card has to do the hiding, because this device cannot blur. */
     fun needsScrim(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
 }

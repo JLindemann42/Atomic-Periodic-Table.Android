@@ -168,7 +168,13 @@ object AIPersonality {
     fun getDailyFact(context: Context, language: String): String {
         val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
         if (day % 2 == 0) withDataFacts(context, language) { facts, render -> facts.forDay(day / 2)?.let(render) }?.let { return it }
-        return getRandomFact(context, language)
+        return try {
+            // By the day and not at random: the widget is drawn again when it is resized, and the picker shows it too.
+            val facts = getLocalizedContext(context, language).resources.getStringArray(R.array.ai_facts)
+            facts[day / 2 % facts.size]
+        } catch (e: Exception) {
+            getRandomFact(context, language)
+        }
     }
 
     /** Where [elementKey] stands out in the data, for Element of the Day; null when it does not. */

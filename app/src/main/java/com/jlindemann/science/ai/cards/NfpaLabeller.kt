@@ -16,10 +16,8 @@ data class NfpaLabels(
 /**
  * Turns NFPA ratings into localized labels.
  *
- * This is the single owner of that mapping. It previously existed twice — once in `AnswerComposer`
- * for the text answer, and once inside `InfoExtension.setHazards` as **hardcoded English literals**
- * in an app that ships twelve languages. The composer now delegates here rather than a third copy
- * being added for the card.
+ * This is the single owner of that mapping: the text answer (`AnswerComposer`), the chat card and the
+ * element page (`InfoExtension.setHazards`) all take their words from here.
  *
  * Pure: takes a [StringProvider], returns strings, touches no view and no Context.
  */
@@ -69,7 +67,7 @@ object NfpaLabeller {
         else -> R.string.ai_nfpa_unrated
     }
 
-    /** The white quadrant's code: "SA", "W", "OX", or a dash when there is none. */
+    /** The white quadrant's code: "SA", "W", "OX", "RAD" (radioactive), or a dash when there is none. */
     fun specialCode(special: String?): String {
         val value = special?.trim().orEmpty()
         return when {
@@ -85,6 +83,7 @@ object NfpaLabeller {
         "SA" -> R.string.ai_nfpa_special_sa
         "W" -> R.string.ai_nfpa_special_w
         "OX" -> R.string.ai_nfpa_special_ox
+        "RAD" -> R.string.radioactive
         else -> R.string.ai_nfpa_special_none
     }
 

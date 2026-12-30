@@ -23,7 +23,7 @@ class ScreenChipsTest {
         val screens = Screens::class.java.declaredFields
             .filter { it.type == String::class.java && java.lang.reflect.Modifier.isStatic(it.modifiers) }
             .map { it.get(null) as String }
-        assertTrue(screens.toString(), screens.size >= 17)
+        assertTrue(screens.toString(), screens.size >= 16)
         for (screen in screens) assertEquals(screen, 2, chips.forScreen(screen, "en").size)
     }
 

@@ -161,7 +161,7 @@ class AiChatPanelController(
             // the chat reopened.
             isProPlusUser = { ProPlusVersion(activity).getValue() == PRO_PLUS_UNLOCKED },
             onUpgrade = { goToPro() },
-            onShare = { message, shown, card -> shareAnswer(message, shown, card) },
+            onShare = ::shareAnswer,
             onQuizPick = { option -> send(option, SOURCE_QUIZ) }
         )
         recycler.layoutManager = LinearLayoutManager(activity).apply { stackFromEnd = true }
@@ -448,12 +448,12 @@ class AiChatPanelController(
     }
 
     /** Share an answer as a branded image (roadmap 2.10). */
-    private fun shareAnswer(message: ChatMessage, shown: CharSequence, card: View?) {
+    private fun shareAnswer(message: ChatMessage, shown: List<SharedPiece>) {
         // The question is the user's message just before this answer.
         val index = messages.indexOfFirst { it.id == message.id }
         val question = messages.getOrNull(index - 1)?.takeIf { it.isFromUser }?.text
         runCatching {
-            AnswerShareImage.share(activity, AnswerShareImage.render(activity, question, shown, card))
+            AnswerShareImage.share(activity, AnswerShareImage.render(activity, question, shown))
         }.onFailure {
             Toast.makeText(activity, R.string.ai_share_failed, Toast.LENGTH_SHORT).show()
             return
@@ -462,7 +462,7 @@ class AiChatPanelController(
             activity,
             AnalyticsEvent.AI_ANSWER_SHARED,
             AnalyticsParam.HOST to host,
-            AnalyticsParam.HAS_CARD to (card != null)
+            AnalyticsParam.HAS_CARD to shown.any { it.cards.isNotEmpty() }
         )
     }
 
@@ -523,6 +523,7 @@ class AiChatPanelController(
         val remaining = com.jlindemann.science.ai.compose.ChatActionCodec.decode(message.actions) - action
         messages[index] = message.copy(actions = com.jlindemann.science.ai.compose.ChatActionCodec.encode(remaining))
         adapter?.notifyItemChanged(index)
+        saveSession()
     }
 
     // ---- Conversation loading and persistence ------------------------------------------------

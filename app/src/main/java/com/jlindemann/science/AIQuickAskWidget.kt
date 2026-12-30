@@ -1,13 +1,13 @@
 package com.jlindemann.science
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
-import android.os.Build
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
-import com.jlindemann.science.activities.MainActivity
+import com.jlindemann.science.widgets.WidgetLayout
+import com.jlindemann.science.widgets.WidgetSize
 
 /**
  * AI Quick Ask Widget.
@@ -16,23 +16,24 @@ import com.jlindemann.science.activities.MainActivity
 class AIQuickAskWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (appWidgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.ai_quick_ask_widget)
-
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = "OPEN_AI_CHAT"
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            val pendingIntent = PendingIntent.getActivity(context, appWidgetId, intent, flags)
-            views.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
-
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+        for (id in appWidgetIds) {
+            val views = WidgetLayout.forEverySize(context, appWidgetManager, id, DEFAULT_SIZE) { draw(context, it) }
+            appWidgetManager.updateAppWidget(id, views)
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle
+    ) = onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+
+    internal fun draw(context: Context, size: WidgetSize) = RemoteViews(context.packageName, R.layout.ai_quick_ask_widget).apply {
+        // The words need the room more than the second drawing does.
+        val isNarrow = size.width < 190 * context.resources.configuration.fontScale
+        setViewVisibility(R.id.widget_search_icon, if (isNarrow) View.GONE else View.VISIBLE)
+        setOnClickPendingIntent(R.id.widget_container, WidgetLayout.open(context, "ask", "OPEN_AI_CHAT"))
+    }
+
+    private companion object {
+        val DEFAULT_SIZE = WidgetSize(300, 60)
     }
 }

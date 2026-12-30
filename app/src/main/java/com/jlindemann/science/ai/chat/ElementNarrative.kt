@@ -65,7 +65,7 @@ object ElementNarrative {
     private val ASKS_WHY_OR_WHERE = listOf(
         "why", "how", "where", "hur", "varfor", "varifran", "warum", "wie", "wo", "pourquoi", "comment",
         "por que", "como", "perche", "porque", "onde",
-        "क्यों", "कैसे", "为什么", "weishenme", "kyun", "kaise", "hoekom", "bakit", "paano"
+        "क्यों", "कैसे", "为什么", "weishenme", "kyun", "kaise", "hoekom", "waarom", "bakit", "paano"
     )
 
     private val USAGE_SENTENCE_WORDS = listOf("use", "industry", "medicine", "application", "important", "anvandning", "viktig")
@@ -83,6 +83,10 @@ object ElementNarrative {
     )
 
     private const val ENGLISH_CLAUSE_THRESHOLD = 4
+
+    /** What is said when the description says nothing about biology; the safety ratings follow it. */
+    fun noBiology(elementName: String, strings: StringProvider): String =
+        strings.get(R.string.ai_no_bio_data, elementName).trimEnd()
 
     /**
      * Which topic [normalizedQuery] asks about, or null.
@@ -158,7 +162,7 @@ object ElementNarrative {
         // Nothing in the prose. Say so rather than answering a different question.
         return when (topic) {
             Topic.USAGE -> strings.get(R.string.ai_no_usage_data, elementName)
-            Topic.BIOLOGICAL -> strings.get(R.string.ai_no_bio_data, elementName).trimEnd().trimEnd(':')
+            Topic.BIOLOGICAL -> noBiology(elementName, strings)
             Topic.ETYMOLOGY -> strings.get(
                 R.string.ai_no_etymology_data, elementName, known(discoveredBy, strings), known(year, strings)
             )

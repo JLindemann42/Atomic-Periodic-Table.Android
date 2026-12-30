@@ -105,5 +105,7 @@
   "How many valence electrons does phosphorus have?": "@engine",
   "What is the octet rule?": "The **octet rule** says atoms tend to gain, lose or share electrons until they have **eight in their outer shell**, like a noble gas. Hydrogen and helium are content with two.",
   "What is the electron configuration of chlorine?": "@engine",
-  "Why does 4s fill before 3d?": "For potassium and calcium the **4s orbital is lower in energy** than 3d: a 4s electron spends part of its time **close to the nucleus** (it penetrates the inner shells), so it is held more tightly. Once 3d starts filling the two get close in energy, which is why ions such as Fe²⁺ lose their 4s electrons first."
+  "Why does 4s fill before 3d?": "For potassium and calcium the **4s orbital is lower in energy** than 3d: a 4s electron spends part of its time **close to the nucleus** (it penetrates the inner shells), so it is held more tightly. Once 3d starts filling the two get close in energy, which is why ions such as Fe²⁺ lose their 4s electrons first.",
+  "What is density?": "**Density** is how much mass there is in a given volume: **ρ = m / V**, measured in g/cm³ or kg/m³. Water is about **1.0 g/cm³** and quartz sand about **2.65 g/cm³**, so sand sinks quickly, while organic matter that is barely denser than water settles far more slowly.",
+  "What is silicon dioxide?": "**Silicon dioxide** (SiO₂), or silica, is the compound of silicon and oxygen that **quartz** and most **sand** are made of. Each silicon atom is bonded to four oxygen atoms in one giant network, which makes it hard, gives it a melting point of about **1,700 °C** and keeps it from dissolving in water. By mass it is about **47% silicon**."
 }

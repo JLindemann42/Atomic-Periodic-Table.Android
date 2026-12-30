@@ -2,12 +2,14 @@ package com.jlindemann.science.views
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.util.AttributeSet
-import android.view.View
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import androidx.core.graphics.ColorUtils
+import com.jlindemann.science.ai.cards.ChartNumbers
+import com.jlindemann.science.ai.cards.HeatCell
 import com.jlindemann.science.ai.cards.HeatMap
-import com.jlindemann.science.ai.data.UnitConverter
 
 /**
  * One field over the whole table, as a mini periodic table shaded by value (roadmap 2.3).
@@ -18,25 +20,34 @@ import com.jlindemann.science.ai.data.UnitConverter
  */
 class HeatMapView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : ChatChartView(context, attrs, defStyleAttr) {
 
     private var map: HeatMap? = null
-    private val palette = ChartPalette.from(context)
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1f
-        color = palette.outline
-    }
-    private val legendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.onSurface
-        textSize = 22f
-    }
+    private val fillPaint = fill(palette.primary)
+    private val emptyPaint = stroke(palette.grid, .75f)
+    private val pickedPaint = stroke(palette.onSurface, 2f)
+    private val scalePaint = fill(palette.primary)
+    private val lowPaint = text(12f)
 
     fun setMap(map: HeatMap?) {
         this.map = map
-        invalidate()
+        contentChanged(map?.let { "${ChartNumbers.format(it.min)} – ${ChartNumbers.format(it.max)}" })
+    }
+
+    // Eighteen columns; seven periods, a half-row gap, and the two f-block rows.
+    private fun gridHeight(width: Float) = width / COLUMNS * (ROWS + GAP)
+
+    override fun contentHeight(width: Float): Float =
+        if (map == null) 0f else readingHeight + gridHeight(width) + dp(10f) + lineHeight(lowPaint)
+
+    private fun left(cell: HeatCell) = (cell.column - 1) * width / COLUMNS
+    private fun top(cell: HeatCell) = readingHeight + (cell.row - 1 + if (cell.row > 7) GAP else 0f) * width / COLUMNS
+
+    override fun nearest(x: Float, y: Float): Int? {
+        val side = width / COLUMNS
+        return map?.cells?.indexOfFirst { x >= left(it) && x < left(it) + side && y >= top(it) && y < top(it) + side }
+            ?.takeIf { it >= 0 }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -44,49 +55,41 @@ class HeatMapView @JvmOverloads constructor(
         val data = map ?: return
         if (width == 0 || height == 0) return
 
-        // Eighteen columns; seven periods, a half-row gap, and the two f-block rows.
-        val legendHeight = 34f
-        val cell = minOf(width / COLUMNS.toFloat(), (height - legendHeight) / (ROWS + GAP))
-        val inset = cell * 0.08f
-        val originX = (width - cell * COLUMNS) / 2f
-
-        fun top(row: Int): Float = (row - 1 + if (row > 7) GAP else 0f) * cell
-
-        for (c in data.cells) {
-            val x = originX + (c.column - 1) * cell
-            val y = top(c.row)
-            val fraction = c.fraction
-            if (fraction == null) {
-                canvas.drawRect(x + inset, y + inset, x + cell - inset, y + cell - inset, emptyPaint)
-            } else {
-                fillPaint.color = blend(fraction)
-                canvas.drawRect(x + inset, y + inset, x + cell - inset, y + cell - inset, fillPaint)
-            }
+        val side = width / COLUMNS
+        val inset = dp(1f)
+        val corner = dp(2.5f)
+        fun box(cell: HeatCell, paint: Paint) = canvas.drawRoundRect(
+            left(cell) + inset, top(cell) + inset, left(cell) + side - inset, top(cell) + side - inset, corner, corner, paint
+        )
+        for (cell in data.cells) {
+            val fraction = cell.fraction
+            if (fraction == null) box(cell, emptyPaint)
+            else box(cell, fillPaint.apply { color = shade(fraction) })
         }
+        val at = picked?.let(data.cells::getOrNull)
+        if (at != null) box(at, pickedPaint)
 
-        // The legend: the lowest shade, the highest, and the values they stand for.
-        val legendY = height - 10f
-        val swatch = cell * 0.9f
-        fillPaint.color = blend(0.0)
-        canvas.drawRect(originX, legendY - swatch, originX + swatch, legendY, fillPaint)
-        val low = UnitConverter.formatValue(data.min)
-        canvas.drawText(low, originX + swatch + 6f, legendY - 4f, legendPaint)
-        val high = UnitConverter.formatValue(data.max)
-        val highWidth = legendPaint.measureText(high)
-        val highX = originX + cell * COLUMNS - highWidth
-        fillPaint.color = blend(1.0)
-        canvas.drawRect(highX - swatch - 6f, legendY - swatch, highX - 6f, legendY, fillPaint)
-        canvas.drawText(high, highX, legendY - 4f, legendPaint)
+        // The scale: the values that the faintest and the fullest shade stand for.
+        val baseline = height - lowPaint.descent()
+        val low = ChartNumbers.format(data.min)
+        canvas.drawText(low, 0f, baseline, lowPaint)
+        val from = lowPaint.measureText(low) + dp(8f)
+        val to = from + dp(96f)
+        val middle = baseline - centred(lowPaint)
+        scalePaint.shader = LinearGradient(from, 0f, to, 0f, shade(0.0), shade(1.0), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(from, middle - dp(4f), to, middle + dp(4f), dp(4f), dp(4f), scalePaint)
+        canvas.drawText(ChartNumbers.format(data.max), to + dp(8f), baseline, lowPaint)
+
+        drawReading(canvas, at?.let { "${it.symbol}: ${it.value?.let(ChartNumbers::format) ?: "---"}" })
     }
 
     /** A shade from the faint end of the primary colour to the full one. */
-    private fun blend(fraction: Double): Int {
-        val alpha = (MIN_ALPHA + (255 - MIN_ALPHA) * fraction).toInt().coerceIn(0, 255)
-        return Color.argb(alpha, Color.red(palette.primary), Color.green(palette.primary), Color.blue(palette.primary))
-    }
+    private fun shade(fraction: Double): Int = ColorUtils.setAlphaComponent(
+        palette.primary, (MIN_ALPHA + (255 - MIN_ALPHA) * fraction).toInt().coerceIn(0, 255)
+    )
 
     private companion object {
-        const val COLUMNS = 18
+        const val COLUMNS = 18f
         const val ROWS = 9
         const val GAP = 0.5f
         const val MIN_ALPHA = 40

@@ -161,6 +161,9 @@ class CorpusTest {
     /** Why-questions answered with a written explanation and its card (roadmap 2.4). */
     @Test fun explanations() = runFile("explanations")
 
+    /** Questions about chemistry itself, answered by the explanation that lists them. */
+    @Test fun concepts() = runFile("concepts")
+
     /** The ideal gas law, pH, ion configurations, empirical formulas and stoichiometry (roadmap 2.8). */
     @Test fun calculators() = runFile("calculators")
 

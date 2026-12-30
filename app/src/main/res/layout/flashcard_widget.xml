@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A flashcard with its options beside each other, for short answers. The texts here are what the widget picker of
+     Android 12 to 14 shows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_flashcard_widget"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <include layout="@layout/flashcard_widget_header" />
+
+    <include layout="@layout/flashcard_widget_question" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="5"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_option_1"
+            style="@style/WidgetOption"
+            android:layout_width="0dp"
+            android:text="H" />
+
+        <TextView
+            android:id="@+id/widget_option_2"
+            style="@style/WidgetOption"
+            android:layout_width="0dp"
+            android:text="He" />
+
+        <TextView
+            android:id="@+id/widget_option_3"
+            style="@style/WidgetOption"
+            android:layout_width="0dp"
+            android:text="Li" />
+
+        <TextView
+            android:id="@+id/widget_option_4"
+            style="@style/WidgetOption"
+            android:layout_width="0dp"
+            android:text="Be" />
+    </LinearLayout>
+
+    <include layout="@layout/flashcard_widget_footer" />
+</LinearLayout>

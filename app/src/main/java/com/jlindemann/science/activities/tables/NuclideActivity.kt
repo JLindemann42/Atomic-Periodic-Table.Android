@@ -324,6 +324,13 @@ class NuclideActivity : BaseActivity() {
     }
 
     private fun showInfoPanel() {
+        findViewById<TextView>(R.id.nuc_info_text).text = listOf(
+            R.string.decay_alpha,
+            R.string.decay_beta_minus,
+            R.string.decay_beta_plus,
+            R.string.decay_electron_capture,
+            R.string.decay_spontaneous_fission,
+        ).joinToString("\n") { "• " + getString(it) }
         Anim.fadeIn(findViewById<ConstraintLayout>(R.id.nuc_info_panel), 300)
 
         //setting up clickListeners that closes infoPanel
@@ -422,7 +429,9 @@ class NuclideActivity : BaseActivity() {
         findViewById<FrameLayout>(R.id.common_title_back_nuc).layoutParams = params2
 
         val params3 = findViewById<FloatingActionButton>(R.id.nuc_info_fab).layoutParams as ViewGroup.MarginLayoutParams
-        params3.setMargins(0, 0, resources.getDimensionPixelSize(R.dimen.margin), bottom + resources.getDimensionPixelSize(R.dimen.margin))
+        // Above the assistant's button, which stands in the same corner and used to cover this one.
+        val chatButtonSpace = (72 * resources.displayMetrics.density).toInt()
+        params3.setMargins(0, 0, resources.getDimensionPixelSize(R.dimen.margin), bottom + resources.getDimensionPixelSize(R.dimen.margin) + chatButtonSpace)
         findViewById<FloatingActionButton>(R.id.nuc_info_fab).layoutParams = params3
 
     }

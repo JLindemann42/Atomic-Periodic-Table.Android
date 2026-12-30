@@ -122,7 +122,12 @@ object ChemistryMath {
      * pentahydrate came back with 46 oxygens instead of 9 and about six times its real molar mass.
      * Windows fixed this first; see its porting notes, D9.
      */
-    private fun countAtomsWithHydrates(formula: String): LinkedHashMap<String, Int>? {
+    private fun countAtomsWithHydrates(formula: String): LinkedHashMap<String, Int>? =
+        // More atoms than an Int holds is not a formula anybody means, and a count that has wrapped
+        // round is a wrong answer that looks like a right one.
+        try { countSegments(formula) } catch (_: ArithmeticException) { null }
+
+    private fun countSegments(formula: String): LinkedHashMap<String, Int>? {
         if ('·' !in formula) return countAtoms(formula)
 
         val total = LinkedHashMap<String, Int>()
@@ -133,7 +138,7 @@ object ChemistryMath {
             val body = segment.substring(consumed)
             if (body.isEmpty()) return null
             val counts = countAtoms(body) ?: return null
-            for ((symbol, n) in counts) total.merge(symbol, n * (multiplier ?: 1), Int::plus)
+            for ((symbol, n) in counts) total.merge(symbol, Math.multiplyExact(n, multiplier ?: 1), Math::addExact)
         }
         return total.takeIf { it.isNotEmpty() }
     }
@@ -156,7 +161,8 @@ object ChemistryMath {
      *   validated here; the callers differ on what they accept.
      */
     private fun countAtoms(formula: String): LinkedHashMap<String, Int>? {
-        if (formula.isEmpty() || !formula.first().isUpperCase()) return null
+        // A formula may open with a group: (NH4)2SO4, [Co(NH3)6]Cl3.
+        if (formula.isEmpty() || !(formula.first().isUpperCase() || formula.first() == '(')) return null
 
         val counts = LinkedHashMap<String, Int>()
         // Multipliers for the enclosing groups, innermost last.
@@ -178,7 +184,7 @@ object ChemistryMath {
                     index++
                     val multiplier = readNumber(formula, index).also { index += it.second }.first ?: 1
                     val parent = stack.removeLast()
-                    for ((symbol, n) in current) parent.merge(symbol, n * multiplier, Int::plus)
+                    for ((symbol, n) in current) parent.merge(symbol, Math.multiplyExact(n, multiplier), Math::addExact)
                     current = parent
                 }
                 c.isUpperCase() -> {
@@ -188,7 +194,7 @@ object ChemistryMath {
                         symbol += formula[index]; index++
                     }
                     val count = readNumber(formula, index).also { index += it.second }.first ?: 1
-                    current.merge(symbol, count, Int::plus)
+                    current.merge(symbol, count, Math::addExact)
                     sawElement = true
                 }
                 else -> return null
@@ -220,6 +226,41 @@ object ChemistryMath {
             }
         )
     }
+
+    /**
+     * The molar mass calculator's input: compounds joined by "+", each with an optional leading
+     * multiplier, e.g. `2H2O + CO2`. The same reading as the website and the Windows app.
+     *
+     * @return the elements merged across all compounds, largest share of the mass first, or null
+     *   while something cannot be read - a bracket still open, or a symbol no element has. A total
+     *   that quietly leaves part of the input out would be a wrong answer that looks like a right one.
+     */
+    fun compoundMass(input: String, atomicMassOf: (String) -> Double?): FormulaResult? {
+        val counts = LinkedHashMap<String, Int>()
+        for (piece in input.split('+')) {
+            val text = piece.trim()
+            if (text.isEmpty()) continue
+            // Characters [normalise] would drop: "H2,O" is not water.
+            if (text.any { !it.isLetterOrDigit() && !it.isWhitespace() && it !in FORMULA_MARKS && it !in SUBSCRIPTS }) return null
+            try {
+                val (multiplier, consumed) = readNumber(text, 0)
+                val found = elementCounts(text.substring(consumed)) { atomicMassOf(it) != null } ?: return null
+                for ((symbol, n) in found) counts.merge(symbol, Math.multiplyExact(n, multiplier ?: 1), Math::addExact)
+            } catch (_: ArithmeticException) {
+                return null
+            }
+        }
+        val total = counts.entries.sumOf { (symbol, n) -> atomicMassOf(symbol)!! * n }
+        if (total <= 0.0) return null
+        val parts = counts.map { (symbol, n) ->
+            val contribution = atomicMassOf(symbol)!! * n
+            CompositionPart(symbol, n, contribution, contribution / total * 100.0)
+        }
+        return FormulaResult(input.trim(), total, parts.sortedByDescending { it.massContribution })
+    }
+
+    /** What a formula is written with besides letters and digits. */
+    private const val FORMULA_MARKS = "()[]·•*"
 
     /** Neutrons in a specific nuclide: mass number minus proton count. */
     fun neutronsIn(massNumber: Int, atomicNumber: Int): Int? =
@@ -254,17 +295,25 @@ object ChemistryMath {
         for (c in raw.trim()) {
             when {
                 c in SUBSCRIPTS -> append(SUBSCRIPTS.indexOf(c))
-                c == '·' || c == '*' -> append('·')
+                c == '·' || c == '•' || c == '*' -> append('·')
+                // A complex's square brackets group just as round ones do.
+                c == '[' -> append('(')
+                c == ']' -> append(')')
                 c.isLetterOrDigit() || c == '(' || c == ')' -> append(c)
             }
         }
     }
 
-    /** Reads digits at [from]; returns the value (null when absent) and how many chars consumed. */
+    /**
+     * Reads digits at [from]; returns the value (null when absent) and how many chars consumed.
+     *
+     * @throws ArithmeticException for more than an Int holds, which must not be taken for "no number"
+     */
     private fun readNumber(text: String, from: Int): Pair<Int?, Int> {
         var i = from
         while (i < text.length && text[i].isDigit()) i++
         if (i == from) return null to 0
-        return text.substring(from, i).toIntOrNull() to (i - from)
+        val value = text.substring(from, i).toIntOrNull() ?: throw ArithmeticException("count too large")
+        return value to (i - from)
     }
 }

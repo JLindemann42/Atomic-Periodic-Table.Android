@@ -64,9 +64,11 @@ class RetrievalService private constructor(
 
     /**
      * The language to answer [message] in, starting from [active]: by its letters, with element
-     * names as the tie-breaker, and by element names alone when there is no model.
+     * names as the tie-breaker, and by element names alone when there is no model. A question that
+     * the active language lists is in that language, whatever its letters look like.
      */
     fun detectLanguage(message: String, active: String): String {
+        if (explanations(active).listsInOwnWords(message)) return active
         val byNames = { m: String, a: String -> resolver(a).detectLanguage(m, a) }
         return languageDetector?.detect(message, active, byNames) ?: byNames(message, active)
     }

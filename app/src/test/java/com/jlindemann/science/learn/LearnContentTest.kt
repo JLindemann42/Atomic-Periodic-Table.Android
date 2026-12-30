@@ -41,6 +41,85 @@ class LearnContentTest {
         assertEquals(0, content.guideCount("biology"))
     }
 
+    private fun numbered(id: String, number: Int, published: Long = 1L, html: Boolean = false): LearnEntry {
+        val line = "Guide $number of 20"
+        val block = if (html) LearnBlock(LearnBlock.TEXT, html = "<b>Guide</b> $number of 20") else LearnBlock(LearnBlock.TEXT, text = line)
+        return guide(id, id).copy(published = published, sections = listOf(LearnSection(id, listOf(block))))
+    }
+
+    @Test
+    fun `guides published together go by the number they give themselves`() {
+        val content = LearnContent(listOf(numbered("ten", 10), numbered("two", 2, html = true), numbered("later", 1, published = 2L)))
+        assertEquals(listOf("two", "ten", "later"), content.guidesByLevel("chemistry").single().guides.map { it.id })
+        assertEquals(null, LearnContent.seriesNumber(guide("none", "None")))
+    }
+
+    @Test
+    fun `the current subject is the one being read, and then the next that is not`() {
+        val subjects = listOf("introduction", "chemistry", "physics", "mathematics", "biology", "water")
+        val content = LearnContent(
+            listOf(guide("i", "", "introduction"), guide("c1", ""), guide("c2", ""), guide("p", "", "physics"), guide("b", "", "biology"))
+        )
+        fun current(vararg states: Pair<String, LearnEntryState>) = content.currentSubject(subjects, mapOf(*states))
+        fun reading(opened: Long) = LearnEntryState(1, false, opened)
+        fun read(opened: Long) = LearnEntryState(0, true, opened)
+
+        assertEquals("introduction", current())
+        // The guide being read, whatever has been finished since; without one, the guide read last.
+        assertEquals("physics", current("p" to reading(5), "c1" to read(9)))
+        assertEquals("chemistry", current("i" to read(3), "c1" to read(9)))
+        // Read to the end: the next one, past a subject without guides and round to what was skipped.
+        assertEquals("physics", current("i" to read(1), "c1" to read(2), "c2" to read(3)))
+        assertEquals("biology", current("i" to read(1), "p" to read(3)))
+        assertEquals("introduction", current("b" to read(3)))
+        assertEquals(null, current("i" to read(1), "c1" to read(2), "c2" to read(3), "p" to read(4), "b" to read(5)))
+        // An article read last is no subject.
+        assertEquals("introduction", current("why-gold" to read(9)))
+    }
+
+    @Test
+    fun `the band starts at the subject to go on with, and one without a guide comes last`() {
+        val subjects = listOf("introduction", "chemistry", "physics", "mathematics", "biology", "water")
+        val some = LearnContent(
+            listOf(guide("i", "", "introduction"), guide("c", ""), guide("p", "", "physics"), guide("b", "", "biology"))
+        )
+        assertEquals(
+            listOf("introduction", "chemistry", "physics", "biology", "mathematics", "water"), some.bandOrder(subjects, "introduction")
+        )
+        val every = LearnContent(subjects.map { guide(it, "", it) })
+        assertEquals(
+            listOf("physics", "mathematics", "biology", "water", "introduction", "chemistry"), every.bandOrder(subjects, "physics")
+        )
+        assertEquals(
+            listOf("water", "introduction", "chemistry", "physics", "mathematics"), every.bandOrder(subjects, "water").take(5)
+        )
+        // Every guide read.
+        assertEquals(subjects, every.bandOrder(subjects, null))
+    }
+
+    @Test
+    fun `a shelf starts with what is not read yet and holds no more than it is asked for`() {
+        val content = LearnContent(listOf(numbered("three", 3), numbered("one", 1), numbered("two", 2)))
+        assertEquals(listOf("two", "three", "one"), content.shelf("chemistry", 5) { it.id == "one" }.map { it.id })
+        assertEquals(listOf("one", "two"), content.shelf("chemistry", 2) { false }.map { it.id })
+    }
+
+    @Test
+    fun `the journey follows the share of guides finished`() {
+        assertEquals(Journey.NEW, GuideProgress(0, 53, 0).journey)
+        assertEquals(Journey.STARTED, GuideProgress(1, 53, 0).journey)
+        assertEquals(Journey.STARTED, GuideProgress(13, 53, 0).journey)
+        assertEquals(Journey.QUARTER, GuideProgress(14, 53, 0).journey)
+        assertEquals(Journey.QUARTER, GuideProgress(26, 53, 0).journey)
+        assertEquals(Journey.HALF, GuideProgress(27, 53, 0).journey)
+        assertEquals(Journey.HALF, GuideProgress(39, 53, 0).journey)
+        assertEquals(Journey.MOST, GuideProgress(40, 53, 0).journey)
+        assertEquals(Journey.MOST, GuideProgress(52, 53, 0).journey)
+        assertEquals(Journey.ALL, GuideProgress(53, 53, 0).journey)
+        assertEquals(Journey.NEW, GuideProgress(0, 0, 0).journey)
+        assertEquals(Journey.ALL, GuideProgress(1, 1, 0).journey)
+    }
+
     private fun levelled(id: String, level: String?, published: Long? = null, subject: String = "chemistry") =
         LearnEntry(id, LearnEntry.GUIDE, subject, null, id, "Gu", 5, emptyList(), published = published, level = level)
 
@@ -56,6 +135,22 @@ class LearnContentTest {
         ).guidesByLevel("chemistry")
         assertEquals(listOf(LearnEntry.BEGINNER, LearnEntry.INTERMEDIATE, LearnEntry.ADVANCED, null), groups.map { it.level })
         assertEquals(listOf("easy", "medium", "hard", "none"), groups.map { it.guides.single().id })
+    }
+
+    @Test
+    fun `guides shows the easiest level with something left to read`() {
+        val content = LearnContent(
+            listOf(
+                levelled("b1", LearnEntry.BEGINNER, 1L), levelled("b2", LearnEntry.BEGINNER, 2L),
+                levelled("a1", LearnEntry.ADVANCED, 1L), levelled("a2", LearnEntry.ADVANCED, 2L)
+            )
+        )
+        fun current(vararg read: String) = content.currentLevel("chemistry") { it.id in read }?.let { it.level to it.guides.map { guide -> guide.id } }
+        assertEquals(LearnEntry.BEGINNER to listOf("b1", "b2"), current())
+        assertEquals(LearnEntry.BEGINNER to listOf("b2", "b1"), current("b1"))
+        assertEquals(LearnEntry.ADVANCED to listOf("a1", "a2"), current("b1", "b2"))
+        assertEquals(LearnEntry.BEGINNER to listOf("b1", "b2"), current("b1", "b2", "a1", "a2"))
+        assertEquals(null, content.currentLevel("physics") { false })
     }
 
     @Test

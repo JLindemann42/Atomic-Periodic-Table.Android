@@ -3,6 +3,7 @@ package com.jlindemann.science.ai.compose
 import android.app.Activity
 import android.content.Intent
 import com.jlindemann.science.activities.ElementInfoActivity
+import com.jlindemann.science.activities.MainActivity
 import com.jlindemann.science.activities.SolubilityActivity
 import com.jlindemann.science.activities.tables.ConstantsActivity
 import com.jlindemann.science.activities.tables.DictionaryActivity
@@ -16,7 +17,6 @@ import com.jlindemann.science.activities.tables.PoissonActivity
 import com.jlindemann.science.activities.tables.phActivity
 import com.jlindemann.science.activities.tools.CalculatorActivity
 import com.jlindemann.science.activities.tools.EquationBalancerActivity
-import com.jlindemann.science.activities.tools.FlashCardActivity
 import com.jlindemann.science.activities.tools.IdealGasCalculatorActivity
 import com.jlindemann.science.activities.tools.LearningGamesActivity
 import com.jlindemann.science.activities.tools.UnitConversionActivity
@@ -53,6 +53,11 @@ object DeepLinkNavigator {
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
             )
+            return
+        }
+
+        if (action.target == DeepLinkTarget.FLASHCARDS) {
+            activity.startActivity(MainActivity.flashcards(activity))
             return
         }
 
@@ -111,8 +116,7 @@ object DeepLinkNavigator {
         // coefficients for every input — so the chip led from a correct answer to a broken one.
         DeepLinkTarget.REACTION_BALANCER -> EquationBalancerActivity::class.java
         DeepLinkTarget.LEARNING_GAMES -> LearningGamesActivity::class.java
-        DeepLinkTarget.FLASHCARDS -> FlashCardActivity::class.java
-        DeepLinkTarget.ELEMENT_INFO, DeepLinkTarget.RESEND_QUERY, DeepLinkTarget.PRO_PAGE,
+        DeepLinkTarget.FLASHCARDS, DeepLinkTarget.ELEMENT_INFO, DeepLinkTarget.RESEND_QUERY, DeepLinkTarget.PRO_PAGE,
         DeepLinkTarget.REPORT_QUESTION, DeepLinkTarget.GUIDE -> null
     }
 }

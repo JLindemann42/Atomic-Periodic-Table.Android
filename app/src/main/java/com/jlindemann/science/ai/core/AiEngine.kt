@@ -1,6 +1,9 @@
 package com.jlindemann.science.ai.core
 
+import com.jlindemann.science.ai.cards.AnswerAssembly
+import com.jlindemann.science.ai.cards.ChatCard
 import com.jlindemann.science.ai.compose.AnswerComposer
+import com.jlindemann.science.ai.compose.ChatAction
 import com.jlindemann.science.ai.compose.ComposedAnswer
 import com.jlindemann.science.ai.data.DatasetIndex
 import com.jlindemann.science.ai.data.KnowledgeStore
@@ -8,9 +11,25 @@ import com.jlindemann.science.ai.data.LocalizedView
 import com.jlindemann.science.ai.exec.QueryExecutor
 import com.jlindemann.science.ai.nlu.ClauseSplitter
 import com.jlindemann.science.ai.nlu.FieldResolver
+import com.jlindemann.science.ai.nlu.Lexicon
 import com.jlindemann.science.ai.nlu.QueryPlanner
+import com.jlindemann.science.ai.nlu.QuestionParts
 import com.jlindemann.science.ai.retrieval.EntityResolver
 import com.jlindemann.science.ai.retrieval.HybridRetriever
+
+/**
+ * An answer without its sources section, so that several can stand over one.
+ *
+ * @property cards its visuals, each with its place in the text ([com.jlindemann.science.ai.cards.AnswerLayout])
+ * @property about the elements it names, for what is asked next
+ */
+internal class AnswerBody(
+    val text: String,
+    val cards: List<ChatCard>,
+    val about: List<String>,
+    val actions: List<ChatAction>,
+    val citations: List<Citation>
+)
 
 /**
  * Plans, executes and composes an answer from the app's own data.
@@ -45,12 +64,13 @@ class AiEngine(
     private val cardPolicy: com.jlindemann.science.ai.cards.ChatCardPolicy =
         com.jlindemann.science.ai.cards.ChatCardPolicy.DEFAULT,
     /** The reviewed explanations for this language (roadmap 2.4); none, for a test that does not need them. */
-    explanations: com.jlindemann.science.ai.data.Explanations = com.jlindemann.science.ai.data.Explanations.EMPTY
+    private val explanations: com.jlindemann.science.ai.data.Explanations = com.jlindemann.science.ai.data.Explanations.EMPTY
 ) {
 
     private val planner = QueryPlanner(store, datasets, entities, FieldResolver(strings), retriever, explanations)
     private val executor = QueryExecutor(store, datasets, localized, strings, entitlements, explanations)
     private val composer = AnswerComposer(store, localized, strings, cardPolicy)
+    private val questionParts = QuestionParts(planner)
 
     /**
      * The plan behind the most recent answer, or null when the engine deferred.
@@ -81,69 +101,118 @@ class AiEngine(
         lastDecline = null
         if (query.isBlank()) return null.also { lastDecline = DeclineReason.NO_MATCH }
 
-        // A question that asks two things is tried first. The whole query often plans to
-        // something — "the density of gold and how does it compare to lead" plans as a
-        // comparison — so checking single-clause first would answer half the question and
-        // never notice the other half.
-        compoundAnswer(query, state)?.let { return it }
+        val body = (if (isListed(query)) null else several(ClauseSplitter.sentences(query), state))
+            ?: body(query, state) ?: return null
+        return ComposedAnswer(body.text + sourcesFor(body.citations), body.actions, body.cards)
+    }
 
+    /** The sources section of an answer put together from several. */
+    internal fun sourcesFor(citations: List<Citation>): String = composer.citationsFor(citations)
+
+    /**
+     * The answer to one sentence, that may ask for several things, without its sources: those stand
+     * once under everything that is said together.
+     */
+    internal fun body(query: String, state: DialogueState): AnswerBody? {
+        lastPlan = null
+        lastDecline = null
+
+        // A question with an answer of its own is not split in two: "difference between fission and fusion".
+        val listed = isListed(query)
         val plan = planner.plan(query, state)
-        if (plan.intent == Intent.UNKNOWN) return null.also { lastDecline = plan.declined ?: DeclineReason.NO_MATCH }
-        if (plan.confidence < planner.threshold) return null.also { lastDecline = DeclineReason.LOW_CONFIDENCE }
+        val claimed = plan.intent != Intent.UNKNOWN && plan.confidence >= planner.threshold
 
-        val result = executor.execute(plan) ?: return null.also { lastDecline = DeclineReason.NO_RESULT }
-        val composed = composer.compose(result, plan)
-        if (composed.text.isBlank()) return null.also { lastDecline = DeclineReason.NO_RESULT }
+        // Whether the question asks for more than its plan comes first. The whole query often plans to
+        // something — "the density of gold and the melting point of iron" plans as a comparison — so
+        // answering the plan first would answer half the question and never notice the rest.
+        if (!listed && (claimed || plan.intent == Intent.UNKNOWN)) {
+            partPlans(query, plan, state)?.let { run(it, state) }?.let { return it }
+        }
+        if (!listed) several(ClauseSplitter.clauses(query), state)?.let { return it }
 
-        state.noteAnswer(plan, resultKeys(result))
-        lastPlan = plan
-        return composed
+        if (!claimed) {
+            lastDecline = if (plan.intent == Intent.UNKNOWN) plan.declined ?: DeclineReason.NO_MATCH else DeclineReason.LOW_CONFIDENCE
+            return null
+        }
+        return run(listOf(plan), state) ?: null.also { lastDecline = DeclineReason.NO_RESULT }
+    }
+
+    /** The plans [query] needs, or null when [plan] is enough. */
+    private fun partPlans(query: String, plan: QueryPlan, state: DialogueState): List<QueryPlan>? {
+        val parts = questionParts.of(query, plan, state)
+        if (parts != null || (plan.intent != Intent.PROPERTY_LOOKUP && plan.intent != Intent.UNKNOWN) ||
+            state.lastPlan?.intent != Intent.TREND
+        ) return parts
+        // "The trend of electronegativity in group 17 and ionization energy in period 3": the second is a trend too.
+        val trend = planner.plan("${Lexicon.TREND_WORDS[0]} $query", state)
+        return if (trend.intent == Intent.TREND && trend.filters.isNotEmpty() && planner.entities.resolveAll(query, 1).isEmpty())
+            listOf(trend) else null
     }
 
     /**
-     * Answer a two-part question, or return null so it is planned as one.
-     *
-     * Each clause is planned in turn against a scratch state, so the second inherits the
-     * subject of the first — "…and how does **it** compare to lead" resolves through exactly
-     * the same slot-inheritance that makes a follow-up turn work.
-     *
-     * All or nothing: if either clause fails to plan, the whole attempt is abandoned and the
-     * query falls through to be handled whole. A partial compound answer would be worse than
-     * the single-clause answer it replaced.
+     * What [plans] say, one after another; null unless each of them says something. All or nothing: a
+     * partial answer would be worse than the one it replaced.
      */
-    private fun compoundAnswer(query: String, state: DialogueState): ComposedAnswer? {
-        val clauses = ClauseSplitter.split(query) ?: return null
-
+    private fun run(plans: List<QueryPlan>, state: DialogueState): AnswerBody? {
         val scratch = state.copyOf()
-        val answers = ArrayList<ComposedAnswer>(clauses.size)
-        val citations = ArrayList<Citation>(clauses.size * 2)
-        var lastClausePlan: QueryPlan? = null
-        for (clause in clauses) {
-            val plan = planner.plan(clause, scratch)
-            if (plan.intent == Intent.UNKNOWN || plan.confidence < planner.threshold) return null
-            lastClausePlan = plan
+        val said = AnswerAssembly()
+        val alone = plans.size == 1
+        var only: List<ChatCard>? = null
+        val citations = ArrayList<Citation>()
+        val actions = ArrayList<ChatAction>()
+        for (plan in plans) {
             val result = executor.execute(plan) ?: return null
-            // Bodies only, so the merged answer carries one sources section rather than one
-            // after every clause.
+            // Bodies only, so the merged answer carries one sources section rather than one after every part.
             val composed = composer.composeBody(result, plan)
             if (composed.text.isBlank()) return null
-            scratch.noteAnswer(plan, resultKeys(result))
-            answers.add(composed)
+            said.add(composed.text, composed.cards)
+            // On its own a card stands after everything that is said, the sources too.
+            if (alone && composed.cards.size == 1) only = composed.cards
             citations.addAll(result.citations)
+            actions.addAll(composed.actions)
+            scratch.noteAnswer(plan, resultKeys(result))
         }
-        if (answers.size < 2) return null
 
+        val about = plans.flatMap { it.elementKeys }.distinct()
+        if (!alone) {
+            // What comes next is about all of it: "which is denser?" after two elements, "and silver?"
+            // after two values.
+            val values = plans.filter { it.intent == Intent.PROPERTY_LOOKUP }
+            if (about.size == 1 && values.isNotEmpty())
+                scratch.noteAnswer(values[0].copy(fieldIds = values.flatMap { it.fieldIds }.distinct()), about)
+            scratch.noteTogether(about)
+        }
         state.adopt(scratch)
-        // The final clause's plan. A compound answer has no single plan, and the last clause is the
-        // one the conversation is left focused on.
-        lastPlan = lastClausePlan
-        return ComposedAnswer(
-            text = answers.joinToString("\n\n") { it.text } +
-                    composer.citationsFor(citations.distinctBy { it.label to it.source }),
-            actions = answers.flatMap { it.actions }.distinctBy { it.label },
-            // One card per message. Two visuals in a single bubble is clutter, and it would make the
-            // adapter's view-type scheme combinatorial for no gain.
-            card = answers.firstNotNullOfOrNull { it.card }
+        lastPlan = plans.last()
+
+        val sources = merged(citations)
+        return AnswerBody(
+            said.text, only ?: said.cards, about, actions.distinctBy { it.label },
+            if (alone) sources.take(AnswerComposer.MAX_CITATIONS) else sources
+        )
+    }
+
+    /**
+     * The answers to [parts] together, or null unless all of them have one.
+     *
+     * Each is planned in turn against a scratch state, so the second inherits the subject of the first
+     * — "…and how does **it** compare to lead" resolves through exactly the same slot-inheritance that
+     * makes a follow-up turn work.
+     */
+    private fun several(parts: List<String>, state: DialogueState): AnswerBody? {
+        if (parts.size < 2) return null
+        val scratch = state.copyOf()
+        val said = AnswerAssembly()
+        val bodies = parts.map { part ->
+            (body(part, scratch) ?: return null).also { said.add(it.text, it.cards) }
+        }
+        val about = bodies.flatMap { it.about }.distinct()
+        scratch.noteTogether(about)
+        state.adopt(scratch)
+        return AnswerBody(
+            said.text, said.cards, about,
+            bodies.flatMap { it.actions }.distinctBy { it.label },
+            merged(bodies.flatMap { it.citations })
         )
     }
 
@@ -158,6 +227,12 @@ class AiEngine(
     fun wouldAnswer(query: String, state: DialogueState): QueryPlan? =
         planner.plan(query, state.copyOf())
             .takeIf { it.intent != Intent.UNKNOWN && it.confidence >= planner.threshold }
+
+    /** Whether an explanation lists [query] as one of its questions. */
+    fun isListed(query: String): Boolean = planner.listedPlan(query) != null
+
+    /** The questions to offer after the explanation [key]. */
+    fun nextQuestions(key: String): List<String> = explanations.nextQuestions(key)
 
     /**
      * Run an intent directly against a known element, bypassing query parsing.
@@ -220,8 +295,11 @@ class AiEngine(
         return composer.compose(result, plan)
     }
 
-    private companion object {
-        const val DEFAULT_ISOTOPES = 8
+    internal companion object {
+        private const val DEFAULT_ISOTOPES = 8
+
+        /** [citations] without the ones that say the same. */
+        fun merged(citations: List<Citation>): List<Citation> = citations.distinctBy { it.label to it.source }
     }
 
     private fun resultKeys(result: ExecutionResult): List<String> = when (result) {
@@ -229,12 +307,13 @@ class AiEngine(
         is ExecutionResult.Comparison -> result.elements.map { it.key }
         is ExecutionResult.ElementList -> result.results.map { it.element.key }
         is ExecutionResult.Trend -> result.points.map { it.element.key }
-        is ExecutionResult.Explanation -> result.trend?.points?.map { it.element.key } ?: listOfNotNull(result.ionization?.key)
+        is ExecutionResult.Explanation -> result.trend?.points?.map { it.element.key } ?: listOfNotNull((result.about ?: result.ionization)?.key)
         is ExecutionResult.IonConfiguration -> listOf(result.element.key)
+        is ExecutionResult.IonElectrons -> listOf(result.element.key)
         is ExecutionResult.Aggregate -> result.contributors.map { it.element.key }
         is ExecutionResult.Isotopes -> listOf(result.element.key)
         is ExecutionResult.Safety -> listOf(result.element.key)
-        is ExecutionResult.EmissionSpectrum -> listOf(result.element.key)
+        is ExecutionResult.EmissionSpectrum -> result.elements.map { it.key }
         is ExecutionResult.Comparative -> listOf(result.winner.key, result.loser.key)
         is ExecutionResult.Neighbour -> listOf(result.to.key)
         is ExecutionResult.Nuclide -> listOf(result.element.key)

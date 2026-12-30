@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingTop="80dp"
+            android:paddingTop="@dimen/page_title_space"
             android:paddingHorizontal="16dp">
 
             <TextView
@@ -41,11 +41,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Question text"
-                android:textSize="28sp"
+                android:textSize="@dimen/quiz_question_text"
                 android:textStyle="bold"
                 android:textColor="?attr/colorOnSurface"
                 android:gravity="center"
-                android:layout_marginBottom="24dp"/>
+                android:layout_marginBottom="@dimen/quiz_question_space"/>
 
             <ProgressBar
                 android:id="@+id/time_progress"
@@ -71,7 +71,7 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/answer_1"
                     android:layout_width="0dp"
-                    android:layout_height="120dp"
+                    android:layout_height="@dimen/quiz_answer_height"
                     android:layout_columnWeight="1"
                     android:layout_rowWeight="1"
                     android:layout_margin="8dp"
@@ -94,7 +94,7 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/answer_2"
                     android:layout_width="0dp"
-                    android:layout_height="120dp"
+                    android:layout_height="@dimen/quiz_answer_height"
                     android:layout_columnWeight="1"
                     android:layout_rowWeight="1"
                     android:layout_margin="8dp"
@@ -117,7 +117,7 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/answer_3"
                     android:layout_width="0dp"
-                    android:layout_height="120dp"
+                    android:layout_height="@dimen/quiz_answer_height"
                     android:layout_columnWeight="1"
                     android:layout_rowWeight="1"
                     android:layout_margin="8dp"
@@ -140,7 +140,7 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/answer_4"
                     android:layout_width="0dp"
-                    android:layout_height="120dp"
+                    android:layout_height="@dimen/quiz_answer_height"
                     android:layout_columnWeight="1"
                     android:layout_rowWeight="1"
                     android:layout_margin="8dp"

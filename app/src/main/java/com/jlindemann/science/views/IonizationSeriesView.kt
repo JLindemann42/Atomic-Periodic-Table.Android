@@ -4,9 +4,11 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
-import android.view.View
+import com.jlindemann.science.ai.cards.ChartNumbers
 import com.jlindemann.science.ai.cards.ChartScale
+import com.jlindemann.science.ai.cards.ChartTicks
 import com.jlindemann.science.ai.cards.IonizationSeries
+import kotlin.math.abs
 import kotlin.math.log10
 
 /**
@@ -19,80 +21,95 @@ import kotlin.math.log10
  */
 class IonizationSeriesView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : ChatChartView(context, attrs, defStyleAttr) {
 
     private var series: IonizationSeries? = null
-    private val palette = ChartPalette.from(context)
 
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
-        color = palette.primary
-    }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.primary }
-    private val closurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-        color = palette.error
-        pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f, 6f), 0f)
-    }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.onSurface
-        textSize = 26f
-    }
+    private val linePaint = stroke(palette.primary, 2f)
+    private val dotPaint = fill(palette.primary)
+    private val closurePaint = stroke(palette.onSurfaceVariant, 1.2f, dashed = true)
+    private val gridPaint = stroke(palette.grid, .75f)
+    private val labelPaint = text(align = Paint.Align.RIGHT)
+    private val orderPaint = text(align = Paint.Align.CENTER)
+
+    /** Where the steps are drawn, kept from the last draw for reading them by touch. */
+    private var left = 0f
 
     fun setSeries(series: IonizationSeries?) {
         this.series = series
-        invalidate()
+        contentChanged(series?.steps?.joinToString { "${it.order}: ${it.display}" })
     }
+
+    override fun contentHeight(width: Float): Float =
+        if (series == null) 0f else readingHeight + dp(PLOT_DP) + dp(6f) + lineHeight(orderPaint)
+
+    private fun x(index: Int, count: Int): Float {
+        val inset = dp(8f)
+        return left + inset + (width - left - inset * 2) * index / (count - 1).coerceAtLeast(1)
+    }
+
+    override fun nearest(x: Float, y: Float): Int? =
+        series?.steps?.let { steps -> steps.indices.minByOrNull { abs(x(it, steps.size) - x) } }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val data = series ?: return
-        if (data.steps.isEmpty() || width == 0 || height == 0) return
+        val steps = data.steps
+        if (steps.isEmpty() || width == 0 || height == 0) return
 
-        val left = 40f
-        val right = width - 20f
-        val top = 20f
-        val bottom = height - 40f
+        val log = data.suggestedScale == ChartScale.LOG10
+        fun scaled(value: Double) = if (log) log10(value) else value
+        val values = steps.map { scaled(it.electronVolts) }
+        val room = ((values.max() - values.min()).takeIf { it > 0 } ?: 1.0) * .08
+        val low = values.min() - room
+        val high = values.max() + room
+        val top = readingHeight
+        val bottom = top + dp(PLOT_DP)
+        fun y(value: Double): Float = (bottom - (bottom - top) * ((value - low) / (high - low))).toFloat()
 
-        val values = data.steps.map {
-            if (data.suggestedScale == ChartScale.LOG10) log10(it.electronVolts) else it.electronVolts
+        val lowest = steps.minOf { it.electronVolts }
+        val highest = steps.maxOf { it.electronVolts }
+        val ticks = (if (log) ChartTicks.log(lowest, highest) else ChartTicks.linear(lowest, highest))
+            .map { scaled(it) to ChartNumbers.format(it) }
+        left = ticks.maxOf { labelPaint.measureText(it.second) } + dp(6f)
+
+        canvas.drawText("eV", left - dp(6f), top - dp(4f), labelPaint)
+        for ((at, label) in ticks) {
+            canvas.drawLine(left, y(at), width.toFloat(), y(at), gridPaint)
+            canvas.drawText(label, left - dp(6f), y(at) + centred(labelPaint), labelPaint)
         }
-        val minValue = values.min()
-        val maxValue = values.max()
-        val span = (maxValue - minValue).takeIf { it > 0 } ?: 1.0
 
-        fun x(index: Int): Float =
-            left + (right - left) * index / (data.steps.size - 1).coerceAtLeast(1)
-        fun y(value: Double): Float =
-            (bottom - (bottom - top) * ((value - minValue) / span)).toFloat()
-
-        // Dashed rules where a closed shell is being broken into. Drawn first so the series sits
-        // over them.
-        for ((index, step) in data.steps.withIndex()) {
-            if (step.order in data.shellClosureAfter && index < data.steps.size - 1) {
-                val mid = (x(index) + x(index + 1)) / 2f
-                canvas.drawLine(mid, top, mid, bottom, closurePaint)
+        // A dashed rule where a closed shell is being broken into, behind the series.
+        for ((index, step) in steps.withIndex()) {
+            if (step.order in data.shellClosureAfter && index < steps.size - 1) {
+                val middle = (x(index, steps.size) + x(index + 1, steps.size)) / 2f
+                canvas.drawLine(middle, top, middle, bottom, closurePaint)
             }
         }
 
-        for (index in 0 until data.steps.size - 1) {
-            canvas.drawLine(x(index), y(values[index]), x(index + 1), y(values[index + 1]), linePaint)
+        for (index in 0 until steps.size - 1) {
+            canvas.drawLine(
+                x(index, steps.size), y(values[index]), x(index + 1, steps.size), y(values[index + 1]), linePaint
+            )
         }
-        for (index in data.steps.indices) {
-            canvas.drawCircle(x(index), y(values[index]), 5f, dotPaint)
+        val radius = dp(if (steps.size > MANY) 2f else 3.5f)
+        for (index in steps.indices) {
+            canvas.drawCircle(x(index, steps.size), y(values[index]), if (index == picked) dp(6f) else radius, dotPaint)
         }
 
-        // Only the first, last and closure steps are labelled; thirty labels at this size is noise.
-        val labelled = buildSet {
-            add(0)
-            add(data.steps.size - 1)
-            data.steps.forEachIndexed { i, s -> if (s.order in data.shellClosureAfter) add(i) }
+        val orders = ChartTicks.whole(steps.first().order, steps.last().order, 6).toSet()
+        for ((index, step) in steps.withIndex()) {
+            if (step.order in orders) {
+                canvas.drawText(step.order.toString(), x(index, steps.size), bottom + dp(6f) - orderPaint.ascent(), orderPaint)
+            }
         }
-        for (index in labelled) {
-            val step = data.steps.getOrNull(index) ?: continue
-            canvas.drawText(step.display, x(index) - 12f, y(values[index]) - 12f, textPaint)
-        }
+        drawReading(canvas, picked?.let(steps::getOrNull)?.let { "${it.order}: ${it.display}" })
+    }
+
+    private companion object {
+        const val PLOT_DP = 150f
+
+        /** Beyond this many steps full-sized dots run together. */
+        const val MANY = 20
     }
 }

@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.jlindemann.science.ai.core.Intent
 import com.jlindemann.science.ai.data.DeepLinkTarget
 import com.jlindemann.science.learn.LearnBlock
 import com.jlindemann.science.learn.LearnEntry
@@ -121,10 +122,17 @@ class GuideAnswersTest {
         }
         val quiz = asked.filter { it.type == LearnBlock.QUIZ }
         assertTrue(quiz.size > 100)
+        val explained = ArrayList<String>()
         for (block in quiz) {
             val question = org.jsoup.Jsoup.parse(block.question!!).text()
             val right = org.jsoup.Jsoup.parse(block.options!![block.correct!!]).text()
             val reply = ChatFixture.chat(guides = answers).ask(question)
+            // An explanation that lists the question says more than its right option.
+            val listed = reply.plan?.takeIf { it.intent in listOf(Intent.EXPLANATION, Intent.DATASET_LOOKUP) }?.literal
+            if (reply.source == ReplySource.ENGINE && listed != null) {
+                explained.add("$question [$right] → $listed")
+                continue
+            }
             // A sum is worked out rather than quoted, and a question also suggested for Ask Atomic gets the
             // fuller answer; either way the guide answers it.
             val quoted = reply.text.startsWith(ChatFixture.strings().get(com.jlindemann.science.R.string.ai_guide_from, ""))
@@ -133,6 +141,7 @@ class GuideAnswersTest {
             }
         }
         assertEquals(failures.joinToString("\n"), 0, failures.size)
+        assertTrue(explained.joinToString("\n"), explained.size < quiz.size / 4)
     }
 
     @Test
@@ -140,5 +149,20 @@ class GuideAnswersTest {
         assumeTrue(ChatFixture.available)
         val reply = ChatFixture.chat(guides = small).ask("What is the density of gold?")
         assertNotEquals(ReplySource.GUIDE, reply.source)
+    }
+
+    @Test
+    fun `a guide does not answer for another formula, or for something more general`() {
+        val guides = GuideAnswers(listOf(
+            GuideQuestion(GuideQuestion.ASK, "Is ammonia an acid or a base?", "A weak base.", "post-3", "Acids"),
+            GuideQuestion(GuideQuestion.QUIZ, "What is the molar mass of CO₂?", "44.01 g/mol", "post-4", "Moles"),
+            GuideQuestion(GuideQuestion.ASK, "How many electrons does Cl⁻ have?", "18", "post-2", "Ions"),
+            GuideQuestion(GuideQuestion.ASK, "Which group is calcium in, and what else is in it?", "Group 2.", "post-5", "Groups")
+        ))
+        for (other in listOf("molar mass of H2O and CO2", "define molar mass", "what is an acid and a base", "how many electrons does Fe3+ have")) {
+            assertNull(other, guides.match(other))
+        }
+        assertEquals("post-4", guides.match("molar mass of CO2")!!.entryId)
+        assertEquals("post-5", guides.match("what group is calcium in")!!.entryId)
     }
 }

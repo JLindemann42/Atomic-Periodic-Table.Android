@@ -258,28 +258,28 @@ class Workings(private val strings: StringProvider) {
                 result.tally.map { strings.get(R.string.ai_equation_tally_row, it.symbol, it.left, it.right) }
     }
 
-    /**
-     * Four significant figures, and powers of ten outside 0.001 to a million: the steps are where a
-     * reader checks the arithmetic, and the two decimals the answers round to would show a
-     * remaining fraction of 0.0039 as 0.
-     */
-    private fun number(value: Double): String {
-        if (value == 0.0 || !value.isFinite()) return UnitConverter.formatValue(value)
-        val magnitude = kotlin.math.abs(value)
-        if (magnitude >= 1e6 || magnitude < 1e-3) {
-            val exponent = kotlin.math.floor(kotlin.math.log10(magnitude)).toInt()
-            val mantissa = BigDecimal(value / Math.pow(10.0, exponent.toDouble())).round(MathContext(4))
-            return "${mantissa.stripTrailingZeros().toPlainString()} × 10${superscript(exponent)}"
+    companion object {
+        private const val LETTERS = "abcdefghijklmnopqrstuvwxyz"
+
+        /**
+         * Four significant figures, and powers of ten outside 0.001 to a million: the steps are where a
+         * reader checks the arithmetic, and the two decimals the answers round to would show a
+         * remaining fraction of 0.0039 as 0.
+         */
+        fun number(value: Double): String {
+            if (value == 0.0 || !value.isFinite()) return UnitConverter.formatValue(value)
+            val magnitude = kotlin.math.abs(value)
+            if (magnitude >= 1e6 || magnitude < 1e-3) {
+                val exponent = kotlin.math.floor(kotlin.math.log10(magnitude)).toInt()
+                val mantissa = BigDecimal(value / Math.pow(10.0, exponent.toDouble())).round(MathContext(4))
+                return "${mantissa.stripTrailingZeros().toPlainString()} × 10${superscript(exponent)}"
+            }
+            return BigDecimal(value).round(MathContext(4)).stripTrailingZeros().toPlainString()
         }
-        return BigDecimal(value).round(MathContext(4)).stripTrailingZeros().toPlainString()
-    }
 
-    private fun superscript(n: Int): String {
-        val digits = "⁰¹²³⁴⁵⁶⁷⁸⁹"
-        return (if (n < 0) "⁻" else "") + kotlin.math.abs(n).toString().map { digits[it - '0'] }.joinToString("")
-    }
-
-    private companion object {
-        const val LETTERS = "abcdefghijklmnopqrstuvwxyz"
+        private fun superscript(n: Int): String {
+            val digits = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+            return (if (n < 0) "⁻" else "") + kotlin.math.abs(n).toString().map { digits[it - '0'] }.joinToString("")
+        }
     }
 }

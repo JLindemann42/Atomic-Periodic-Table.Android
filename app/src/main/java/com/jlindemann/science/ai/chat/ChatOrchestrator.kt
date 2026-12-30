@@ -1,22 +1,33 @@
 package com.jlindemann.science.ai.chat
 
 import com.jlindemann.science.R
+import com.jlindemann.science.ai.cards.AnswerAssembly
 import com.jlindemann.science.ai.cards.ChatCard
 import com.jlindemann.science.ai.cards.ChatCardPolicy
+import com.jlindemann.science.ai.cards.at
+import com.jlindemann.science.ai.cards.place
 import com.jlindemann.science.ai.compose.ChatAction
 import com.jlindemann.science.ai.core.AiEngine
+import com.jlindemann.science.ai.core.Citation
 import com.jlindemann.science.ai.core.DeclineReason
 import com.jlindemann.science.ai.core.DialogueState
 import com.jlindemann.science.ai.core.Entitlements
+import com.jlindemann.science.ai.core.Filter
 import com.jlindemann.science.ai.core.QueryPlan
 import com.jlindemann.science.ai.core.StringProvider
 import com.jlindemann.science.ai.data.DeepLinkTarget
 import com.jlindemann.science.ai.data.ElementRecord
 import com.jlindemann.science.ai.data.FieldValue
 import com.jlindemann.science.ai.data.ReactivityScale
+import com.jlindemann.science.ai.data.SeriesId
+import com.jlindemann.science.ai.nlu.ClauseSplitter
+import com.jlindemann.science.ai.nlu.Lexicon
+import com.jlindemann.science.ai.nlu.OperatorExtractor
+import com.jlindemann.science.ai.nlu.QuestionParts
 import com.jlindemann.science.ai.retrieval.FuzzyMatch
 import com.jlindemann.science.ai.retrieval.RetrievalService
 import com.jlindemann.science.ai.retrieval.TextMatching
+import com.jlindemann.science.ai.retrieval.Tokenizer
 import com.jlindemann.science.quiz.GeneratorContext
 import java.util.Locale
 import kotlin.random.Random
@@ -49,15 +60,22 @@ data class ChatReply(
     val text: String,
     val source: ReplySource,
     val actions: List<ChatAction> = emptyList(),
-    val card: ChatCard? = null,
+    /** The answer's visuals, each with its place in the text ([com.jlindemann.science.ai.cards.AnswerLayout]). */
+    val cards: List<ChatCard> = emptyList(),
     val suggestions: List<String> = emptyList(),
     val plan: QueryPlan? = null,
     val declineReason: DeclineReason? = null,
     /** A quiz step drawn as a card with tappable answers, its verdict and XP (see [QuizView]). */
     val quiz: QuizView? = null,
-    /** The element an overview is about, drawn as a periodic-table tile. */
-    val tile: ElementTile? = null
-)
+    /** The elements it is an overview of, drawn as periodic-table tiles, each with its place in the text. */
+    val tiles: List<ElementTile> = emptyList()
+) {
+    /** The first of [cards], or null. */
+    val card: ChatCard? get() = cards.firstOrNull()
+
+    /** The first of [tiles], or null. */
+    val tile: ElementTile? get() = tiles.firstOrNull()
+}
 
 /**
  * Owns one conversation: detects the language of each message, asks the engine, and handles
@@ -89,7 +107,9 @@ class ChatOrchestrator(
     /** The study coach's deck (roadmap 2.6), or null where there is none. Used only with PRO. */
     private val study: com.jlindemann.science.study.StudyAccess? = null,
     /** The questions the guides ask, with their answers; null while there are no guides. */
-    private val guides: () -> GuideAnswers? = { null }
+    private val guides: () -> GuideAnswers? = { null },
+    /** A question's XP with the user's bonus on it, so that the XP shown is the XP [onXp] gets. */
+    private val withXpBonus: (Int) -> Int = { it }
 ) {
 
     private val store = retrieval.store
@@ -125,10 +145,170 @@ class ChatOrchestrator(
      */
     fun ask(message: String): ChatReply {
         if (message.isBlank()) return decline("en", DeclineReason.NO_MATCH)
+        return answer(asTyped(message))
+    }
+
+    private fun answer(message: String): ChatReply {
 
         // Per message, not per session: a thread can switch language and each turn is answered in
         // the language it was asked in.
         state.activeLanguage = retrieval.detectLanguage(message, state.activeLanguage)
+
+        if (quizRun != null || state.pendingQuizAnswer != null) return answerOne(message)
+        val strings = stringsFor(state.activeLanguage)
+
+        // "Hello, what is the density of gold?" is answered, not only greeted.
+        withoutGreeting(message)?.let { question ->
+            val before = state.copyOf()
+            val answer = several(question, strings) ?: answerOne(question)
+            if (answer.source != ReplySource.DECLINED) return answer
+            state.adopt(before)
+        }
+        return several(message, strings) ?: answerOne(message)
+    }
+
+    /**
+     * One answered question of a message that asks several.
+     *
+     * @property missing there is no answer to it, which is said in its place
+     * @property byEngine whether the engine answered it from the app's data
+     */
+    private class PartAnswer(
+        val question: String,
+        val missing: Boolean = false,
+        val byEngine: Boolean = false,
+        val text: String = "",
+        val cards: List<ChatCard> = emptyList(),
+        val actions: List<ChatAction> = emptyList(),
+        val citations: List<Citation> = emptyList(),
+        val about: List<String> = emptyList(),
+        val tile: ElementTile? = null,
+        val plan: QueryPlan? = null,
+        val source: ReplySource = ReplySource.DECLINED
+    )
+
+    /** Whether what is being answered is one of several questions; the chips then come once, after the last. */
+    private var isPart = false
+
+    /**
+     * The answers to a message that asks several questions, each under its question unless all are
+     * short; null when it asks one. A question that has no answer is said to have none, and does not
+     * take the others' away.
+     */
+    private fun several(message: String, strings: StringProvider): ChatReply? {
+        val engine = engineFor(strings.language)
+        if (engine.isListed(message)) return null
+        var parts = ClauseSplitter.sentences(message)
+
+        // "Is gold radioactive and is it a metal": what "and" seems to join is only taken apart here
+        // when the engine cannot, which joins what it can answer itself.
+        val loose = parts.size < 2
+        if (loose) {
+            sums(message, strings)?.let { return it }
+            parts = ClauseSplitter.clauses(message)
+            if (!parts.all(ClauseSplitter::asks)) return null
+        }
+        if (parts.size < 2 || guide(message, strings) != null || asksForAQuiz(parts)) return null
+
+        val before = state.copyOf()
+        val answers = ArrayList<PartAnswer>()
+        var polite = false
+        isPart = true
+        try {
+            for (part in parts) {
+                if (isPoliteness(part)) {
+                    polite = true
+                    continue
+                }
+                val answer = part(part, strings, engine)
+                if (answer != null) {
+                    answers.add(answer)
+                    continue
+                }
+                // "I have a gold ring. What is its density?": the first sentence only says what the next is about.
+                if (ClauseSplitter.asks(part)) answers.add(PartAnswer(part, missing = true))
+                retrieval.resolver(state.activeLanguage).resolveAll(part, limit = 2).singleOrNull()?.let { state.focusElement = it.key }
+            }
+        } finally {
+            isPart = false
+        }
+
+        val said = answers.filterNot { it.missing }
+        if (said.isEmpty() || (loose && (said.size < answers.size || said.all { it.byEngine }))) {
+            state.adopt(before)
+            return null
+        }
+        if (answers.size == 1) {
+            state.adopt(before)
+            return if (polite) answerOne(answers[0].question) else null
+        }
+
+        val headed = answers.size > 2 || answers.any {
+            it.missing || it.tile != null || it.text.length > SHORT_ANSWER || it.cards.isNotEmpty() || "### " in it.text
+        }
+        val all = AnswerAssembly()
+        for (a in answers) {
+            val heading = if (headed) "### ${headingOf(a.question)}\n" else ""
+            val body = if (a.missing) strings.get(R.string.ai_no_data) else a.text
+            all.add(
+                heading + body, a.cards.map { it.at(heading.length + (it.place() ?: body.length)) }, a.tile,
+                if (headed) heading.length else null
+            )
+        }
+
+        val last = said.last()
+        state.noteTogether(said.flatMap { it.about }.distinct())
+        profile.track(last.plan?.elementKeys?.firstOrNull() ?: state.focusElement)
+        return ChatReply(
+            all.text + engine.sourcesFor(AiEngine.merged(said.flatMap { it.citations })),
+            if (said.any { it.source == ReplySource.ENGINE }) ReplySource.ENGINE else said.first().source,
+            said.flatMap { it.actions }.distinctBy { it.label }.take(MAX_ACTIONS), all.cards,
+            suggestions(strings, last.plan), last.plan, tiles = all.tiles
+        )
+    }
+
+    /** "Convert 5 km to miles and 10 kg to pounds": everyday sums joined by "and", each of them one that can be done. */
+    private fun sums(message: String, strings: StringProvider): ChatReply? {
+        fun hasNumber(text: String) = text.any { it in '0'..'9' }
+        if (!hasNumber(message) || guide(message, strings) != null) return null
+        val pieces = QuestionParts.pieces(message)
+        if (pieces.size < 2 || !pieces.all(::hasNumber)) return null
+        val answers = pieces.mapIndexed { i, piece ->
+            guide(piece, strings) ?: (if (i > 0) guide("convert $piece", strings) else null) ?: return null
+        }
+        return ChatReply(answers.joinToString("\n\n") { it.text }, answers[0].source, suggestions = suggestions(strings, null))
+    }
+
+    /** The answer to one question of several, or null. */
+    private fun part(message: String, strings: StringProvider, engine: AiEngine): PartAnswer? {
+        fun told(reply: ChatReply) = PartAnswer(
+            message, text = reply.text, cards = reply.cards, actions = reply.actions, tile = reply.tile,
+            about = listOfNotNull(reply.tile?.key), plan = reply.plan, source = reply.source
+        )
+        guide(message, strings)?.let { return told(it) }
+        engine.body(message, state)?.let {
+            return PartAnswer(
+                message, byEngine = true, text = it.text, cards = it.cards, actions = it.actions, citations = it.citations,
+                about = it.about, plan = engine.lastPlan, source = ReplySource.ENGINE
+            )
+        }
+        return elsewhere(message, strings, engine.lastDecline).takeIf { it.source != ReplySource.DECLINED }?.let(::told)
+    }
+
+    /** Whether one of [parts] asks for a quiz; "I'm studying for a test. What is an ion?" does not. */
+    private fun asksForAQuiz(parts: List<String>): Boolean {
+        fun quizzes(part: String): Boolean {
+            val normalized = TextMatching.normalizeForLookup(part)
+            return QuizRun.asksForReview(normalized) || ElementQuiz.asks(normalized)
+        }
+        fun tells(part: String) = !ClauseSplitter.asks(part) && TextMatching.splitQueryTokens(part).size > SHORT_REQUEST
+        return parts.withIndex().any { (i, part) ->
+            quizzes(part) && !(tells(part) && parts.withIndex().any { (k, other) -> k != i && ClauseSplitter.asks(other) && !quizzes(other) })
+        }
+    }
+
+    /** Answer a message that asks one thing, as far as the splitter can tell. */
+    private fun answerOne(message: String): ChatReply {
         val language = state.activeLanguage
         val strings = stringsFor(language)
         val engine = engineFor(language)
@@ -142,7 +322,8 @@ class ChatOrchestrator(
 
         // A quiz question already on the table. Before the engine: the expected reply is an element
         // name, and the engine would answer it as a lookup rather than marking it right or wrong.
-        quiz(message, strings)?.let { return it }
+        // "Flame test colors" asks for no quiz: it is a question with an answer of its own.
+        if (quizWaiting || !engine.isListed(message)) quiz(message, strings)?.let { return it }
         if (quizWaiting) guide(message, strings)?.let { return it }
 
         engine.answer(message, state)?.let { answered ->
@@ -150,13 +331,21 @@ class ChatOrchestrator(
             // "what about its density" counts towards the element in focus.
             profile.track(engine.lastPlan?.elementKeys?.firstOrNull() ?: state.focusElement)
             return ChatReply(
-                answered.text, ReplySource.ENGINE, answered.actions, answered.card,
+                answered.text, ReplySource.ENGINE, answered.actions, answered.cards,
                 suggestions(strings, engine.lastPlan), engine.lastPlan
             )
         }
 
+        return elsewhere(message, strings, engine.lastDecline)
+    }
+
+    /** What the engine has no answer to and the chat itself may have one. */
+    private fun elsewhere(message: String, strings: StringProvider, engineDecline: DeclineReason?): ChatReply {
+        val language = strings.language
         // Reactivity, a real chemistry question with a real answer and no field behind it.
         reactivity(message, strings)?.let { return it }
+        // "Is helium a noble gas".
+        membership(message, strings)?.let { return it }
         // "Tell me more", before the overview: "tell me more about gold" names an element, and the
         // overview would answer it by repeating the opening the user has just read.
         moreInfo(message, strings, language)?.let { return it }
@@ -167,7 +356,7 @@ class ChatOrchestrator(
         similarity(message, strings)?.let { return it }
         // Usage, biological role and etymology live in the element's prose, not in a field.
         narrative(message, strings, language)?.let { return it }
-        return personality(message, strings, language, engine.lastDecline)
+        return personality(message, strings, language, engineDecline)
     }
 
     /**
@@ -219,6 +408,7 @@ class ChatOrchestrator(
         val normalized = TextMatching.normalizeForLookup(message)
         if (REACTIVITY_WORDS.none { TextMatching.containsWord(normalized, it) }) return null
         val named = retrieval.resolver(state.activeLanguage).resolveAll(message, limit = 2)
+        if (named.isEmpty()) return mostReactive(message, normalized, strings)
         if (named.size < 2) return null
         val left = store.element(named[0].key) ?: return null
         val right = store.element(named[1].key) ?: return null
@@ -233,14 +423,76 @@ class ChatOrchestrator(
     }
 
     /**
-     * A question one of the guides asks, or a sum. Only a question that says the same as the guide's is
+     * "Is helium a noble gas": yes or no, with the family it is in. The engine answers questions about
+     * a family and about an element, and this is neither.
+     */
+    private fun membership(message: String, strings: StringProvider): ChatReply? {
+        val normalized = TextMatching.normalizeForLookup(message)
+        val opener = message.trim().lowercase()
+        if (Lexicon.YESNO_OPENERS.none { normalized.startsWith(it) || opener.startsWith(it) }) return null
+        val filter = OperatorExtractor.extract(message).subsetFilters
+            .filter { it is Filter.InSeries || it is Filter.IsMetal }.singleOrNull() ?: return null
+        val named = retrieval.resolver(state.activeLanguage).resolveAll(message, limit = 2)
+        // "Is it a metal", after something about gold.
+        val key = when {
+            named.size == 1 -> named[0].key
+            named.isEmpty() && saysIt(message, filter) -> state.focusElement
+            else -> null
+        } ?: return null
+        val element = store.element(key) ?: return null
+        val family = retrieval.localized(state.activeLanguage)?.elements?.get(key)?.seriesName?.takeIf { it.isNotBlank() }
+            ?: when (val series = element.value("series")) {
+                is FieldValue.Enum -> series.localized
+                is FieldValue.Text -> series.raw
+                else -> null
+            }?.takeIf { it.isNotBlank() } ?: return null
+        state.focusElement = key
+        profile.track(key)
+        val answer = if (filter.matches(element, store)) R.string.ai_family_yes else R.string.ai_family_no
+        return ChatReply(strings.get(answer, display(element), family), ReplySource.ENGINE, suggestions = suggestions(strings, null))
+    }
+
+    /** Whether [message] names nothing but the family of [filter] and "it"; "is steel a metal" is about steel. */
+    private fun saysIt(message: String, filter: Filter): Boolean {
+        val words = TextMatching.splitQueryTokens(TextMatching.normalizeForLookup(message))
+        val small = Lexicon.STOPWORDS[state.activeLanguage].orEmpty()
+        // The word at this place can go and the family is still named: it says something else.
+        fun stillNamed(at: Int) =
+            filter in OperatorExtractor.extract(words.filterIndexed { i, _ -> i != at }.joinToString(" ")).subsetFilters
+        return words.any { it in Lexicon.ANAPHORS } &&
+                words.withIndex().all { (i, word) -> word in small || word in Lexicon.ANAPHORS || !stillNamed(i) }
+    }
+
+    /** "Which alkali metal is the most reactive": the first of its family, or of all elements, beside the next one. */
+    private fun mostReactive(message: String, normalized: String, strings: StringProvider): ChatReply? {
+        val operators = OperatorExtractor.extract(message)
+        if (operators.superlativeDescending != true) return null
+        val filters = operators.subsetFilters
+        if (filters.isEmpty() && Lexicon.ELEMENT_WORDS.none { TextMatching.containsWord(normalized, it) }) return null
+        val ranked = store.elements.filter { element -> filters.all { it.matches(element, store) } }
+            .sortedByDescending { ReactivityScale.of(it) }
+        val first = ranked.firstOrNull() ?: return null
+        val next = ranked.indexOfFirst { ReactivityScale.of(it) < ReactivityScale.of(first) }
+        // Caesium and francium share the top of the alkali metals; any other tie is one the scale cannot settle.
+        if (next < 0 || (next > 1 && first.series != SeriesId.ALKALI_METAL)) return null
+        state.focusElement = first.key
+        return ChatReply(
+            strings.get(R.string.ai_reactivity_more, display(first), display(ranked[next])),
+            ReplySource.REACTIVITY, suggestions = suggestions(strings, null)
+        )
+    }
+
+    /**
+     * A question one of the guides asks, a sum or an everyday conversion. Only a question that says the same as the guide's is
      * taken (see [GuideAnswers.match]); everything else goes on to the engine.
      */
     private fun guide(message: String, strings: StringProvider): ChatReply? {
-        GuideMaths.answer(message, strings)?.let {
+        (GuideMaths.answer(message, strings) ?: EverydayUnits.answer(message, strings))?.let {
             return ChatReply(it, ReplySource.GUIDE, suggestions = suggestions(strings, null))
         }
         val found = guides()?.match(message) ?: return null
+        // The right option of a guide's quiz is a few words; an explanation of the same question says more.
+        if (found.kind != GuideQuestion.ASK && engineFor(strings.language).isListed(message)) return null
         val open = ChatAction(
             strings.get(R.string.ai_guide_read, found.title), DeepLinkTarget.GUIDE, mapOf("id" to found.entryId)
         )
@@ -295,8 +547,9 @@ class ChatOrchestrator(
         }
 
         if (!ElementQuiz.asks(normalized)) return null
-        // A quiz with a scope, a count or a kind of question is a run; a bare "quiz me" is the
-        // single question below.
+        // Every request is a run, drawn as a quiz card; a bare "quiz me" is five mixed questions
+        // about the whole table. The single question below is only for a bare request that no run
+        // can be built for.
         startRun(message, normalized, strings)?.let { return it }
         val question = ElementQuiz.ask(store.elements, random, strings)
             ?: return ChatReply(strings.get(R.string.ai_quiz_no_start), ReplySource.PERSONALITY,
@@ -308,19 +561,21 @@ class ChatOrchestrator(
     }
 
     /**
-     * Start a run, or null when the request names no scope, count or kind of question. Its
-     * questions come from the Learning Games generators, about the elements the request names.
+     * Start a run. Its questions come from the Learning Games generators, about the elements the
+     * request names, or about the whole table when it names none. Null when a bare request, with no
+     * scope, count or kind of question, gets no questions at all.
      */
     private fun startRun(message: String, normalized: String, strings: StringProvider): ChatReply? {
         val request = QuizRun.request(normalized)
         val scope = quizScope(message)
-        if (scope == null && !request.explicitCount && !QuizRun.namesATopic(request)) return null
+        val bare = scope == null && !request.explicitCount && !QuizRun.namesATopic(request)
 
         val context = GeneratorContext(
             store, retrieval.localized(state.activeLanguage), strings, "medium", random, scope
         )
         val questions = QuizRun.questions(context, request)
         if (questions.isEmpty()) {
+            if (bare) return null
             return ChatReply(strings.get(R.string.ai_quiz_run_none), ReplySource.PERSONALITY, suggestions = suggestions(strings, null))
         }
         val run = QuizRunState(questions, scope)
@@ -400,16 +655,16 @@ class ChatOrchestrator(
         study?.takeIf { studying() }?.let { access ->
             if (access.deck.record(question.category, question.subjectKey, right, access.now()) != null) access.save()
         }
+        val gained = if (right) withXpBonus(question.baseXp) else 0
         val verdict = if (right) {
             run.correct++
-            run.xp += question.baseXp
-            onXp(question.baseXp)
-            strings.get(R.string.ai_quiz_run_right, question.baseXp)
+            run.xp += gained
+            onXp(gained)
+            strings.get(R.string.ai_quiz_run_right, gained)
         } else {
             strings.get(R.string.ai_quiz_run_wrong, question.correctAnswer)
         }
         val judged = if (right) QuizVerdict.RIGHT else QuizVerdict.WRONG
-        val gained = if (right) question.baseXp else 0
         run.index++
         if (run.finished) {
             quizRun = null
@@ -533,7 +788,7 @@ class ChatOrchestrator(
         state.noteShared(key, listOf("atomic_mass"))
         return ChatReply(
             text, ReplySource.PERSONALITY, suggestions = suggestions(strings, null),
-            tile = tileFor(element, language)
+            tiles = listOf(tileFor(element, language))
         )
     }
 
@@ -586,7 +841,7 @@ class ChatOrchestrator(
         state.focusElement = key
         state.noteShared(key, listOf(next))
         profile.track(key)
-        return ChatReply(answer.text, ReplySource.ENGINE, answer.actions, answer.card, suggestions(strings, null))
+        return ChatReply(answer.text, ReplySource.ENGINE, answer.actions, answer.cards, suggestions(strings, null))
     }
 
     /**
@@ -612,7 +867,14 @@ class ChatOrchestrator(
 
         state.focusElement = key
         profile.track(key)
-        return ChatReply(text, ReplySource.PERSONALITY, suggestions = suggestions(strings, null))
+
+        // "…but standard safety says:" is followed by what it says.
+        if (topic == ElementNarrative.Topic.BIOLOGICAL && text == ElementNarrative.noBiology(display(element), strings)) {
+            engineFor(language).answerFor(com.jlindemann.science.ai.core.Intent.SAFETY, key)?.let { safety ->
+                return ChatReply("$text\n\n${safety.text}", ReplySource.ENGINE, safety.actions, safety.cards, suggestions(strings, null))
+            }
+        }
+        return ChatReply(text.trimEnd(':', '：'), ReplySource.PERSONALITY, suggestions = suggestions(strings, null))
     }
 
     /**
@@ -629,7 +891,8 @@ class ChatOrchestrator(
         val normalized = TextMatching.normalizeForLookup(message)
         val chips = suggestions(strings, null)
 
-        if (mentions(normalized, GREETINGS)) {
+        val alone = TextMatching.splitQueryTokens(normalized).filter { it.isNotBlank() }.joinToString(" ")
+        if (alone in BARE_GREETINGS || mentions(normalized, GREETINGS)) {
             return ChatReply(personalGreeting(strings) ?: strings.get(R.string.ai_greeting), ReplySource.PERSONALITY,
                 suggestions = chips)
         }
@@ -643,7 +906,9 @@ class ChatOrchestrator(
         }
         // Questions about the app itself, after the greetings: "help me" is a capabilities keyword
         // and a greeting is the better answer to it.
-        AppFeatures.resolve(normalized)?.let {
+        val feature = if (alone in BARE_HELP || normalized.trim() in BARE_HELP) R.string.ai_feature_capabilities
+        else AppFeatures.resolve(normalized)
+        feature?.let {
             return ChatReply(strings.get(it), ReplySource.PERSONALITY, suggestions = chips)
         }
         return decline(language, engineDecline ?: DeclineReason.NO_MATCH)
@@ -690,10 +955,12 @@ class ChatOrchestrator(
      * them. The router's hand-written list covered Swedish, German and English only.
      */
     private fun suggestions(strings: StringProvider, plan: QueryPlan?): List<String> {
+        // What to go on with is offered once, after the last of several answers.
+        if (isPart) return emptyList()
         // Follow-ups built from the answer just given come first (roadmap 2.1), and only the ones
         // the engine would answer next.
         val engine = engineFor(strings.language)
-        val followUps = FollowUps(store, { engine.wouldAnswer(it, state) }, ::displayKey)
+        val followUps = FollowUps(store, { engine.wouldAnswer(it, state) }, ::displayKey, engine::nextQuestions)
         val fitted = plan?.let { followUps.after(it, strings, MAX_SUGGESTIONS) }.orEmpty()
         // Then the fixed chips. With an element in play they are about it; otherwise there is room
         // to advertise what the assistant can do beyond lookups.
@@ -751,6 +1018,42 @@ class ChatOrchestrator(
 
     private companion object {
         const val MAX_SUGGESTIONS = 3
+        const val MAX_ACTIONS = 8
+
+        /** Answers up to this many characters are read one after another without a heading each. */
+        const val SHORT_ANSWER = 240
+        const val MAX_HEADING = 120
+        const val SHORT_REQUEST = 4
+
+        val AFTER_GREETING = Regex("^[\\s,，、!！.。:;–-]+")
+        val GREETING_MARK = Regex("^\\s*[,，、!！.。:;–-]")
+        val QUESTION_ENDING = Regex("[\\s.,;:。，；]+\\z")
+
+        /** The message after a greeting or thanks at its start, or null when it has none or says nothing more. */
+        fun withoutGreeting(message: String): String? {
+            val text = message.trim()
+            val normalized = TextMatching.normalizeForLookup(text)
+            if (normalized.length != text.length) return null
+            val word = POLITE_WORDS.firstOrNull {
+                normalized.startsWith(it) && AFTER_GREETING.containsMatchIn(normalized.substring(it.length))
+            } ?: return null
+            val after = text.substring(word.length)
+            val rest = after.replace(AFTER_GREETING, "")
+            val words = TextMatching.splitQueryTokens(rest).size
+            val asks = if (GREETING_MARK.containsMatchIn(after)) words > 1 || rest.any(Tokenizer::isHan)
+            else ClauseSplitter.asks(rest) && words > 2
+            return rest.takeIf { asks }
+        }
+
+        fun isPoliteness(text: String): Boolean =
+            TextMatching.splitQueryTokens(TextMatching.normalizeForLookup(text)).joinToString(" ") in POLITE_WORDS
+
+        /** A question as the heading of its answer. */
+        fun headingOf(question: String): String {
+            val text = question.trim().replace(QUESTION_ENDING, "").filterNot { it == '#' || it == '*' }
+            val cut = if (text.length > MAX_HEADING) text.take(MAX_HEADING - 1).trimEnd() + "…" else text
+            return cut.replaceFirstChar { it.uppercaseChar() }
+        }
 
         /** Words that make a query a reactivity question. Folded, like every vocabulary here. */
         val REACTIVITY_WORDS = listOf(
@@ -771,6 +1074,7 @@ class ChatOrchestrator(
          * bare word behind.
          */
         val OPENING_FRAMES = setOf(
+            "show", "picture", "image", "photo", "visa", "bild", "zeig", "of", "metal", "nonmetal", "metalloid", "metall",
             "tell", "me", "about", "what", "is", "a", "an", "the", "info", "information", "on",
             "element", "grundamne", "amne", "elemento", "elemente", "element79",
             "beratta", "om", "vad", "ar", "erzahl", "mir", "uber", "was", "ist", "parle", "moi", "de",
@@ -784,10 +1088,28 @@ class ChatOrchestrator(
             "bonjour", "hola", "ciao", "ola", "namaste", "salam", "kumusta", "你好", "早上好"
         )
 
+        /** Said alone, these greet or ask what the assistant can do; inside a sentence they mean something else. */
+        val BARE_GREETINGS = setOf("hi", "hiya", "yo", "hi atomic", "hey atomic")
+        val BARE_HELP = setOf(
+            "help", "hjalp", "hilfe", "ayuda", "aide", "aiuto", "ajuda", "hulp", "tulong", "madad", "मदद", "مدد", "帮助", "who are you", "what are you", "vem ar du", "wer bist du", "quien eres", "qui es tu", "chi sei", "quem e voce", "wie is jy", "sino ka", "तुम कौन हो", "आप कौन हैं", "آپ کون ہیں", "你是谁"
+        )
+
+        /** "0 degrees celsius" is read as "0 celsius". */
+        val DEGREES = Regex(
+            "(\\d)\\s*(?:degrees?|deg|grader|grad|grados?|graus?|degrés?|gradi|grado|grade)\\s+(?=(?:c|f|k|celsius|fahrenheit|kelvin)(?![\\p{L}\\p{N}]))",
+            RegexOption.IGNORE_CASE
+        )
+
+        /** The message as the rest reads it: "Fe₂O₃" is "Fe2O3". */
+        fun asTyped(message: String): String =
+            GuideMaths.plainFormula(message.replace("\r\n", "\n").replace('\r', '\n')).replace(DEGREES, "$1 ")
+
         val THANKS = listOf(
             "thanks", "thank you", "tack", "danke", "merci", "gracias", "grazie", "obrigado",
             "dankie", "salamat", "shukriya", "dhanyavaad", "谢谢", "多谢"
         )
+
+        val POLITE_WORDS = (GREETINGS + BARE_GREETINGS + THANKS + "please").sortedByDescending { it.length }
 
         /** Words that make a message a request for a fact rather than a question. */
         val FACT_WORDS = listOf(

@@ -37,6 +37,12 @@ object ProgressDocument {
     /** The Learning Games played: `gamesPlayed.<category>` = when, epoch ms. */
     const val GAMES_PLAYED = "gamesPlayed"
 
+    /** How many Learning Games were played to the end, on every platform together. */
+    const val GAMES_COMPLETED = "gamesCompleted"
+
+    /** The exams: `examScores.<exam key>` = the best share of right answers, in percent. */
+    const val EXAM_SCORES = "examScores"
+
     /**
      * The per-platform entitlement map: `entitlements.android`, `entitlements.windows`,
      * `entitlements.ultimate`.
@@ -80,8 +86,17 @@ object ProgressDocument {
             study = readStudy(snapshot.get(STUDY)),
             learn = readLearn(snapshot.get(LEARN)),
             gamesPlayed = readGamesPlayed(snapshot.get(GAMES_PLAYED)),
+            gamesCompleted = readInt(snapshot.get(GAMES_COMPLETED)) ?: 0,
+            examScores = readExamScores(snapshot.get(EXAM_SCORES)),
         )
     }
+
+    /** `examScores`, dropping any score that is not a percentage. */
+    fun readExamScores(raw: Any?): Map<String, Int> =
+        (raw as? Map<*, *>)?.mapNotNull { (key, value) ->
+            val exam = key as? String ?: return@mapNotNull null
+            exam to (readInt(value)?.takeIf { it in 0..100 } ?: return@mapNotNull null)
+        }?.toMap() ?: emptyMap()
 
     /** `gamesPlayed`, dropping any game whose time is missing or of the wrong type. */
     fun readGamesPlayed(raw: Any?): Map<String, Long> =
@@ -196,6 +211,8 @@ object ProgressDocument {
         if (snapshot.study.isNotEmpty()) data[STUDY] = studyMap(snapshot.study)
         if (snapshot.learn.isNotEmpty()) data[LEARN] = learnMap(snapshot.learn)
         if (snapshot.gamesPlayed.isNotEmpty()) data[GAMES_PLAYED] = snapshot.gamesPlayed
+        if (snapshot.gamesCompleted > 0) data[GAMES_COMPLETED] = snapshot.gamesCompleted
+        if (snapshot.examScores.isNotEmpty()) data[EXAM_SCORES] = snapshot.examScores
         snapshot.notes?.let { data[NOTES] = it }
 
         data[ACHIEVEMENTS] = snapshot.achievements.map { achievement ->

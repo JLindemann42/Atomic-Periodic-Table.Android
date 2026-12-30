@@ -24,8 +24,9 @@ class ElementReactionsTest {
         }
     }
 
+    /** Not sodium, which has an explanation of its own (sodium-water). */
     @Test fun anAlkaliMetalInWaterReactsViolently() =
-        assertEquals(s(R.string.ai_reaction_alkali_water, "Sodium"), ask("what happens when sodium reacts with water"))
+        assertEquals(s(R.string.ai_reaction_alkali_water, "Potassium"), ask("what happens when potassium reacts with water"))
 
     @Test fun magnesiumGetsItsOwnAnswer() =
         assertEquals(s(R.string.ai_reaction_magnesium_water, "Magnesium"), ask("what happens when magnesium reacts with water"))

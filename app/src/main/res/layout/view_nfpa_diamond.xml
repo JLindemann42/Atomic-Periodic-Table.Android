@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The NFPA 704 diamond, extracted so the element screen and the chat card share one copy.
-
-  It is a rotated square holding four counter-rotated quadrants; two independently maintained
-  versions of that would drift. The ids are unchanged, so NfpaDiamondBinder resolves them the same
-  way whichever parent included it.
+  The element screen's NFPA 704 diamond, in the theme's colours: a rotated square holding four
+  counter-rotated quadrants, filled in by NfpaDiamondBinder. The chat draws a larger one in the
+  standard's own colours (HazardDiamondView), as the other apps do.
 -->
     <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
         android:layout_width="80dp"

@@ -299,7 +299,7 @@
             android:id="@+id/covalent_radius_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Covalent Radius:"
+            android:text="@string/covalent_radius_colon"
             android:textColor="?attr/colorOnSecondaryContainer"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -331,7 +331,7 @@
             android:id="@+id/van_der_waals_radius_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Van Der Waals Radius:"
+            android:text="@string/van_der_waals_radius_colon"
             android:textColor="?attr/colorOnSecondaryContainer"
             android:textSize="14sp"
             android:textStyle="bold" />

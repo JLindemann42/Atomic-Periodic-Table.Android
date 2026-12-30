@@ -2,8 +2,10 @@ package com.jlindemann.science.activities
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Insets
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -14,10 +16,13 @@ import android.widget.TextView
 import android.widget.Toast
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.jlindemann.science.utils.AiChatPanelController
@@ -28,6 +33,7 @@ import com.jlindemann.science.util.LivesManager
 import com.jlindemann.science.utils.Pasteur
 import com.jlindemann.science.utils.LocaleUtil
 import com.jlindemann.science.utils.AnalyticsHelper
+import com.jlindemann.science.utils.WideScreen
 import androidx.core.view.WindowInsetsCompat
 import java.util.*
 
@@ -65,7 +71,34 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
+        centrePage()
         attachChat()
+    }
+
+    /**
+     * The scrolling page of text or settings that is kept to [WideScreen.PAGE_WIDTH] on wide windows, or null where
+     * the screen uses the whole width. By default the one its layout has.
+     */
+    protected open fun pageScroll(): ViewGroup? {
+        val root = findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? ViewGroup ?: return null
+        return root.children.firstOrNull { it is ScrollView || it is NestedScrollView } as? ViewGroup
+    }
+
+    private var pageSide = 0
+
+    /** Centre [pageScroll]'s page. What it scrolls gets the room at the sides, so all of the width still scrolls. */
+    protected fun centrePage(centred: Boolean = true) {
+        val page = pageScroll()?.getChildAt(0) ?: return
+        val side = if (!centred) 0 else
+            (WideScreen.pageSide(resources.configuration.screenWidthDp) * resources.displayMetrics.density).toInt()
+        val change = side - pageSide
+        pageSide = side
+        if (change != 0) page.setPadding(page.paddingLeft + change, page.paddingTop, page.paddingRight + change, page.paddingBottom)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        centrePage()
     }
 
     /**
@@ -179,9 +212,29 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
 
     open fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) = Unit
 
+    /**
+     * Whether what the system takes at the sides, a camera cutout or the buttons of a phone on its side, is kept clear
+     * for the whole screen. One that draws to the edge itself, and is told the sides, says no.
+     */
+    protected open val keepsSidesClear: Boolean = true
+
+    /** Keep [content] clear of the sides if [keepsSidesClear], in the page's own colour. @return what is left of [insets] */
+    protected fun clearSides(content: View, insets: WindowInsetsCompat): WindowInsetsCompat {
+        if (!keepsSidesClear) return insets
+        val sides = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        if (content.paddingLeft != sides.left || content.paddingRight != sides.right) {
+            content.setPadding(sides.left, 0, sides.right, 0)
+        }
+        if (content.background == null) {
+            val page = (content as? ViewGroup)?.getChildAt(0)?.background
+            content.background = page?.constantState?.newDrawable() ?: ColorDrawable(getColorFromAttr(R.attr.colorSurface))
+        }
+        return insets.inset(sides.left, 0, sides.right, 0)
+    }
+
     override fun onApplyWindowInsets(v: View, insets: WindowInsets): WindowInsets {
-        val insetsCompat = WindowInsetsCompat.toWindowInsetsCompat(insets)
-        val systemBars = insetsCompat.getInsets(WindowInsetsCompat.Type.systemBars())
+        val insetsCompat = clearSides(v, WindowInsetsCompat.toWindowInsetsCompat(insets))
+        val systemBars = insetsCompat.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
         val ime = insetsCompat.getInsets(WindowInsetsCompat.Type.ime())
         
         // Report system bars + IME height to subclasses
@@ -191,8 +244,8 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
             systemBars.left,
             systemBars.right
         )
-        // Return original insets to allow children to handle them (e.g. for smooth animations)
-        return insets
+        // Passed on, less the sides kept clear here, for children to handle them (e.g. for smooth animations)
+        return insetsCompat.toWindowInsets() ?: insets
     }
 
     private fun checkAchievements() {
@@ -201,7 +254,7 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
 
         for (achievement in achievements) {
             if (achievement.isMaxProgressReached() && !achievement.isToastShown(this)) {
-                Toast.makeText(this, "Achievement reached: ${achievement.title}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.achievement_reached_prefix) + getString(achievement.nameRes), Toast.LENGTH_SHORT).show()
                 achievement.markToastShown(this)
             }
         }
@@ -231,6 +284,12 @@ abstract class BaseActivity : AppCompatActivity(), View.OnApplyWindowInsetsListe
         } else {
             typedValue.data
         }
+    }
+
+    /** Gives [sheet] the app's surface colour. Its own follows the phone's light or dark setting, while the text on it follows the app's theme. */
+    fun useAppSurface(sheet: com.google.android.material.bottomsheet.BottomSheetDialog) {
+        sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(getColorFromAttr(R.attr.colorSurface))
     }
 
     fun getColorStateListFromAttr(attr: Int): android.content.res.ColorStateList? {

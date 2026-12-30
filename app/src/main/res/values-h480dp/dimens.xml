@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Windows high enough for a page to begin well below the bar: everything but a phone on its side. -->
+<resources>
+    <dimen name="header_down_margin">48dp</dimen>
+    <dimen name="page_title_space">80dp</dimen>
+    <dimen name="submit_title_space">32dp</dimen>
+    <dimen name="isotopes_title_space">64dp</dimen>
+    <dimen name="quiz_answer_height">120dp</dimen>
+    <dimen name="quiz_question_space">24dp</dimen>
+    <dimen name="quiz_question_text">28sp</dimen>
+</resources>

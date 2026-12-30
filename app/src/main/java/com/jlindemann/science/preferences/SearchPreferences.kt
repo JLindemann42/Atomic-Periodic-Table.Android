@@ -13,7 +13,7 @@ class SearchPreferences(context : Context) {
         return preference.getInt (PREFERENCE_VALUE, 0)
         //0 == Element Number
         //1 == Electronegativity
-        //2 == STP Phase
+        //2 == Alphabetical
     }
 
     fun setValue(count:Int) {
