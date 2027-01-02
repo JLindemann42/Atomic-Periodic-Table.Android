@@ -144,7 +144,8 @@
     <string name="table_units">Tabellenheter</string>
     <string name="customize_units_table">Anpassa enheterna i huvudtabellen</string>
     <string name="offline_mode">Offline-läge</string>
-    <string name="offline_mode_desc">Inaktiverar laddning av bilder</string>
+    <string name="offline_mode_desc">Stoppar all internetanvändning. Synkronisering och nya guider väntar tills du stänger av det.</string>
+    <string name="offline_mode_on">Offline-läget är på. Stäng av det i Inställningar för att gå online.</string>
     <string name="auto_hide_bottombar">Dölj bottombar automatiskt</string>
     <string name="auto_hide_bottombar_desc">Inaktiverar standardbeteendet</string>
     <string name="system_default">Systemstandard</string>
@@ -164,7 +165,7 @@
     <string name="settings_unit_title">Tabellenheter</string>
     <string name="settings_unit_content">Anpassa enheterna i huvudtabellen</string>
     <string name="settings_offline_title">Offline-läge</string>
-    <string name="settings_offline_content">Inaktiverar inläsning av bilder</string>
+    <string name="settings_offline_content">Stoppar all internetanvändning. Synkronisering och nya guider väntar tills du stänger av det.</string>
     <string name="settings_nav_bar_title">Dölj bottenmeny automatiskt</string>
     <string name="settings_nav_bar_content">Inaktiverar standardbeteendet</string>
     <string name="language_title">Språk</string>
@@ -282,6 +283,11 @@
     <string name="calc_favorites">Favoriter:</string>
     <string name="calc_no_favorites">Inga favoriter för närvarande</string>
     <string name="calc_no_pro_text">För att få tillgång till och spara favoriter behöver du PRO-versionen</string>
+    <string name="calc_mass_share">Andel av massan</string>
+    <string name="unit_every">I alla enheter</string>
+    <string name="unit_swap">Byt plats på enheterna</string>
+    <string name="calc_clear">Rensa</string>
+    <string name="label_remove">Ta bort</string>
     <string name="user_title">Användarsida</string>
     <string name="user_achievements">Prestationer</string>
     <string name="user_achievements_Text">Följ dina framsteg i att lära dig världens grundämnen med prestationer</string>
@@ -686,6 +692,11 @@
     <string name="no_questions_title">Inte tillräckligt med data</string>
     <string name="signing_in">Loggar in…</string>
     <string name="sign_in_failed">Inloggning misslyckades</string>
+    <string name="sign_in_google">Logga in med Google</string>
+    <string name="sign_in_microsoft">Logga in med Microsoft</string>
+    <string name="sign_in_apple">Logga in med Apple</string>
+    <string name="sign_in_same_way">Logga in på samma sätt på alla dina enheter. Apple, Google och Microsoft kan ge dig skilda konton.</string>
+    <string name="sign_in_other_way">Det finns redan ett konto med den här adressen. Logga in på samma sätt som tidigare.</string>
     <string name="user_signed_in_fmt">Inloggad som %1$s</string>
     <string name="user_signed_out">Inte inloggad</string>
     <string name="syncing_progress">Synkroniserar framsteg…</string>
@@ -1349,8 +1360,8 @@
     <string name="composition_label">"Sammansättning: "</string>
     <string name="open_base_element">Öppna basgrundämnet</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Lås upp PRO+ på Android, Windows och webben med ett enda köp. Se till att dina anteckningar, prestationer och framsteg finns med dig på alla enheter!</string>
-    <string name="ultimate_platforms">Android · Windows · Webb</string>
+    <string name="ultimate_description">Lås upp PRO+ på Android, Windows, iOS, macOS och webben med ett enda köp. Se till att dina anteckningar, prestationer och framsteg finns med dig på alla enheter!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Webb</string>
     <string name="web_version_title">Atomic på webben</string>
     <string name="web_version_description">Använd Atomic i valfri webbläsare på atomic.jlindemann.se. Logga in med det här kontot så följer dina synkade anteckningar, favoriter, framsteg och Ask Atomic-chattar med.</string>
     <string name="web_version_ultimate">PRO+ Ultimate ger dig PRO+ på webben också.</string>

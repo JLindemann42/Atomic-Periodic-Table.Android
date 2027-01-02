@@ -148,7 +148,7 @@
     <string name="settings_unit_title">Tabelleneinheiten</string>
     <string name="settings_unit_content">Einheiten in der Haupttabelle anpassen</string>
     <string name="settings_offline_title">Offline-Modus</string>
-    <string name="settings_offline_content">Deaktiviert das Laden von Bildern</string>
+    <string name="settings_offline_content">Beendet jede Internetnutzung. Synchronisierung und neue Anleitungen warten, bis du ihn ausschaltest.</string>
     <string name="settings_nav_bar_title">Untere Leiste automatisch ausblenden</string>
     <string name="settings_nav_bar_content">Deaktiviert das Standardverhalten</string>
     <string name="language_title">Sprachen</string>
@@ -167,7 +167,8 @@
     <string name="table_units">Tabelleneinheiten</string>
     <string name="customize_units_table">Einheiten in der Haupttabelle anpassen</string>
     <string name="offline_mode">Offline-Modus</string>
-    <string name="offline_mode_desc">Deaktiviert das Laden von Bildern</string>
+    <string name="offline_mode_desc">Beendet jede Internetnutzung. Synchronisierung und neue Anleitungen warten, bis du ihn ausschaltest.</string>
+    <string name="offline_mode_on">Der Offline-Modus ist an. Schalte ihn in den Einstellungen aus, um online zu gehen.</string>
     <string name="go_online_for_emission">Online gehen für Emissionslinien</string>
     <string name="auto_hide_bottombar">Untere Leiste automatisch ausblenden</string>
     <string name="auto_hide_bottombar_desc">Deaktiviert das Standardverhalten</string>
@@ -284,6 +285,11 @@
     <string name="calc_favorites">Favoriten:</string>
     <string name="calc_no_favorites">Derzeit keine Favoriten</string>
     <string name="calc_no_pro_text">Um auf die Favoriten zuzugreifen und dort zu speichern, benötigen Sie die PRO-Version</string>
+    <string name="calc_mass_share">Anteil an der Masse</string>
+    <string name="unit_every">In jeder Einheit</string>
+    <string name="unit_swap">Einheiten tauschen</string>
+    <string name="calc_clear">Löschen</string>
+    <string name="label_remove">Entfernen</string>
     <string name="user_title">Benutzerseite</string>
     <string name="user_achievements">Erfolge</string>
     <string name="user_achievements_Text">Verfolgen Sie Ihren Fortschritt beim Lernen der Elemente der Welt mit Erfolgen</string>
@@ -698,6 +704,11 @@
     <string name="no_questions_title">Nicht genügend Daten</string>
     <string name="signing_in">Anmelden…</string>
     <string name="sign_in_failed">Anmeldung fehlgeschlagen</string>
+    <string name="sign_in_google">Über Google anmelden</string>
+    <string name="sign_in_microsoft">Über Microsoft anmelden</string>
+    <string name="sign_in_apple">Über Apple anmelden</string>
+    <string name="sign_in_same_way">Melde dich auf allen Geräten auf dieselbe Weise an. Apple, Google und Microsoft können zu getrennten Konten führen.</string>
+    <string name="sign_in_other_way">Es gibt schon ein Konto mit dieser Adresse. Melde dich so an wie zuvor.</string>
     <string name="user_signed_in_fmt">Angemeldet als %1$s</string>
     <string name="user_signed_out">Nicht angemeldet</string>
     <string name="syncing_progress">Fortschritt wird synchronisiert…</string>
@@ -1347,8 +1358,8 @@
     <string name="composition_label">"Zusammensetzung: "</string>
     <string name="open_base_element">Basiselement öffnen</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Schalten Sie PRO+ auf Android, Windows und im Web mit einem einzigen Kauf frei. So haben Sie Ihre Notizen, Erfolge und Ihren Fortschritt auf allen Geräten dabei!</string>
-    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="ultimate_description">Schalten Sie PRO+ auf Android, Windows, iOS, macOS und im Web mit einem einzigen Kauf frei. So haben Sie Ihre Notizen, Erfolge und Ihren Fortschritt auf allen Geräten dabei!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Web</string>
     <string name="web_version_title">Atomic im Web</string>
     <string name="web_version_description">Nutzen Sie Atomic in jedem Browser unter atomic.jlindemann.se. Melden Sie sich mit diesem Konto an, und Ihre synchronisierten Notizen, Favoriten, Fortschritte und Ask-Atomic-Chats sind dabei.</string>
     <string name="web_version_ultimate">PRO+ Ultimate enthält auch PRO+ im Web.</string>

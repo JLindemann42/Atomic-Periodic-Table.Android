@@ -36,6 +36,7 @@ config:
 1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
 2. Add an Android app with package name `com.jlindemann.science`.
 3. Enable **Authentication** → Google sign-in provider, and **Cloud Firestore**.
+   Microsoft and Apple are optional; without them their buttons only fail.
 4. Download `google-services.json` into `app/`.
 
 Google Sign-In additionally needs the OAuth web client ID from that project. It

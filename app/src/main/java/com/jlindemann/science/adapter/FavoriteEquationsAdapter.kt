@@ -8,6 +8,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
+import com.jlindemann.science.ai.data.FormulaText
 
 /**
  * @param input the equation as the user typed it — the row's identity, and what a tap puts back
@@ -46,8 +47,8 @@ class FavoriteEquationsAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val equation = equations[position]
-        holder.inputTextView.text = equation.input
-        holder.balancedTextView.text = equation.balanced
+        holder.inputTextView.text = FormulaText.format(equation.input)
+        holder.balancedTextView.text = FormulaText.format(equation.balanced)
 
         holder.itemView.setOnClickListener { onRestore(equation.input) }
 

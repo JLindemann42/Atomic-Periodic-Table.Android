@@ -49,6 +49,7 @@ import com.jlindemann.science.activities.tables.IonActivity
 import com.jlindemann.science.activities.tables.NuclideActivity
 import com.jlindemann.science.adapter.AchievementAdapter
 import com.jlindemann.science.adapter.ElementAdapter
+import com.jlindemann.science.ai.cards.EmissionSpectrumUrl
 import com.jlindemann.science.extensions.CrystalStructureView
 import com.jlindemann.science.extensions.InfoExtension
 import com.jlindemann.science.model.Achievement
@@ -61,7 +62,6 @@ import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.preferences.ElementSendAndLoad
 import com.jlindemann.science.preferences.ProVersion
 import com.jlindemann.science.preferences.ProPlusVersion
-import com.jlindemann.science.preferences.offlinePreference
 import com.jlindemann.science.preferences.sendIso
 import com.jlindemann.science.utils.AiChatPanelController
 import com.jlindemann.science.utils.ElementDataLoader
@@ -85,7 +85,6 @@ import java.util.UUID
 import com.squareup.picasso.Picasso
 import java.io.IOException
 import java.io.InputStream
-import java.net.ConnectException
 import kotlin.math.pow
 
 class ElementInfoActivity : InfoExtension() {
@@ -142,7 +141,6 @@ class ElementInfoActivity : InfoExtension() {
         // readJson() will call updateElementUI which now handles overlay listeners
         readJson()
         setupStaticDetailListeners()
-        offlineCheck()
         nextPrev()
         favoriteBarSetup()
         elementAnim(findViewById<FrameLayout>(R.id.overview_inc), findViewById<View>(R.id.properties_inc))
@@ -421,32 +419,6 @@ class ElementInfoActivity : InfoExtension() {
         findViewById<View>(R.id.scroll_ion)?.setPadding(0, 0, 0, bottom + resources.getDimensionPixelSize(R.dimen.default_padding))
     }
 
-    private fun offlineCheck() {
-        val offlinePreferences = offlinePreference(this)
-        val offlinePrefValue = offlinePreferences.getValue()
-
-        fun applyOffline(root: View) {
-            if (offlinePrefValue == 1) {
-                root.findViewById<FrameLayout>(R.id.frame).visibility = View.GONE
-                // Only show offline_space if not in compare mode (where notes_frame is hidden)
-                root.findViewById<Space>(R.id.offline_space).visibility = if (isCompareMode) View.GONE else View.VISIBLE
-                root.findViewById<ImageView>(R.id.sp_img).visibility = View.GONE
-                root.findViewById<TextView>(R.id.sp_offline).visibility = View.VISIBLE
-                root.findViewById<TextView>(R.id.sp_offline).text = getString(R.string.go_online_for_emission)
-            } else {
-                root.findViewById<FrameLayout>(R.id.frame).visibility = View.VISIBLE
-                root.findViewById<Space>(R.id.offline_space).visibility = View.GONE
-                root.findViewById<ImageView>(R.id.sp_img).visibility = View.VISIBLE
-                root.findViewById<TextView>(R.id.sp_offline).visibility = View.GONE
-            }
-        }
-
-        applyOffline(findViewById(android.R.id.content))
-        if (isCompareMode) {
-            applyOffline(findViewById(R.id.compare_element_content))
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         // Both may have been changed in Settings since
@@ -541,12 +513,9 @@ class ElementInfoActivity : InfoExtension() {
     private fun updateEmissionWithData(jsonObject: JSONObject) {
         val isotopePanel = findViewById<View>(R.id.emission_panel_include)
         val short = jsonObject.optString("short", "---")
-        val hUrl = "https://www.jlindemann.se/atomic/emission_lines/"
-        val ext = ".gif"
-        val fURL = hUrl + short + ext
-        
+
         isotopePanel.findViewById<ImageView>(R.id.sp_img_detail)?.let {
-            Picasso.get().load(fURL).into(it)
+            Picasso.get().load(EmissionSpectrumUrl.of(short)).into(it)
         }
     }
 
@@ -687,8 +656,6 @@ class ElementInfoActivity : InfoExtension() {
         findViewById<FrameLayout>(R.id.notes_frame).visibility = View.GONE
         compareRoot.findViewById<FrameLayout>(R.id.notes_frame).visibility = View.GONE
         
-        // Update offline UI state for comparison mode
-        offlineCheck()
 
         // Hide "submit data issue" button in comparison mode
         findViewById<MaterialButton>(R.id.i_btn).visibility = View.GONE
@@ -926,7 +893,6 @@ class ElementInfoActivity : InfoExtension() {
 
         // Show notes and other hidden elements
         findViewById<FrameLayout>(R.id.notes_frame).visibility = View.VISIBLE
-        offlineCheck()
         findViewById<MaterialButton>(R.id.i_btn).visibility = View.VISIBLE
         findViewById<View>(R.id.favorite_bar).visibility = View.VISIBLE
         findViewById<View>(R.id.bottom_spacer)?.visibility = View.VISIBLE

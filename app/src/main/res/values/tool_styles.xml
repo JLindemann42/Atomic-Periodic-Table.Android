@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The calculators: molar mass, units, ideal gas and equation balancer. -->
+<resources>
+    <style name="ShapeAppearance.Science.Tool.Card" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Science.Tool.Upper" parent="ShapeAppearance.Science.Tool.Card">
+        <item name="cornerSizeBottomLeft">12dp</item>
+        <item name="cornerSizeBottomRight">12dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Science.Tool.Lower" parent="ShapeAppearance.Science.Tool.Card">
+        <item name="cornerSizeTopLeft">12dp</item>
+        <item name="cornerSizeTopRight">12dp</item>
+    </style>
+
+    <style name="Widget.Science.Tool.Card" parent="Widget.Material3.CardView.Elevated">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardPreventCornerOverlap">false</item>
+        <item name="cardBackgroundColor">?attr/colorSurfaceVariant</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Science.Tool.Card</item>
+    </style>
+
+    <!-- The panel with the answer. -->
+    <style name="Widget.Science.Tool.Hero" parent="Widget.Science.Tool.Card">
+        <item name="cardBackgroundColor">?attr/colorPrimaryContainer</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Science.Expressive.ExtraLarge</item>
+    </style>
+
+    <style name="Widget.Science.Tool.Heading" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.Science.Tool.Caption" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.Science.Tool.Result" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
+        <item name="android:textSize">48sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="autoSizeTextType">uniform</item>
+        <item name="autoSizeMinTextSize">18sp</item>
+        <item name="autoSizeMaxTextSize">48sp</item>
+    </style>
+
+    <style name="Widget.Science.Tool.Field" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@null</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:inputType">textNoSuggestions</item>
+        <item name="android:imeOptions">actionDone|flagNoExtractUi</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textColorHint">?attr/colorOutline</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.Science.Tool.Number" parent="Widget.Science.Tool.Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">0</item>
+        <item name="android:digits">0123456789.,-</item>
+        <item name="android:inputType">numberDecimal|numberSigned</item>
+        <item name="android:selectAllOnFocus">true</item>
+    </style>
+
+    <!-- A button that opens a menu of units. -->
+    <style name="Widget.Science.Tool.Pill" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="icon">@drawable/ic_unfold</item>
+        <item name="iconGravity">textEnd</item>
+        <item name="iconPadding">6dp</item>
+        <item name="iconSize">16dp</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="cornerRadius">20dp</item>
+    </style>
+
+    <!-- A saved item, an example or a category. -->
+    <style name="Widget.Science.Tool.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/tool_chip</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipMinHeight">40dp</item>
+        <item name="chipStartPadding">8dp</item>
+        <item name="chipEndPadding">8dp</item>
+        <item name="chipCornerRadius">20dp</item>
+        <item name="chipIconVisible">false</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="android:textColor">@color/tool_chip_text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Menus take the theme chosen in the app, which the system's own may differ from. -->
+    <style name="ThemeOverlay.Science.Tool.Menu" parent="">
+        <item name="android:popupMenuStyle">@style/Widget.Science.Tool.Menu</item>
+        <item name="android:textAppearanceLargePopupMenu">@style/TextAppearance.Science.Tool.Menu</item>
+    </style>
+
+    <style name="Widget.Science.Tool.Menu" parent="android:Widget.Material.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_tool_menu</item>
+        <item name="android:popupElevation">6dp</item>
+    </style>
+
+    <style name="TextAppearance.Science.Tool.Menu" parent="android:TextAppearance.Material.Widget.PopupMenu.Large">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+</resources>

@@ -31,6 +31,7 @@ import com.jlindemann.science.preferences.AnalyticsPreference
 import com.jlindemann.science.settings.ExperimentalActivity
 import com.jlindemann.science.utils.*
 import com.jlindemann.science.utils.AnalyticsHelper
+import com.jlindemann.science.utils.OfflineMode
 import java.io.File
 import java.io.IOException
 import java.text.DecimalFormat
@@ -419,14 +420,9 @@ class SettingsActivity : BaseActivity() {
     }
 
     private fun initOfflineSwitches() {
-        val offlinePreferences = offlinePreference(this)
-        val offlinePrefValue = offlinePreferences.getValue()
-        findViewById<SwitchCompat>(R.id.offline_internet_switch).isChecked = offlinePrefValue == 1
-
-        findViewById<SwitchCompat>(R.id.offline_internet_switch).setOnCheckedChangeListener { _, _ ->
-            if (findViewById<SwitchCompat>(R.id.offline_internet_switch).isChecked) { offlinePreferences.setValue(1) }
-            else { offlinePreferences.setValue(0) }
-        }
+        val offlineSwitch = findViewById<SwitchCompat>(R.id.offline_internet_switch)
+        offlineSwitch.isChecked = offlinePreference(this).getValue() == 1
+        offlineSwitch.setOnCheckedChangeListener { _, isChecked -> OfflineMode.set(isChecked) }
     }
 
     private fun initNavSwitches() {

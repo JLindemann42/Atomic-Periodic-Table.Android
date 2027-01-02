@@ -11,8 +11,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.tabs.TabLayoutMediator
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.MainActivity
 import com.jlindemann.science.adapter.IntroductionPagerAdapter
@@ -23,6 +21,7 @@ import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.utils.AnalyticsEvent
 import com.jlindemann.science.utils.AnalyticsHelper
 import com.jlindemann.science.utils.AnalyticsParam
+import com.jlindemann.science.views.PageDotsView
 import kotlinx.coroutines.launch
 
 class IntroductionActivity : AppCompatActivity(), BillingManager.Listener {
@@ -32,7 +31,6 @@ class IntroductionActivity : AppCompatActivity(), BillingManager.Listener {
     }
 
     private lateinit var viewPager: ViewPager2
-    private lateinit var tabLayout: TabLayout
     private lateinit var nextButton: Button
     private lateinit var skipButton: Button
     private lateinit var backButton: ImageButton
@@ -59,7 +57,6 @@ class IntroductionActivity : AppCompatActivity(), BillingManager.Listener {
         setContentView(R.layout.activity_introduction)
 
         viewPager = findViewById(R.id.intro_viewpager)
-        tabLayout = findViewById(R.id.intro_tab_layout)
         nextButton = findViewById(R.id.intro_next_button)
         skipButton = findViewById(R.id.intro_skip_button)
         backButton = findViewById(R.id.intro_back_button)
@@ -67,7 +64,7 @@ class IntroductionActivity : AppCompatActivity(), BillingManager.Listener {
         // Setup ViewPager + Adapter
         introductionAdapter = IntroductionPagerAdapter(this)
         viewPager.adapter = introductionAdapter
-        TabLayoutMediator(tabLayout, viewPager) { _, _ -> }.attach()
+        findViewById<PageDotsView>(R.id.intro_page_dots).attachTo(viewPager)
 
         nextButton.setOnClickListener {
             if (viewPager.currentItem < introductionAdapter.itemCount - 1) {

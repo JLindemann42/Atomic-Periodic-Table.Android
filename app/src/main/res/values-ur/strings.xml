@@ -797,8 +797,8 @@
     <string name="composition_label">"ترکیب: "</string>
     <string name="open_base_element">بنیادی عنصر کھولیں</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ، ونڈوز اور ویب پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
-    <string name="ultimate_platforms">اینڈرائیڈ · ونڈوز · ویب</string>
+    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ، ونڈوز، iOS، macOS اور ویب پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
+    <string name="ultimate_platforms">اینڈرائیڈ · ونڈوز · iOS · macOS · ویب</string>
     <string name="web_version_title">ویب پر Atomic</string>
     <string name="web_version_description">atomic.jlindemann.se پر کسی بھی براؤزر میں Atomic استعمال کریں۔ اسی اکاؤنٹ سے سائن ان کریں اور آپ کے سنک شدہ نوٹس، پسندیدہ، پیش رفت اور Ask Atomic چیٹس ساتھ رہیں گے۔</string>
     <string name="web_version_ultimate">PRO+ Ultimate میں ویب پر PRO+ بھی شامل ہے۔</string>
@@ -1015,4 +1015,18 @@
     <string name="health_hazard">صحت کا خطرہ:</string>
     <string name="reactivity_hazard">ردعمل:</string>
     <string name="specific_hazard">خصوصی خطرہ:</string>
+    <string name="offline_mode">آف لائن موڈ</string>
+    <string name="offline_mode_desc">انٹرنیٹ کا تمام استعمال روک دیتا ہے۔ مطابقت پذیری اور نئی گائیڈز اسے بند کرنے تک انتظار کرتی ہیں۔</string>
+    <string name="offline_mode_on">آف لائن موڈ آن ہے۔ آن لائن ہونے کے لیے اسے سیٹنگز میں بند کریں۔</string>
+
+    <string name="sign_in_google">Google کے ساتھ سائن اِن کریں</string>
+    <string name="sign_in_microsoft">Microsoft کے ساتھ سائن اِن کریں</string>
+    <string name="sign_in_apple">Apple کے ساتھ سائن اِن کریں</string>
+    <string name="sign_in_same_way">اپنے تمام آلات پر ایک ہی طریقے سے سائن اِن کریں۔ Apple، Google اور Microsoft سے الگ الگ اکاؤنٹ بن سکتے ہیں۔</string>
+    <string name="sign_in_other_way">اس پتے کے ساتھ پہلے سے ایک اکاؤنٹ موجود ہے۔ پہلے کی طرح سائن اِن کریں۔</string>
+    <string name="calc_mass_share">کمیت میں حصہ</string>
+    <string name="unit_every">ہر اکائی میں</string>
+    <string name="unit_swap">اکائیاں آپس میں بدلیں</string>
+    <string name="calc_clear">صاف کریں</string>
+    <string name="label_remove">ہٹائیں</string>
 </resources>

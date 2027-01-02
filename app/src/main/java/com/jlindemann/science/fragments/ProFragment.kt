@@ -45,15 +45,15 @@ class ProFragment : BaseFragment(), BillingManager.Listener {
 
         view.findViewById<View>(R.id.pro_buy_btn).setOnClickListener {
             if (!billingManager.isOwnsProVersion() && !billingManager.isOwnsProPlusVersion()) {
-                billingManager.getProductDetail(PRO_PAGE_PRODUCT_ID)?.let { billingManager.launchPurchase(it) }
+                billingManager.buy(PRO_PAGE_PRODUCT_ID)
             }
         }
         view.findViewById<View>(R.id.pro_plus_buy_btn).setOnClickListener {
             if (!billingManager.isOwnsProPlusVersion()) {
                 if (billingManager.isOwnsProVersion()) {
-                    billingManager.getProductDetail(PRO_PLUS_UPGRADE_PRODUCT_ID)?.let { billingManager.launchPurchase(it) }
+                    billingManager.buy(PRO_PLUS_UPGRADE_PRODUCT_ID)
                 } else {
-                    billingManager.getProductDetail(PRO_PLUS_PRODUCT_ID)?.let { billingManager.launchPurchase(it) }
+                    billingManager.buy(PRO_PLUS_PRODUCT_ID)
                 }
             }
         }
@@ -181,8 +181,7 @@ class ProFragment : BaseFragment(), BillingManager.Listener {
                 if (owned) {
                     ToastUtil.showToast(context, getString(R.string.ultimate_already_owned_account))
                 } else {
-                    billingManager.getProductDetail(ultimateProductId())
-                        ?.let { billingManager.launchPurchase(it) }
+                    billingManager.buy(ultimateProductId())
                 }
 
                 // Either way the card is redrawn: owned now shows as owned, and a purchase that

@@ -165,4 +165,21 @@ class GuideAnswersTest {
         assertEquals("post-4", guides.match("molar mass of CO2")!!.entryId)
         assertEquals("post-5", guides.match("what group is calcium in")!!.entryId)
     }
+
+    @Test
+    fun `a guide does not answer for what the chat is on`() {
+        val guides = GuideAnswers(listOf(
+            GuideQuestion(GuideQuestion.ASK, "What is density?", "Mass per volume.", "post-1", "Water"),
+            GuideQuestion(GuideQuestion.ASK, "Which group is calcium in, and what else is in it?", "Group 2.", "post-5", "Groups")
+        ))
+        assertEquals("post-5", guides.match("which group is calcium in and what else is in it")!!.entryId)
+        assumeTrue(ChatFixture.available)
+        val chat = ChatFixture.chat(guides = guides)
+        assertEquals("Mass per volume.", chat.ask("What is density?").text)
+        chat.ask("Tell me about gold")
+        for (question in listOf("What is its density?", "I have a gold ring. What is its density? And how much does it melt at?")) {
+            val reply = chat.ask(question)
+            assertTrue(reply.text, reply.text.contains("Gold's Density is 19.3"))
+        }
+    }
 }

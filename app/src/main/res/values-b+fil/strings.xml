@@ -146,7 +146,7 @@
     <string name="settings_unit_title">Mga Yunit ng Talahanayan</string>
     <string name="settings_unit_content">I-customize ang mga yunit sa pangunahing talahanayan</string>
     <string name="settings_offline_title">Offline na Mode</string>
-    <string name="settings_offline_content">Hindi maglo-load ng mga larawan</string>
+    <string name="settings_offline_content">Itinitigil ang lahat ng paggamit ng internet. Maghihintay ang pag-sync at mga bagong gabay hanggang i-off mo ito.</string>
     <string name="settings_nav_bar_title">I-auto hide ang bottom bar</string>
     <string name="settings_nav_bar_content">I-disable ang standard na gawi</string>
     <string name="language_title">Mga Wika</string>
@@ -165,7 +165,8 @@
     <string name="table_units">Mga Yunit ng Talahanayan</string>
     <string name="customize_units_table">I-customize ang mga yunit sa pangunahing talahanayan</string>
     <string name="offline_mode">Offline na Mode</string>
-    <string name="offline_mode_desc">Hindi maglo-load ng mga larawan</string>
+    <string name="offline_mode_desc">Itinitigil ang lahat ng paggamit ng internet. Maghihintay ang pag-sync at mga bagong gabay hanggang i-off mo ito.</string>
+    <string name="offline_mode_on">Naka-on ang Offline na Mode. I-off ito sa Mga Setting para mag-online.</string>
     <string name="auto_hide_bottombar">Awtomatikong itago ang Bottombar</string>
     <string name="auto_hide_bottombar_desc">Pinapatigil ang karaniwang gawi</string>
     <string name="weight_calculator_title">Kalkulador ng Timbang</string>
@@ -278,6 +279,11 @@
     <string name="calc_favorites">Paborito:</string>
     <string name="calc_no_favorites">Wala pang paborito</string>
     <string name="calc_no_pro_text">Para ma-access at ma-save sa paborito kailangan mo ng PRO-Bersyon</string>
+    <string name="calc_mass_share">Bahagi ng masa</string>
+    <string name="unit_every">Sa bawat yunit</string>
+    <string name="unit_swap">Pagpalitin ang mga yunit</string>
+    <string name="calc_clear">Burahin</string>
+    <string name="label_remove">Alisin</string>
     <string name="user_title">Pahina ng Gumagamit</string>
     <string name="user_achievements">Mga Nakamit</string>
     <string name="user_achievements_Text">Subaybayan ang iyong progreso sa pag-aaral ng mga elemento ng mundo gamit ang mga nakamit</string>
@@ -563,6 +569,11 @@
     <string name="no_questions_title">Walang sapat na data</string>
     <string name="signing_in">Pumapasok…</string>
     <string name="sign_in_failed">Nabigo ang pag-sign in</string>
+    <string name="sign_in_google">Mag-sign in gamit ang Google</string>
+    <string name="sign_in_microsoft">Mag-sign in gamit ang Microsoft</string>
+    <string name="sign_in_apple">Mag-sign in gamit ang Apple</string>
+    <string name="sign_in_same_way">Mag-sign in sa parehong paraan sa lahat ng iyong device. Maaaring magbigay ang Apple, Google at Microsoft ng magkakahiwalay na account.</string>
+    <string name="sign_in_other_way">May account na sa address na ito. Mag-sign in gaya ng ginawa mo dati.</string>
     <string name="user_signed_in_fmt">Naka-sign in bilang %1$s</string>
     <string name="user_signed_out">Hindi naka-sign in</string>
     <string name="syncing_progress">Nag-s-synchronize ng progress…</string>
@@ -1405,8 +1416,8 @@ Nagbabahagi sila ng mga katulad na gawi sa kemikal dahil sa kanilang mga valence
     <string name="composition_label">"Komposisyon: "</string>
     <string name="open_base_element">Buksan ang batayang elemento</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">I-unlock ang PRO+ sa Android, Windows at web sa isang bayad lang. Siguraduhing kasama mo ang iyong mga tala, nakamit, at progress sa lahat ng device!</string>
-    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="ultimate_description">I-unlock ang PRO+ sa Android, Windows, iOS, macOS at web sa isang bayad lang. Siguraduhing kasama mo ang iyong mga tala, nakamit, at progress sa lahat ng device!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Web</string>
     <string name="web_version_title">Atomic sa web</string>
     <string name="web_version_description">Gamitin ang Atomic sa kahit anong browser sa atomic.jlindemann.se. Mag-sign in gamit ang account na ito at kasama ang iyong naka-sync na mga tala, paborito, progress at mga chat sa Ask Atomic.</string>
     <string name="web_version_ultimate">Kasama rin sa PRO+ Ultimate ang PRO+ sa web.</string>

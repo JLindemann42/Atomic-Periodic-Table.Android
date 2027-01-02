@@ -56,12 +56,10 @@ class SplashActivity : AppCompatActivity() {
 
     private fun proceedToMain() {
         val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
-        val hasRequestedPermission = prefs.getBoolean("notification_permission_requested", false)
         val hasShownIntroduction = prefs.getBoolean("introduction_shown", false)
-        
-        // Show introduction only after notification permission has been requested
-        // and if introduction hasn't been shown before
-        val intent = if (hasRequestedPermission && !hasShownIntroduction) {
+
+        // Android 13 and newer have asked about notifications by now, and older versions have nothing to ask
+        val intent = if (!hasShownIntroduction) {
             Intent(this, IntroductionActivity::class.java)
         } else {
             Intent(this, MainActivity::class.java)

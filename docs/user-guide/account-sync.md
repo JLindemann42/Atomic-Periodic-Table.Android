@@ -19,9 +19,9 @@ the phone and the other way round.
 
 ## Signing in
 
-Google is the only sign-in provider. The profile icon in the top bar opens
-`UserActivity`, which runs Google Sign-In and exchanges the resulting ID token
-for a Firebase credential.
+You can sign in with Google, Microsoft or Apple. The profile icon in the top bar
+opens `UserActivity`, where **Login to sync data** asks which. Sign in the same way
+on all your devices: another provider can give you a separate account.
 
 There is no email/password option, no account creation flow inside the app, and
 no password is ever handled by the app itself.
@@ -34,6 +34,7 @@ Firestore (`users/{uid}`):
 | Data | Notes |
 |:--|:--|
 | XP and level | From the learning games |
+| Guides and articles | How far each is read, and which are finished |
 | Achievements | ID, title and progress for each |
 | Statistics | Per-category practice counters |
 | Streak | Current streak and the last date played |

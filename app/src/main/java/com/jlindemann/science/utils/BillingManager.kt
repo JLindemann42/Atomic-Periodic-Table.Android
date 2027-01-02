@@ -8,6 +8,7 @@ import android.util.Log
 import com.android.billingclient.api.*
 import com.jlindemann.science.BuildConfig
 import com.jlindemann.science.auth.AuthManager
+import com.jlindemann.science.utils.OfflineMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,6 +98,8 @@ class BillingManager(
         if (billingClient != null) {
             endConnection()
         }
+        // What is owned stays as it was last stored: see [storeAnswered].
+        if (OfflineMode.blocks(activity)) return
 
         val pendingPurchasesParams = PendingPurchasesParams.newBuilder()
             .enableOneTimeProducts()
@@ -131,7 +134,7 @@ class BillingManager(
     // --- BillingClientStateListener ---
     override fun onBillingServiceDisconnected() {
         // try to reconnect
-        billingClient?.startConnection(this)
+        if (!OfflineMode.isOn) billingClient?.startConnection(this)
     }
 
     override fun onBillingSetupFinished(billingResult: BillingResult) {
@@ -334,6 +337,12 @@ class BillingManager(
     }
 
     // --- Launch purchase flow ---
+    /** What a buy button does. Google Play may not have been asked for the product, so the reason comes first. */
+    fun buy(productId: String) {
+        if (OfflineMode.blocks(activity)) return
+        getProductDetail(productId)?.let { launchPurchase(it) }
+    }
+
     fun launchPurchase(productDetails: ProductDetails) {
         if (billingClient?.isReady != true) {
             listener.onError("Billing client not ready")

@@ -1,38 +1,22 @@
 package com.jlindemann.science.activities.tools
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.res.Configuration
-import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ScrollView
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.textfield.TextInputEditText
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.chip.ChipGroup
 import com.jlindemann.science.R
-import com.jlindemann.science.activities.BaseActivity
-import com.jlindemann.science.adapter.FavoriteEquation
-import com.jlindemann.science.adapter.FavoriteEquationsAdapter
 import com.jlindemann.science.ai.compose.DeepLinkNavigator
 import com.jlindemann.science.ai.data.ElementTally
 import com.jlindemann.science.ai.data.EquationBalancer
+import com.jlindemann.science.ai.data.FormulaText
 import com.jlindemann.science.ai.data.Term
 import com.jlindemann.science.model.Element
 import com.jlindemann.science.model.ElementModel
-import com.jlindemann.science.preferences.MostUsedToolPreference
-import com.jlindemann.science.utils.EntitlementManager
 import com.jlindemann.science.sync.FavoriteKind
-import com.jlindemann.science.sync.FavoritesStore
-import com.jlindemann.science.sync.FavoritesSyncManager
-import com.jlindemann.science.preferences.ThemePreference
-import com.jlindemann.science.utils.ToastUtil
-import com.jlindemann.science.utils.UnifiedTitleBarController
+import com.jlindemann.science.utils.FormulaCountSpan
 
 /**
  * Balances a chemical equation as the user types it.
@@ -48,203 +32,50 @@ import com.jlindemann.science.utils.UnifiedTitleBarController
  * than answered with one of the possibilities — and those sentences are already translated into
  * every language the app ships.
  */
-class EquationBalancerActivity : BaseActivity() {
+class EquationBalancerActivity : ToolActivity(
+    R.layout.activity_equation_balancer, R.string.balancer_tool_title, "bal", FavoriteKind.EQUATION
+) {
     /** A chat opened here starts with this screen's questions (roadmap 2.9). */
     override val chatScreen = com.jlindemann.science.ai.chat.Screens.BALANCER
 
+    private val field by lazy { findViewById<EditText>(R.id.edit_text_balancer) }
 
-    private lateinit var titleBar: UnifiedTitleBarController
+    /** What was typed and how it balances; null whenever the result line is a prompt or a failure. */
+    private var balanced: Pair<String, String>? = null
 
-    /** The last balanced equation; null whenever the result line is a prompt or a failure. */
-    private var balancedEquation: String? = null
-
-    /** What was typed to produce [balancedEquation]; saved beside it so a favorite can be edited. */
-    private var balancedInput: String? = null
-
-    private lateinit var favoritesAdapter: FavoriteEquationsAdapter
-
-    /** PRO, PRO+ or Ultimate; favorites are a paid feature here as they are on the molar mass calculator. */
-    private var hasProAccess: Boolean = false
+    private val elements: List<Element> by lazy { ArrayList<Element>().also { ElementModel.getList(it, this) } }
 
     /** Every element symbol the app knows, for deciding what is a formula and what is prose. */
-    private val symbols: Set<String> by lazy {
-        ArrayList<Element>().also { ElementModel.getList(it) }.map { it.short }.toSet()
-    }
+    private val symbols: Set<String> by lazy { elements.map { it.short }.toSet() }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val themePrefValue = ThemePreference(this).getValue()
-        when {
-            themePrefValue == 100 -> {
-                when (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) {
-                    Configuration.UI_MODE_NIGHT_NO -> setTheme(R.style.AppTheme)
-                    Configuration.UI_MODE_NIGHT_YES -> setTheme(R.style.AppThemeDark)
-                }
-            }
-            themePrefValue == 0 -> setTheme(R.style.AppTheme)
-            themePrefValue == 1 -> setTheme(R.style.AppThemeDark)
+    override fun onToolCreated() {
+        findViewById<TextView>(R.id.balancer_tally_heading).text = label(R.string.ai_equation_check_header)
+        field.contentDescription = getString(R.string.balancer_tool_card_title)
+        clearButton(field)
+        field.doAfterTextChanged {
+            FormulaCountSpan.apply(it!!)
+            render(it.toString())
         }
 
-        setContentView(R.layout.activity_equation_balancer)
-        findViewById<ConstraintLayout>(R.id.view_balancer).systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-
-        titleBar = UnifiedTitleBarController(findViewById(R.id.unified_titlebar_include))
-        titleBar.setTitle(R.string.balancer_tool_title)
-        titleBar.hideAction()
-        titleBar.hideCategories()
-        titleBar.searchRow.visibility = View.GONE
-        titleBar.backButton.setOnClickListener { onBackPressed() }
-
-        val titleSurface = titleBar.container.findViewById<View>(R.id.unified_titlebar_surface)
-        titleSurface.visibility = View.INVISIBLE
-        titleBar.titleView.visibility = View.INVISIBLE
-        titleBar.container.elevation = resources.getDimension(R.dimen.zero_elevation)
-
-        val scroll = findViewById<ScrollView>(R.id.balancer_scroll)
-        scroll.viewTreeObserver.addOnScrollChangedListener {
-            val raised = scroll.scrollY > 150
-            titleSurface.visibility = if (raised) View.VISIBLE else View.INVISIBLE
-            titleBar.titleView.visibility = if (raised) View.VISIBLE else View.INVISIBLE
-            findViewById<TextView>(R.id.balancer_title_downstate).visibility =
-                if (raised) View.INVISIBLE else View.VISIBLE
-            titleBar.container.elevation =
-                resources.getDimension(if (raised) R.dimen.one_elevation else R.dimen.zero_elevation)
+        val examples = findViewById<ChipGroup>(R.id.balancer_examples)
+        for (equation in EXAMPLES) {
+            // Typed into the box as the keyboard would write it, and lowered there.
+            examples.addView(chip(printed(equation)) { type(equation) })
         }
 
-        bumpMostUsed()
-        inputController()
-        favoritesController()
-
-        for (id in listOf(R.id.example_1, R.id.example_2, R.id.example_3)) {
-            val chip = findViewById<TextView>(id)
-            chip.setOnClickListener {
-                findViewById<TextInputEditText>(R.id.edit_text_balancer).setText(chip.text)
-            }
-        }
-
-        // An equation handed over by the assistant's "open in app" chip. Filling it in after the
-        // watcher is attached is what makes the screen open already answered: the user tapped the
-        // chip from a balanced equation, and an empty box would ask them to type it again.
-        intent.getStringExtra(DeepLinkNavigator.EXTRA_EQUATION)
-            ?.takeIf { it.isNotBlank() }
-            ?.let { findViewById<TextInputEditText>(R.id.edit_text_balancer).setText(it) }
+        // An equation handed over by the assistant's "open in app" chip. Filling it in is what makes
+        // the screen open already answered: the user tapped the chip from a balanced equation, and an
+        // empty box would ask them to type it again.
+        val given = intent.getStringExtra(DeepLinkNavigator.EXTRA_EQUATION)
+        if (given.isNullOrBlank()) render("") else type(given)
     }
 
-    override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
-        val barParams = titleBar.container.layoutParams as ViewGroup.LayoutParams
-        barParams.height = top + resources.getDimensionPixelSize(R.dimen.title_bar)
-        titleBar.container.layoutParams = barParams
-
-        val downstate = findViewById<TextView>(R.id.balancer_title_downstate)
-        val headlineParams = downstate.layoutParams as ViewGroup.MarginLayoutParams
-        headlineParams.topMargin = top +
-            resources.getDimensionPixelSize(R.dimen.title_bar) +
-            resources.getDimensionPixelSize(R.dimen.header_down_margin)
-        downstate.layoutParams = headlineParams
+    private fun type(equation: String) {
+        field.setText(equation)
+        field.setSelection(field.length())
     }
 
-    /**
-     * The favorites card: the PRO gate, the list, and the save button.
-     *
-     * Without PRO the list is hidden behind the upsell and the save button is not shown at all,
-     * which is how the molar mass calculator gates the same feature. The screen itself stays
-     * usable — balancing is free, only keeping the result is not.
-     */
-    private fun favoritesController() {
-        hasProAccess = EntitlementManager.hasAnyPro(this)
-
-        val list = findViewById<RecyclerView>(R.id.balancer_fav_rec_list)
-        val noPro = findViewById<TextView>(R.id.balancer_no_pro_text)
-        val proButton = findViewById<View>(R.id.balancer_pro_button)
-        val saveButton = findViewById<View>(R.id.balancer_fav_star_btn)
-
-        list.visibility = if (hasProAccess) View.VISIBLE else View.GONE
-        noPro.visibility = if (hasProAccess) View.GONE else View.VISIBLE
-        proButton.visibility = if (hasProAccess) View.GONE else View.VISIBLE
-        saveButton.visibility = if (hasProAccess) View.VISIBLE else View.GONE
-
-        proButton.setOnClickListener { goToProPage() }
-
-        favoritesAdapter = FavoriteEquationsAdapter(
-            onRemove = { input -> removeFavorite(input) },
-            onCopy = { balanced -> copyToClipboard(balanced) },
-            onRestore = { input ->
-                findViewById<TextInputEditText>(R.id.edit_text_balancer).setText(input)
-            }
-        )
-        list.layoutManager = LinearLayoutManager(this)
-        list.adapter = favoritesAdapter
-
-        loadFavorites()
-
-        saveButton.setOnClickListener {
-            val balanced = balancedEquation
-            val input = balancedInput
-            // Only a balanced equation is worth keeping. Saving the prompt or a failure sentence
-            // would fill the list with rows that answer nothing.
-            if (balanced == null || input.isNullOrBlank()) {
-                ToastUtil.showToast(this, getString(R.string.balancer_tool_prompt))
-                return@setOnClickListener
-            }
-            saveFavorite(input, balanced)
-            loadFavorites()
-        }
-    }
-
-    /** Re-saving an equation replaces its row instead of adding a second one for the same input. */
-    private fun saveFavorite(input: String, balanced: String) {
-        FavoritesStore.save(this, FavoriteKind.EQUATION, input, balanced)
-    }
-
-    private fun removeFavorite(input: String) {
-        FavoritesStore.remove(this, FavoriteKind.EQUATION, input)
-        loadFavorites()
-    }
-
-    private fun loadFavorites() {
-        // A set has no order of its own, so the rows are sorted by the typed equation. Without it
-        // the list reshuffles itself every time something is added or removed.
-        val favorites = FavoritesStore.entries(this, FavoriteKind.EQUATION)
-            .map { (input, balanced) -> FavoriteEquation(input = input, balanced = balanced) }
-            .sortedBy { it.input.lowercase() }
-
-        favoritesAdapter.updateEquations(favorites)
-        findViewById<TextView>(R.id.balancer_no_fav_text).visibility =
-            if (hasProAccess && favorites.isEmpty()) View.VISIBLE else View.GONE
-    }
-
-    /** A sync brought changes from another device; show them if this screen is open. */
-    private val favoritesChanged: (FavoriteKind) -> Unit = { kind ->
-        if (kind == FavoriteKind.EQUATION) loadFavorites()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        FavoritesStore.addListener(favoritesChanged)
-        FavoritesSyncManager.sync(this)
-    }
-
-    override fun onPause() {
-        FavoritesStore.removeListener(favoritesChanged)
-        super.onPause()
-    }
-
-    private fun copyToClipboard(text: String) {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("equation", text))
-        ToastUtil.showToast(this, getString(R.string.balancer_tool_copied))
-    }
-
-    private fun inputController() {
-        findViewById<TextInputEditText>(R.id.edit_text_balancer)
-            .addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable) = render(s.toString())
-            })
-    }
+    private fun printed(equation: String) = FormulaText.format(equation.replace("->", "→"))
 
     /**
      * Balance what has been typed so far and show it.
@@ -254,50 +85,47 @@ class EquationBalancerActivity : BaseActivity() {
      * silence there would read as the tool having failed rather than the equation.
      */
     private fun render(input: String) {
-        val output = findViewById<TextView>(R.id.balancer_out_text)
-        val tally = findViewById<TextView>(R.id.balancer_tally_text)
-        val header = findViewById<TextView>(R.id.balancer_tally_header)
+        balanced = null
+        var tally: List<ElementTally> = emptyList()
 
-        balancedEquation = null
-        balancedInput = null
-
-        fun show(text: String, proof: String? = null) {
-            output.text = text
-            tally.text = proof.orEmpty()
-            val visible = if (proof.isNullOrBlank()) View.GONE else View.VISIBLE
-            tally.visibility = visible
-            header.visibility = visible
-        }
-
-        if (input.isBlank()) {
-            show(getString(R.string.balancer_tool_prompt))
-            return
-        }
-
-        when (val parsed = EquationBalancer.parse(input) { it in symbols }) {
+        val shown = when (val parsed = if (input.isBlank()) EquationBalancer.ParseOutcome.NoArrow else EquationBalancer.parse(input) { it in symbols }) {
             // No arrow yet is the normal state while typing, and calling that a parse failure
             // would scold the user for every keystroke up to the "->".
-            EquationBalancer.ParseOutcome.NoArrow ->
-                show(getString(R.string.balancer_tool_prompt))
+            EquationBalancer.ParseOutcome.NoArrow -> getString(R.string.balancer_tool_prompt)
 
             // An arrow was written and the formulas beside it were not readable. This used to show
             // the prompt as well, which told somebody who had typed an equation to type one.
-            EquationBalancer.ParseOutcome.NotAnEquation ->
-                show(getString(R.string.ai_equation_parse_failed))
+            EquationBalancer.ParseOutcome.NotAnEquation -> getString(R.string.ai_equation_parse_failed)
 
-            EquationBalancer.ParseOutcome.TooManySpecies ->
-                show(getString(R.string.ai_equation_too_large))
+            EquationBalancer.ParseOutcome.TooManySpecies -> getString(R.string.ai_equation_too_large)
 
             is EquationBalancer.ParseOutcome.Sides ->
                 when (val result = EquationBalancer.balance(parsed.reactants, parsed.products)) {
                     is EquationBalancer.Result.Balanced -> {
-                        balancedEquation = equationOf(result.reactants, result.products)
-                        balancedInput = input.trim()
-                        show(balancedEquation!!, proofOf(result.tally))
+                        val equation = equationOf(result.reactants, result.products)
+                        balanced = input.trim() to equation
+                        tally = result.tally
+                        FormulaText.format(equation)
                     }
-                    is EquationBalancer.Result.Failed ->
-                        show(messageFor(result.reason, result.detail))
+                    is EquationBalancer.Result.Failed -> messageFor(result.reason, result.detail)
                 }
+        }
+
+        findViewById<TextView>(R.id.balancer_out_text).apply {
+            text = shown
+            textSize = if (balanced != null) 26f else 16f
+            setTypeface(null, if (balanced != null) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+        showTally(tally)
+        updateStar()
+    }
+
+    private fun showTally(tally: List<ElementTally>) {
+        findViewById<View>(R.id.balancer_tally).isVisible = tally.isNotEmpty()
+        val rows = findViewById<LinearLayout>(R.id.balancer_tally_rows).apply { removeAllViews() }
+        tally.forEachIndexed { i, count ->
+            val name = elements.find { it.short == count.symbol }?.element ?: count.symbol
+            addTile(addRow(rows, name, value = "${count.left} = ${count.right}"), count.symbol, i)
         }
     }
 
@@ -308,19 +136,6 @@ class EquationBalancerActivity : BaseActivity() {
         }
         return "${side(reactants)} → ${side(products)}"
     }
-
-    /**
-     * The per-element atom counts, as plain text.
-     *
-     * The row template is the assistant's, and the assistant's renderer turns `**Fe**` into bold.
-     * This screen's result is an ordinary TextView, so it was printing the asterisks. Stripping
-     * them keeps the one translated row shared between the two surfaces rather than forking it.
-     */
-    private fun proofOf(tally: List<ElementTally>): String =
-        tally.joinToString("\n") {
-            getString(R.string.ai_equation_tally_row, it.symbol, it.left, it.right)
-                .replace("**", "")
-        }
 
     /**
      * @param detail the offending element symbol, when the solver identified one. Naming it turns
@@ -336,16 +151,13 @@ class EquationBalancerActivity : BaseActivity() {
         EquationBalancer.Reason.NO_SOLUTION -> getString(R.string.ai_equation_no_solution)
     }
 
-    /** Same counter the other tools bump, so the most-used row reflects real use. */
-    private fun bumpMostUsed() {
-        val preference = MostUsedToolPreference(this)
-        val current = preference.getValue()
-        val match = Regex("(bal)=(\\d+\\.\\d+)").find(current) ?: return
-        val value = match.groups[2]!!.value.toDouble()
-        preference.setValue(current.replace("bal=$value", "bal=${value + 1}"))
-    }
+    override fun current() = balanced
+
+    override fun describe(key: String, value: String) =
+        Saved(FormulaText.format(value), printed(key), value) { type(key) }
 
     private companion object {
-        // The favourites' preferences, key and U+001F entry separator moved to FavoritesStore.
+        /** The same on every platform. */
+        val EXAMPLES = listOf("Fe + O2 -> Fe2O3", "C3H8 + O2 -> CO2 + H2O", "KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2")
     }
 }

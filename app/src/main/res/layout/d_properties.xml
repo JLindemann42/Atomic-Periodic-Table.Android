@@ -269,10 +269,10 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/sp_offline"
+            android:id="@+id/sp_none"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/go_online_for_emission_lines"
+            android:text="@string/emission_none"
             android:textColor="?attr/colorOnSecondaryContainer"
             android:textSize="18sp"
             android:visibility="gone" />

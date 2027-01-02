@@ -164,10 +164,9 @@ translated. A foreign-language question about them is glossed to English for
 searching (`Lexicon.DATASET_GLOSS`) and answered in the user's language, but the
 table content stays English.
 
-**One network dependency.** The emission-spectrum card loads a pre-rendered GIF
-from `jlindemann.se`. It is the only remote call in the subsystem, it is an
-image rather than data or inference, and `ChatCardPolicy.allowNetworkCards`
-withholds that card in offline mode.
+**No network dependency.** The emission-spectrum card is a pre-rendered GIF, an
+image rather than data or inference, and it ships with the app like everything
+else the assistant uses.
 
 **One engine, one orchestrator.** The 2,664-line keyword router was replaced in
 roadmap 0.2 by `ChatOrchestrator` and its handlers, ported back from the Windows

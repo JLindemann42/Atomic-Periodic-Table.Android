@@ -8,6 +8,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.jlindemann.science.sync.AutoSync
+import com.jlindemann.science.utils.AnalyticsHelper
+import com.jlindemann.science.utils.OfflineMode
 import com.jlindemann.science.widgets.WidgetPreviews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,7 @@ class AtomicApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        OfflineMode.init(this)
 
         try {
             FirebaseApp.initializeApp(this)
@@ -33,14 +36,19 @@ class AtomicApplication : Application() {
             t.printStackTrace()
         }
 
-        try {
-            FirebaseFirestore.getInstance().firestoreSettings =
-                FirebaseFirestoreSettings.Builder()
-                    .setPersistenceEnabled(true)
-                    .build()
-        } catch (t: Throwable) {
-            // Ignore if Firestore is not available.
-            t.printStackTrace()
+        if (OfflineMode.isOn) {
+            // Before the first screen, for whoever had the switch on when it only turned off pictures.
+            runCatching { AnalyticsHelper.initialize(this) }
+        } else {
+            try {
+                FirebaseFirestore.getInstance().firestoreSettings =
+                    FirebaseFirestoreSettings.Builder()
+                        .setPersistenceEnabled(true)
+                        .build()
+            } catch (t: Throwable) {
+                // Ignore if Firestore is not available.
+                t.printStackTrace()
+            }
         }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(SyncOnForegroundAndBackground())

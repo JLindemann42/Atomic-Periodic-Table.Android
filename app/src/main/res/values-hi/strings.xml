@@ -145,7 +145,7 @@
     <string name="settings_unit_title">तालिका इकाइयाँ</string>
     <string name="settings_unit_content">मुख्य तालिका में इकाइयाँ अनुकूलित करें</string>
     <string name="settings_offline_title">ऑफ़लाइन मोड</string>
-    <string name="settings_offline_content">चित्रों को लोड करना अक्षम करता है</string>
+    <string name="settings_offline_content">इंटरनेट का सारा उपयोग रोकता है। सिंक और नई गाइड इसे बंद करने तक रुकी रहती हैं।</string>
     <string name="settings_nav_bar_title">स्वचालित छुपाएं बॉटमबार</string>
     <string name="settings_nav_bar_content">मानक व्यवहार को अक्षम करता है</string>
     <string name="language_title">भाषाएँ</string>
@@ -164,7 +164,8 @@
     <string name="table_units">तालिका इकाइयाँ</string>
     <string name="customize_units_table">मुख्य तालिका में इकाइयाँ अनुकूलित करें</string>
     <string name="offline_mode">ऑफ़लाइन मोड</string>
-    <string name="offline_mode_desc">चित्रों को लोड करना अक्षम करता है</string>
+    <string name="offline_mode_desc">इंटरनेट का सारा उपयोग रोकता है। सिंक और नई गाइड इसे बंद करने तक रुकी रहती हैं।</string>
+    <string name="offline_mode_on">ऑफ़लाइन मोड चालू है। ऑनलाइन होने के लिए इसे सेटिंग्स में बंद करें।</string>
     <string name="auto_hide_bottombar">स्वचालित छुपाएं बॉटमबार</string>
     <string name="auto_hide_bottombar_desc">मानक व्यवहार को अक्षम करता है</string>
     <string name="weight_calculator_title">भार कैलकुलेटर</string>
@@ -279,6 +280,11 @@
     <string name="calc_favorites">पसंदीदा:</string>
     <string name="calc_no_favorites">फिलहाल कोई पसंदीदा नहीं है</string>
     <string name="calc_no_pro_text">पसंदीदा में सहेजने और एक्सेस करने के लिए आपको PRO संस्करण प्राप्त करना होगा</string>
+    <string name="calc_mass_share">द्रव्यमान में हिस्सा</string>
+    <string name="unit_every">हर इकाई में</string>
+    <string name="unit_swap">इकाइयाँ आपस में बदलें</string>
+    <string name="calc_clear">साफ़ करें</string>
+    <string name="label_remove">हटाएं</string>
     <string name="user_title">यूज़र पेज</string>
     <string name="user_achievements">उपलब्धियाँ</string>
     <string name="user_achievements_Text">दुनिया के तत्वों को सीखने की प्रगति उपलब्धियों के साथ ट्रैक करें</string>
@@ -550,6 +556,11 @@
     <string name="no_questions_title">पर्याप्त डेटा नहीं</string>
     <string name="signing_in">साइन इन हो रहा है…</string>
     <string name="sign_in_failed">साइन इन विफल</string>
+    <string name="sign_in_google">Google से साइन इन करें</string>
+    <string name="sign_in_microsoft">Microsoft से साइन इन करें</string>
+    <string name="sign_in_apple">Apple से साइन इन करें</string>
+    <string name="sign_in_same_way">अपने सभी डिवाइस पर एक ही तरीके से साइन इन करें। Apple, Google और Microsoft से अलग-अलग खाते बन सकते हैं।</string>
+    <string name="sign_in_other_way">इस पते से पहले से एक खाता है। पहले की तरह साइन इन करें।</string>
     <string name="user_signed_in_fmt">%1$s के रूप में साइन इन किया गया</string>
     <string name="user_signed_out">साइन इन नहीं किया गया</string>
     <string name="syncing_progress">प्रगति सिंक हो रही है…</string>
@@ -1396,8 +1407,8 @@
     <string name="composition_label">"संघटन: "</string>
     <string name="open_base_element">आधार तत्व खोलें</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">एक ही खरीद से Android, Windows और वेब पर PRO+ अनलॉक करें। सुनिश्चित करें कि आपके नोट्स, उपलब्धियाँ और प्रगति सभी डिवाइस पर आपके साथ रहें!</string>
-    <string name="ultimate_platforms">Android · Windows · वेब</string>
+    <string name="ultimate_description">एक ही खरीद से Android, Windows, iOS, macOS और वेब पर PRO+ अनलॉक करें। सुनिश्चित करें कि आपके नोट्स, उपलब्धियाँ और प्रगति सभी डिवाइस पर आपके साथ रहें!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · वेब</string>
     <string name="web_version_title">वेब पर Atomic</string>
     <string name="web_version_description">atomic.jlindemann.se पर किसी भी ब्राउज़र में Atomic का उपयोग करें। इसी खाते से साइन इन करें और आपके सिंक किए गए नोट्स, पसंदीदा, प्रगति और Ask Atomic चैट साथ रहेंगे।</string>
     <string name="web_version_ultimate">PRO+ Ultimate में वेब पर PRO+ भी शामिल है।</string>

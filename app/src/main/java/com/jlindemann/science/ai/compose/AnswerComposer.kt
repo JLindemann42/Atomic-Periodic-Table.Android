@@ -1049,9 +1049,9 @@ class AnswerComposer(
      * The emission spectrum, which is a picture and a disclaimer.
      *
      * The sentence says what the card below it shows and, in the same breath, that the app holds no
-     * wavelengths — so the agent is never asked to name a line it does not have. Offline the card is
-     * dropped by [ChatCardPolicy], and the text says so rather than describing an image that is not
-     * going to appear, reusing the same wording the element screen shows in that situation.
+     * wavelengths — so the agent is never asked to name a line it does not have. A host without
+     * the pictures drops the card by [ChatCardPolicy], and the text says so rather than describing an
+     * image that is not going to appear.
      */
     private fun emissionSpectrum(result: ExecutionResult.EmissionSpectrum): String {
         val names = result.elements.joinToString(", ") { displayName(it.key) }

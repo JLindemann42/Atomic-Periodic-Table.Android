@@ -351,7 +351,7 @@ class CardFoundationsTest {
 
     @Test
     fun emissionUrlMatchesTheShippedPattern() {
-        assertEquals("https://www.jlindemann.se/atomic/emission_lines/Fe.gif", EmissionSpectrumUrl.of("Fe"))
+        assertEquals("file:///android_asset/emission_lines/Fe.gif", EmissionSpectrumUrl.of("Fe"))
     }
 
     @Test

@@ -502,7 +502,7 @@
     <string name="settings_unit_title" >Table Units</string>
     <string name="settings_unit_content" >Customize the units in the main table</string>
     <string name="settings_offline_title" >Offline Mode</string>
-    <string name="settings_offline_content" >Disables loading of images</string>
+    <string name="settings_offline_content" >Stops all internet use. Syncing and new guides wait until you turn it off.</string>
     <string name="settings_nav_bar_title" >Auto-hide Bottombar</string>
     <string name="settings_nav_bar_content" >Disables the standard behaviour</string>
     <string name="language_title">Languages</string>
@@ -522,7 +522,8 @@
     <string name="table_units">Table Units</string>
     <string name="customize_units_table">Customize the units in the main table</string>
     <string name="offline_mode">Offline Mode</string>
-    <string name="offline_mode_desc">Disables loading of images</string>
+    <string name="offline_mode_desc">Stops all internet use. Syncing and new guides wait until you turn it off.</string>
+    <string name="offline_mode_on">Offline Mode is on. Turn it off in Settings to go online.</string>
     <string name="go_online_for_emission">Go online for emission lines</string>
     <string name="auto_hide_bottombar">Auto-hide Bottombar</string>
     <string name="auto_hide_bottombar_desc">Disables the standard behaviour</string>
@@ -862,6 +863,11 @@
     <string name="calc_favorites" >Favorites:</string>
     <string name="calc_no_favorites" >Currently no favorites</string>
     <string name="calc_no_pro_text" >In order to access and save to the favorites you need to get the PRO-Version</string>
+    <string name="calc_mass_share">Share of the mass</string>
+    <string name="unit_every">In every unit</string>
+    <string name="unit_swap">Swap the units</string>
+    <string name="calc_clear">Clear</string>
+    <string name="label_remove">Remove</string>
 
     <!-- User Page -->
     <string name="user_title" >User Page</string>
@@ -1176,6 +1182,11 @@
     <string name="web_client_id" translatable="false">315118082769-ivqq7fhga4pjja0t95iuansjs2vjdu9j.apps.googleusercontent.com</string>
     <string name="signing_in">Signing in…</string>
     <string name="sign_in_failed">Sign in failed</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_in_microsoft">Sign in with Microsoft</string>
+    <string name="sign_in_apple">Sign in with Apple</string>
+    <string name="sign_in_same_way">Sign in the same way on all your devices. Apple, Google and Microsoft can give you separate accounts.</string>
+    <string name="sign_in_other_way">There is already an account with this address. Sign in the way you did before.</string>
     <string name="user_signed_in_fmt">Signed in as %1$s</string>
     <string name="user_signed_out">Not signed in</string>
     <string name="syncing_progress">Syncing progress…</string>
@@ -1407,8 +1418,8 @@
          "Ultimate", "PRO" and "PRO+" are product names and stay in Latin script everywhere. -->
     <string name="ultimate_version" translatable="false">PRO+ Ultimate</string>
     <string name="ultimate_badge" translatable="false">Ultimate</string>
-    <string name="ultimate_description">Unlock PRO+ on Android, Windows and the web with a single purchase. Make sure your notes, achievements and progress are with you on all devices!</string>
-    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="ultimate_description">Unlock PRO+ on Android, Windows, iOS, macOS and the web with a single purchase. Make sure your notes, achievements and progress are with you on all devices!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Web</string>
     <!-- The website, which signs in to the same account as the apps. -->
     <string name="web_version_url" translatable="false">https://atomic.jlindemann.se</string>
     <string name="web_version_host" translatable="false">atomic.jlindemann.se</string>
@@ -1426,6 +1437,8 @@
     <string name="license_platform_web">Web</string>
     <string name="license_platform_ios" translatable="false">iOS</string>
     <string name="license_platform_macos" translatable="false">macOS</string>
+    <!-- One app and one licence for iPhone, iPad and Mac, so one row. -->
+    <string name="license_platform_ios_macos" translatable="false">iOS / macOS</string>
 
     <!-- A platform that has never written to the account document. Not the same as owning
          nothing: a device that has not synced yet has not said anything either way. -->

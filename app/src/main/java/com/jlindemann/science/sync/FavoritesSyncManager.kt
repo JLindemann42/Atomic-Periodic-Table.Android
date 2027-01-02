@@ -9,6 +9,7 @@ import com.google.firebase.firestore.SetOptions
 import com.jlindemann.science.auth.AuthManager
 import com.jlindemann.science.preferences.FavoriteBar
 import com.jlindemann.science.utils.EntitlementManager
+import com.jlindemann.science.utils.OfflineMode
 
 /**
  * Shares the tools' saved items with the user's other devices - this phone, another phone, the PC -
@@ -28,14 +29,14 @@ object FavoritesSyncManager {
     /** A burst of saves and removals becomes one sync. */
     private const val SYNC_DELAY_MS = 2000L
 
-    private val db by lazy { FirebaseFirestore.getInstance() }
+    private val db get() = FirebaseFirestore.getInstance()
     private val handler = Handler(Looper.getMainLooper())
     private var pending: Runnable? = null
     private var syncing = false
     private var again = false
 
     fun canSync(context: Context): Boolean =
-        AuthManager.isSignedIn() && EntitlementManager.hasAnyPro(context)
+        !OfflineMode.isOn && AuthManager.isSignedIn() && EntitlementManager.hasAnyPro(context)
 
     /** Sync shortly, after a save or removal. */
     fun requestSync(context: Context) {
@@ -101,6 +102,11 @@ object FavoritesSyncManager {
                     finish(appContext, true, onComplete)
                     return@addOnSuccessListener
                 }
+                // Turned on since the read.
+                if (OfflineMode.isOn) {
+                    finish(appContext, false, onComplete)
+                    return@addOnSuccessListener
+                }
 
                 // merge() deep-merges the favorites map, so any other key under it survives; only
                 // the lists are replaced.
@@ -115,6 +121,12 @@ object FavoritesSyncManager {
                 Log.w(TAG, "Could not read the account document", e)
                 finish(appContext, false, onComplete)
             }
+    }
+
+    /** Give up on the sync under way, whose write will not be answered once offline mode is on. */
+    fun abandon() {
+        syncing = false
+        again = false
     }
 
     private fun finish(context: Context, success: Boolean, onComplete: ((Boolean) -> Unit)?) {

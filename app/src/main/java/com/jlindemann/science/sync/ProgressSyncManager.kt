@@ -17,6 +17,7 @@ import com.jlindemann.science.utils.EntitlementManager
 import com.jlindemann.science.utils.ExamManager
 import com.jlindemann.science.utils.GameStats
 import com.jlindemann.science.utils.StreakManager
+import com.jlindemann.science.utils.OfflineMode
 
 /**
  * Reads and writes users/{uid}, and reconciles it with local progress.
@@ -27,7 +28,7 @@ import com.jlindemann.science.utils.StreakManager
  */
 object ProgressSyncManager {
     private const val TAG = "ProgressSyncManager"
-    private val db by lazy { FirebaseFirestore.getInstance() }
+    private val db get() = FirebaseFirestore.getInstance()
 
     private fun docRefForUid(uid: String) = db.collection("users").document(uid)
 
@@ -44,6 +45,10 @@ object ProgressSyncManager {
      * the cache remembers may be behind what another device has added since.
      */
     fun loadCloudProgress(uid: String, onLoaded: (ProgressSnapshot?) -> Unit) {
+        if (OfflineMode.isOn) {
+            onLoaded(null)
+            return
+        }
         docRefForUid(uid).get(Source.SERVER)
             .addOnSuccessListener { snap ->
                 onLoaded(
@@ -73,6 +78,10 @@ object ProgressSyncManager {
         snapshot: ProgressSnapshot,
         onComplete: ((Boolean, Exception?) -> Unit)? = null,
     ) {
+        if (OfflineMode.isOn) {
+            onComplete?.invoke(false, null)
+            return
+        }
         docRefForUid(uid).set(ProgressDocument.toFirestoreMap(snapshot), SetOptions.merge())
             .addOnSuccessListener { onComplete?.invoke(true, null) }
             .addOnFailureListener { e -> onComplete?.invoke(false, e) }
@@ -93,6 +102,10 @@ object ProgressSyncManager {
         notes: String,
         onComplete: ((Boolean, Exception?) -> Unit)? = null,
     ) {
+        if (OfflineMode.isOn) {
+            onComplete?.invoke(false, null)
+            return
+        }
         val data = mapOf(
             ProgressDocument.NOTES to notes,
             ProgressDocument.LAST_UPDATED to FieldValue.serverTimestamp(),
@@ -195,6 +208,7 @@ object ProgressSyncManager {
             androidTier = EntitlementManager.currentTier(context).wire,
             windowsTier = WindowsTierPreference(context).getValue().ifEmpty { null },
             webTier = com.jlindemann.science.preferences.WebTierPreference(context).getValue().ifEmpty { null },
+            iosTier = com.jlindemann.science.preferences.IosTierPreference(context).getValue().ifEmpty { null },
             ultimate = EntitlementManager.hasUltimate(context),
             study = com.jlindemann.science.study.StudyStore.deck(context).snapshot(),
             learn = com.jlindemann.science.learn.LearnProgress(context).snapshot(),
@@ -302,6 +316,9 @@ object ProgressSyncManager {
         }
         snapshot.webTier?.takeIf { it.isNotEmpty() }?.let {
             com.jlindemann.science.preferences.WebTierPreference(context).setValue(it)
+        }
+        snapshot.iosTier?.takeIf { it.isNotEmpty() }?.let {
+            com.jlindemann.science.preferences.IosTierPreference(context).setValue(it)
         }
 
         // Ultimate crosses stores: bought on the PC, it unlocks PRO+ here, and Google Play has no

@@ -39,6 +39,8 @@ data class ProgressSnapshot(
     val windowsTier: String? = null,
     /** The website's plan, `entitlements.web`: "pro" or "pro+". Read only; the website writes it. */
     val webTier: String? = null,
+    /** iPhone, iPad and Mac, `entitlements.ios`. Read only; the iOS app writes it. */
+    val iosTier: String? = null,
     val androidTier: String? = null,
     val ultimate: Boolean = false,
     /** The study coach's cards, `study.cards` (roadmap 2.6; shared data `sync/study.md`). */

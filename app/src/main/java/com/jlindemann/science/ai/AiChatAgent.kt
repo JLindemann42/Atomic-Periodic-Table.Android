@@ -6,7 +6,6 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.jlindemann.science.R
 import com.jlindemann.science.ai.cards.ChatCardCodec
-import com.jlindemann.science.ai.cards.ChatCardPolicy
 import com.jlindemann.science.ai.chat.ChatOrchestrator
 import com.jlindemann.science.ai.chat.ChatReply
 import com.jlindemann.science.ai.chat.ReplySource
@@ -107,7 +106,6 @@ class AiChatAgent(private val context: Context) {
                     retrieval = service,
                     stringsFor = ::stringsFor,
                     entitlements = ::currentEntitlements,
-                    cardPolicy = ::currentCardPolicy,
                     language = appLanguage,
                     // A right answer in a chat quiz run earns XP like the Learning Games (roadmap 2.5).
                     onXp = { com.jlindemann.science.util.XpManager.addXp(context, it) },
@@ -369,13 +367,6 @@ class AiChatAgent(private val context: Context) {
 
     /** The agent honours the same paywall as the rest of the app. */
     private fun currentEntitlements() = Entitlements(isPro = rateLimiter.isPro(), isProPlus = rateLimiter.isProPlus())
-
-    /** Offline mode withholds the cards that need the network, as the element screen does. */
-    private fun currentCardPolicy(): ChatCardPolicy {
-        val offline = runCatching { com.jlindemann.science.preferences.offlinePreference(context).getValue() }
-            .getOrDefault(0)
-        return ChatCardPolicy(allowNetworkCards = offline != 1)
-    }
 
     /**
      * "sv", not "sv-rSE" or "sv_SE": the alias table and the element files are keyed by base

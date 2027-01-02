@@ -46,6 +46,7 @@ import com.jlindemann.science.activities.BaseActivity
 import com.jlindemann.science.activities.IsotopesActivityExperimental
 import com.jlindemann.science.activities.settings.ProActivity
 import com.jlindemann.science.activities.tables.IonActivity
+import com.jlindemann.science.ai.cards.EmissionSpectrumUrl
 import com.jlindemann.science.model.Achievement
 import com.jlindemann.science.model.AchievementModel
 import com.jlindemann.science.model.Statistics
@@ -68,7 +69,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.io.InputStream
-import java.net.ConnectException
 
 /**
  * Base Activity for element info pages. Handles element data loading, note-taking, achievements, and most UI logic.
@@ -548,12 +548,9 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         rootView.findViewById<TextView>(R.id.eg_text).text = egNumber
 
         // Images and model
-        val offlinePreferences = offlinePreference(this)
-        if (offlinePreferences.getValue() == 0) {
-            loadImage(englishName, rootView)
-            loadModelView(elementShellElectrons, short, rootView)
-            loadSp(short, rootView)
-        }
+        loadImage(englishName, rootView)
+        loadModelView(elementShellElectrons, short, rootView)
+        loadSp(short, rootView)
         wikiListener(wikipedia, rootView)
         favoriteBarSetup(rootView)
         cardOrderSetup(rootView)
@@ -887,21 +884,18 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
     }
 
     /**
-     * Loads the spectral emission lines image for the element.
+     * Shows the element's emission lines, or says that there are none.
      */
     private fun loadSp(url: String?, rootView: View = findViewById(android.R.id.content)) {
-        val hUrl = "https://www.jlindemann.se/atomic/emission_lines/"
-        val ext = ".gif"
-        val fURL = hUrl + url + ext
-        try {
-            Picasso.get().load(fURL).into(rootView.findViewById<ImageView>(R.id.sp_img))
-            rootView.findViewById<ImageView>(R.id.sp_img_detail)?.let {
-                Picasso.get().load(fURL).into(it)
-            }
-        } catch (e: ConnectException) {
-            rootView.findViewById<ImageView>(R.id.sp_img).visibility = View.GONE
-            rootView.findViewById<TextView>(R.id.sp_offline).setText(R.string.emission_none)
-            rootView.findViewById<TextView>(R.id.sp_offline).visibility = View.VISIBLE
+        val symbol = url.orEmpty()
+        val hasSpectrum = EmissionSpectrumUrl.exists(this, symbol)
+        val lines = rootView.findViewById<ImageView>(R.id.sp_img)
+        lines.visibility = if (hasSpectrum) View.VISIBLE else View.GONE
+        rootView.findViewById<TextView>(R.id.sp_none).visibility = if (hasSpectrum) View.GONE else View.VISIBLE
+        if (!hasSpectrum) return
+        Picasso.get().load(EmissionSpectrumUrl.of(symbol)).into(lines)
+        rootView.findViewById<ImageView>(R.id.sp_img_detail)?.let {
+            Picasso.get().load(EmissionSpectrumUrl.of(symbol)).into(it)
         }
     }
 

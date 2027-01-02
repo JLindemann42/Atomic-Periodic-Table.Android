@@ -76,8 +76,11 @@ assumption — a score of `10.0` would not match.
 
 ## Authentication
 
-`auth/AuthManager.kt` — a singleton over `FirebaseAuth`. **Google is the only
-provider.**
+`auth/AuthManager.kt` — a singleton over `FirebaseAuth`. `auth/SignInDialog.kt`
+asks which provider: Google, Microsoft or Apple. Google has its own account
+picker; the other two go through a browser tab (`signInWith`), and
+`resumeSignIn` takes over if the system stopped the app meanwhile. Both have to
+be switched on in the Firebase console.
 
 ```kotlin
 AuthManager.buildGoogleSignInClient(activity, webClientId)
@@ -193,8 +196,16 @@ the exception, since a streak can end.
 
 `learn.entries.section` is the one value that may go down: going back a section on
 purpose should not be undone by an older place on another device. It cannot flip,
-since `opened` only moves forward. Windows has no Learn tab yet, and carries the
-field untouched like any other it does not write.
+since `opened` only moves forward.
+
+**Opening an entry writes nothing.** Its place is written at the reader's first own
+move on the page (a touch or a key, or another section on iOS), and until then the
+page follows what a sync brings. Were opening it enough, a device with an old place,
+or none, would stamp that as the latest and win over the newer place it has not read
+yet. The four readers keep to this: `GuideActivity` here, `GuidePage` on Windows,
+`EntryView` on iOS and `learn.js` on the website. Each also asks for a sync about two
+seconds after the place changes, and the apps when an entry is opened, unless one
+just ran.
 
 The other rules match the Windows app's `ProgressMerge.Merge` exactly. A disagreement
 would not show up as an error; it would show up as a number that flips back and
@@ -241,7 +252,9 @@ will eventually not be pressed.
 app comes to the foreground and again when it leaves. `AutoSync` is
 **single-flight** (a second caller returns rather than starting a competing
 read-merge-write against the same document) and throttled to one unforced run
-every two minutes. The explicit sync points in `UserActivity`,
+every two minutes. `requestSync` runs one two seconds after the last change, which
+is how a place in a guide goes up while the app is still open; if one is under way
+then, another follows it. The explicit sync points in `UserActivity`,
 `FlashCardActivity` and `FlashcardFragment` all route through it for the same
 guard.
 
@@ -339,3 +352,21 @@ rules above.
 Still uncovered: the preference wrappers, `AuthManager`, the transport in
 `ProgressSyncManager`, `NotesSyncManager`, `AutoSync` and `ElementDataLoader`.
 See [Testing](testing).
+
+## Offline mode
+
+`utils/OfflineMode.kt` is the switch, and the rule is that nothing in the app uses
+the network while it is on. Each thing that can reach the network asks it first:
+
+- **Firebase**: Firestore is not even created, because creating it is enough to
+  start renewing the sign-in in the background. Switching on closes a connection
+  that is open.
+- **Pictures**: `OfflineGlideModule` replaces Glide's loader for web addresses, so
+  a picture comes from Glide's disk cache or not at all. Picasso only shows
+  pictures that ship with the app.
+- **Learn, analytics, billing, reviews and unanswered questions** check
+  `OfflineMode.isOn`; what the user tapped calls `OfflineMode.blocks`, which also
+  says why nothing happens.
+
+`OfflineModeTest` fails when another file starts to use a network API. Add the
+check there first, then the file to its list.

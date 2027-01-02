@@ -6,12 +6,6 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <Space
-        android:id="@+id/offline_space"
-        android:visibility="gone"
-        android:layout_width="match_parent"
-        android:layout_height="56dp" />
-
     <FrameLayout
         android:id="@+id/main_content_frame"
         android:layout_width="match_parent"

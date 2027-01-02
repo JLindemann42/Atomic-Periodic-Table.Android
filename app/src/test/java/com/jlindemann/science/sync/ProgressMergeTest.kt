@@ -253,6 +253,17 @@ class ProgressMergeTest {
     }
 
     @Test
+    fun `the iOS tier is carried from the account and unlocks nothing here`() {
+        val merged = ProgressMerge.merge(
+            ProgressSnapshot(androidTier = "free", iosTier = "pro"),
+            ProgressSnapshot(iosTier = "pro+"),
+        )
+        assertEquals("pro+", merged.iosTier)
+        assertEquals("free", merged.androidTier)
+        assertEquals("pro", ProgressMerge.merge(ProgressSnapshot(iosTier = "pro"), ProgressSnapshot()).iosTier)
+    }
+
+    @Test
     fun `a pro plus PC does not unlock the phone`() {
         // Taking a maximum across platforms would let a paid-for PC silently unlock a phone that
         // has paid nothing. That is what Ultimate is for, and it says so explicitly.

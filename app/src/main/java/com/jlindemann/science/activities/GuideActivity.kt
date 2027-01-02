@@ -45,6 +45,7 @@ import com.jlindemann.science.learn.OrbitalFill
 import com.jlindemann.science.learn.Subshell
 import com.jlindemann.science.learn.WordPressPosts
 import com.jlindemann.science.preferences.ThemePreference
+import com.jlindemann.science.sync.AutoSync
 
 /** Reads a guide one section at a time, or an article in one go, and remembers where the user is. */
 class GuideActivity : BaseActivity() {
@@ -63,6 +64,12 @@ class GuideActivity : BaseActivity() {
      * it down; null once there, or once the reader has touched the page.
      */
     private var resuming: Int? = null
+
+    /**
+     * Whether the place is the reader's own by now, and written down. Opening the page does not make it so: an old
+     * place on this device would count as the latest and win over a newer one that the sync has not brought yet.
+     */
+    private var placeKept = false
 
     /** Where each section starts on the page: its header, or its first block for an entry of one section. */
     private val sectionStarts = ArrayList<View>()
@@ -112,7 +119,7 @@ class GuideActivity : BaseActivity() {
 
         findViewById<View>(R.id.guide_back_btn).setOnClickListener { finish() }
         findViewById<View>(R.id.guide_finish_btn).setOnClickListener {
-            progress.finish(entry.id)
+            finishEntry()
             finish()
         }
         findViewById<View>(R.id.guide_contents_btn).apply {
@@ -144,16 +151,69 @@ class GuideActivity : BaseActivity() {
 
         // Where the reader left off, or the top: a finished guide, and an article, open at the start.
         val resumeAt = savedInstanceState?.getInt(KEY_SECTION)
-            ?: if (entry.isGuide && !finished) progress.section(entry.id) else 0
+            ?: placeToOpenAt()
         section = resumeAt.coerceIn(0, entry.sections.lastIndex)
-        progress.open(entry.id, if (finished) 0 else section)
+        // Turned, or brought back by the system: the reader had moved here.
+        placeKept = savedInstanceState?.getBoolean(KEY_PLACE_KEPT) == true
         if (section > 0) resuming = section
         fillSideContents()
+        // For a place further on, on another device. Does nothing when a sync just ran.
+        AutoSync.syncNow(this)
+    }
+
+    private fun placeToOpenAt(): Int =
+        if (entry.isGuide && !finished) progress.section(entry.id).coerceIn(0, entry.sections.lastIndex) else 0
+
+    /** Write down that the reader is in [section], here and soon on their other devices. */
+    private fun keepPlace() {
+        placeKept = true
+        progress.open(entry.id, if (finished) 0 else section)
+        AutoSync.requestSync(this)
+    }
+
+    private fun finishEntry() {
+        finished = true
+        placeKept = true
+        progress.finish(entry.id)
+        AutoSync.requestSync(this)
+    }
+
+    /** Go to the place a sync brought from another device, unless the reader has begun to read here. */
+    private val followSynced: () -> Unit = {
+        if (!placeKept) {
+            finished = progress.isFinished(entry.id)
+            val place = placeToOpenAt()
+            if (place != section) {
+                section = place
+                resuming = place.takeIf { it > 0 }
+                findViewById<NestedScrollView>(R.id.guide_scroll).scrollTo(0, if (place > 0) sectionTop(place) else 0)
+                fillSideContents()
+            }
+        }
+    }
+
+    /** Any touch or key, a question's answers included: the reader is reading here, and the page stays put. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (!placeKept && ::entry.isInitialized) keepPlace()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AutoSync.addListener(followSynced)
+        // One may have come through while the page was covered.
+        followSynced()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        AutoSync.removeListener(followSynced)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_SECTION, section)
+        outState.putBoolean(KEY_PLACE_KEPT, placeKept)
         outState.putBundle(KEY_QUIZ, Bundle().apply { quizAnswers.forEach { (key, state) -> putIntArray(key, state) } })
     }
 
@@ -286,12 +346,11 @@ class GuideActivity : BaseActivity() {
         val reading = resuming ?: sectionStarts.indices.lastOrNull { sectionTop(it) <= line } ?: 0
         if (reading != section) {
             section = reading
-            if (!finished) progress.open(entry.id, reading)
+            if (!finished) keepPlace()
             fillSideContents()
         }
         if (!finished && resuming == null && range > 0 && !scroll.canScrollVertically(1)) {
-            finished = true
-            progress.finish(entry.id)
+            finishEntry()
         }
     }
 
@@ -741,6 +800,7 @@ class GuideActivity : BaseActivity() {
         private const val CHAT_SCREEN = "guide"
         private const val KEY_SECTION = "guide_section"
         private const val KEY_QUIZ = "guide_quiz"
+        private const val KEY_PLACE_KEPT = "guide_place_kept"
 
         private const val NOTHING_CHOSEN = -1
         private const val QUIZ_STROKE_DP = 2

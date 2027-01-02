@@ -45,7 +45,7 @@ object ProgressDocument {
 
     /**
      * The per-platform entitlement map: `entitlements.android`, `entitlements.windows`,
-     * `entitlements.ultimate`.
+     * `entitlements.ios` (iPhone, iPad and Mac), `entitlements.web`, `entitlements.ultimate`.
      *
      * A map rather than three top-level fields so the platforms stay visibly parallel, and so a
      * third one costs a key rather than a schema change.
@@ -55,6 +55,7 @@ object ProgressDocument {
     const val ANDROID_TIER = "android"
     const val WINDOWS_TIER = "windows"
     const val WEB_TIER = "web"
+    const val IOS_TIER = "ios"
     const val ULTIMATE = "ultimate"
 
     // ---- Reading -----------------------------------------------------------------------------
@@ -82,6 +83,7 @@ object ProgressDocument {
             androidTier = entitlements?.get(ANDROID_TIER) as? String,
             windowsTier = entitlements?.get(WINDOWS_TIER) as? String,
             webTier = entitlements?.get(WEB_TIER) as? String,
+            iosTier = entitlements?.get(IOS_TIER) as? String,
             ultimate = entitlements?.get(ULTIMATE) as? Boolean ?: false,
             study = readStudy(snapshot.get(STUDY)),
             learn = readLearn(snapshot.get(LEARN)),

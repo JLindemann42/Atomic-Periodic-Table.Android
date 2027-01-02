@@ -146,7 +146,7 @@
     <string name="settings_unit_title">Unidades da tabela</string>
     <string name="settings_unit_content">Personalizar as unidades na tabela principal</string>
     <string name="settings_offline_title">Modo offline</string>
-    <string name="settings_offline_content">Desativa o carregamento de imagens</string>
+    <string name="settings_offline_content">Interrompe todo o uso da internet. A sincronização e os novos guias esperam até você desativá-lo.</string>
     <string name="settings_nav_bar_title">Ocultar barra inferior automaticamente</string>
     <string name="settings_nav_bar_content">Desativa o comportamento padrão</string>
     <string name="language_title">Idiomas</string>
@@ -165,7 +165,8 @@
     <string name="table_units">Unidades da tabela</string>
     <string name="customize_units_table">Personalizar as unidades na tabela principal</string>
     <string name="offline_mode">Modo offline</string>
-    <string name="offline_mode_desc">Desativa o carregamento de imagens</string>
+    <string name="offline_mode_desc">Interrompe todo o uso da internet. A sincronização e os novos guias esperam até você desativá-lo.</string>
+    <string name="offline_mode_on">O modo offline está ativado. Desative-o em Configurações para ficar online.</string>
     <string name="go_online_for_emission">Fique online para linhas de emissão</string>
     <string name="auto_hide_bottombar">Ocultar barra inferior automaticamente</string>
     <string name="auto_hide_bottombar_desc">Desativa o comportamento padrão</string>
@@ -282,6 +283,11 @@
     <string name="calc_favorites">Favoritos:</string>
     <string name="calc_no_favorites">Atualmente sem favoritos</string>
     <string name="calc_no_pro_text">Para acessar e salvar nos favoritos, você precisa obter a versão PRO</string>
+    <string name="calc_mass_share">Proporção da massa</string>
+    <string name="unit_every">Em todas as unidades</string>
+    <string name="unit_swap">Trocar as unidades</string>
+    <string name="calc_clear">Limpar</string>
+    <string name="label_remove">Remover</string>
     <string name="user_title">Página do usuário</string>
     <string name="user_achievements">Conquistas</string>
     <string name="user_achievements_Text">Acompanhe seu progresso de aprendizado dos elementos do mundo com conquistas</string>
@@ -551,6 +557,11 @@
     <string name="no_questions_title">Dados insuficientes</string>
     <string name="signing_in">Entrando…</string>
     <string name="sign_in_failed">Falha ao entrar</string>
+    <string name="sign_in_google">Fazer login com o Google</string>
+    <string name="sign_in_microsoft">Fazer login com o Microsoft</string>
+    <string name="sign_in_apple">Fazer login com a Apple</string>
+    <string name="sign_in_same_way">Faça login da mesma forma em todos os seus dispositivos. Apple, Google e Microsoft podem criar contas separadas.</string>
+    <string name="sign_in_other_way">Já existe uma conta com este endereço. Faça login como antes.</string>
     <string name="user_signed_in_fmt">Conectado como %1$s</string>
     <string name="user_signed_out">Não conectado</string>
     <string name="syncing_progress">Sincronizando progresso…</string>
@@ -1410,8 +1421,8 @@ Eles compartilham comportamentos químicos semelhantes devido aos seus elétrons
     <string name="composition_label">"Composição: "</string>
     <string name="open_base_element">Abrir elemento base</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Desbloqueie o PRO+ no Android, no Windows e na web com uma única compra. Garanta que suas notas, conquistas e progresso estejam com você em todos os dispositivos!</string>
-    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="ultimate_description">Desbloqueie o PRO+ no Android, no Windows, no iOS, no macOS e na web com uma única compra. Garanta que suas notas, conquistas e progresso estejam com você em todos os dispositivos!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Web</string>
     <string name="web_version_title">Atomic na web</string>
     <string name="web_version_description">Use o Atomic em qualquer navegador em atomic.jlindemann.se. Entre com esta conta e suas notas, favoritos, progresso e conversas do Ask Atomic sincronizados vão junto.</string>
     <string name="web_version_ultimate">O PRO+ Ultimate também inclui o PRO+ na web.</string>

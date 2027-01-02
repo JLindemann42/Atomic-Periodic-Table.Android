@@ -41,7 +41,7 @@ import com.jlindemann.science.ai.cards.AnswerLayout
 import com.jlindemann.science.ai.cards.ChatCard
 import com.jlindemann.science.ai.cards.ChatCardCodec
 import com.jlindemann.science.ai.cards.ChatCardKind
-import com.jlindemann.science.ai.cards.Superscripts
+import com.jlindemann.science.ai.data.FormulaText
 import com.jlindemann.science.ai.compose.ChatAction
 import com.jlindemann.science.ai.compose.ChatActionCodec
 import com.jlindemann.science.model.ChatMessage
@@ -178,7 +178,7 @@ class ChatMessageAdapter(
             val several = isLaidOut(message)
             clearPieces()
             pieces.visibility = if (several) View.VISIBLE else View.GONE
-            aiMessageText.text = if (several) "" else formatMarkdown(Superscripts.raise(shown))
+            aiMessageText.text = if (several) "" else formatAnswer(shown)
             aiMessageText.visibility = if (several || shown.isBlank()) View.GONE else View.VISIBLE
             bindQuiz(message, quiz)
             val tile = if (several) null else RichReplyCodec.decodeTile(message.tile)
@@ -221,7 +221,7 @@ class ChatMessageAdapter(
                 var text: CharSequence = ""
                 if (piece.text.isNotEmpty()) {
                     val view = inflater.inflate(R.layout.chat_answer_text, pieces, false) as TextView
-                    text = formatMarkdown(Superscripts.raise(piece.text))
+                    text = formatAnswer(piece.text)
                     view.text = text
                     pieces.addView(view)
                 }
@@ -400,7 +400,7 @@ class ChatMessageAdapter(
             if (verdict != null && !quiz.verdictText.isNullOrBlank()) {
                 val colour = if (verdict == QuizVerdict.RIGHT) RIGHT_COLOUR else WRONG_COLOUR
                 quizVerdict.visibility = View.VISIBLE
-                quizVerdict.text = formatMarkdown(quiz.verdictText)
+                quizVerdict.text = formatAnswer(quiz.verdictText)
                 quizVerdict.setTextColor(colour)
                 quizVerdict.background = pill(withAlpha(colour, 0x2E), dp(18f))
             } else {
@@ -444,7 +444,7 @@ class ChatMessageAdapter(
             quizSummary.visibility = View.GONE
             quizAsk.visibility = View.VISIBLE
             quizProgressLabel.text = context.getString(R.string.ai_quiz_card_progress, quiz.index + 1, quiz.total)
-            quizQuestion.text = formatMarkdown(quiz.question.orEmpty())
+            quizQuestion.text = formatAnswer(quiz.question.orEmpty())
             bindOptions(message, quiz)
         }
 
@@ -575,6 +575,9 @@ class ChatMessageAdapter(
         private fun withAlpha(colour: Int, alpha: Int): Int = (colour and 0x00FFFFFF) or (alpha shl 24)
 
         // ---- Text ----------------------------------------------------------------------------
+
+        /** What the assistant says, with its formulas as they are printed; what the user typed stays as typed. */
+        private fun formatAnswer(text: String): CharSequence = formatMarkdown(FormulaText.inText(text))
 
         /**
          * The answer's light markdown, drawn as the web panel draws it and a little more: `###` and

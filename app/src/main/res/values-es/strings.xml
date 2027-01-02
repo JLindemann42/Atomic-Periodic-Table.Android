@@ -810,8 +810,8 @@
     <string name="composition_label">"Composición: "</string>
     <string name="open_base_element">Abrir elemento base</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Desbloquea PRO+ en Android, Windows y la web con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
-    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="ultimate_description">Desbloquea PRO+ en Android, Windows, iOS, macOS y la web con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Web</string>
     <string name="web_version_title">Atomic en la web</string>
     <string name="web_version_description">Usa Atomic en cualquier navegador en atomic.jlindemann.se. Inicia sesión con esta cuenta y tus notas, favoritos, progreso y chats de Ask Atomic sincronizados te acompañan.</string>
     <string name="web_version_ultimate">PRO+ Ultimate también incluye PRO+ en la web.</string>
@@ -1027,4 +1027,18 @@
     <string name="health_hazard">Peligro para la salud:</string>
     <string name="reactivity_hazard">Reactividad:</string>
     <string name="specific_hazard">Peligro específico:</string>
+    <string name="offline_mode">Modo sin conexión</string>
+    <string name="offline_mode_desc">Detiene todo uso de internet. La sincronización y las guías nuevas esperan hasta que lo desactives.</string>
+    <string name="offline_mode_on">El modo sin conexión está activado. Desactívalo en Configuración para conectarte.</string>
+
+    <string name="sign_in_google">Iniciar sesión con Google</string>
+    <string name="sign_in_microsoft">Iniciar sesión con Microsoft</string>
+    <string name="sign_in_apple">Iniciar sesión con Apple</string>
+    <string name="sign_in_same_way">Inicia sesión de la misma forma en todos tus dispositivos. Con Apple, Google y Microsoft puedes acabar con cuentas distintas.</string>
+    <string name="sign_in_other_way">Ya existe una cuenta con esta dirección. Inicia sesión como lo hiciste antes.</string>
+    <string name="calc_mass_share">Proporción de la masa</string>
+    <string name="unit_every">En todas las unidades</string>
+    <string name="unit_swap">Intercambiar las unidades</string>
+    <string name="calc_clear">Borrar</string>
+    <string name="label_remove">Quitar</string>
 </resources>

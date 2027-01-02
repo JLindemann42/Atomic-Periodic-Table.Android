@@ -18,8 +18,8 @@ import com.jlindemann.science.ai.data.LocalizedView
  * unlock — suppressing the card at selection would leave nothing to advertise, and would also mean
  * an upgrade could not take effect without recomposing the whole answer.
  *
- * @property allowNetworkCards false in offline mode. Only the emission spectrum needs the network,
- *   and Picasso fails silently, so an offline user would get an empty box with no explanation.
+ * @property allowNetworkCards false where a host cannot show the emission spectrum's picture. This app
+ *   always can, offline mode or not: the pictures ship with it.
  */
 data class ChatCardPolicy(
     val allowNetworkCards: Boolean = true

@@ -1,10 +1,13 @@
 package com.jlindemann.science.sync
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.jlindemann.science.auth.AuthManager
 import com.jlindemann.science.preferences.LastSyncPreference
 import com.jlindemann.science.utils.EntitlementManager
+import com.jlindemann.science.utils.OfflineMode
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -14,7 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Signing in is the only thing the user should have to do. There is no sync button, because a
  * button that must be pressed for progress to be safe is a button that will eventually not be
  * pressed. [com.jlindemann.science.AtomicApplication] drives this from the process lifecycle:
- * once when the app comes to the foreground, once when it leaves.
+ * once when the app comes to the foreground, once when it leaves. Reading in Learn asks for one too, with
+ * [requestSync], so that a guide can be carried on elsewhere while the app is still open here.
  *
  * A port of the Windows app's CloudSync auto-sync, minus its five-minute timer - a phone that is
  * synced on foreground and background has nothing left to catch, and a ticking timer would spend
@@ -31,6 +35,9 @@ object AutoSync {
      */
     private const val MINIMUM_INTERVAL_MS = 2 * 60 * 1000L
 
+    /** A burst of changes becomes one sync. */
+    private const val CHANGE_DELAY_MS = 2000L
+
     /**
      * What a request did.
      *
@@ -40,6 +47,14 @@ object AutoSync {
     enum class Outcome { SKIPPED, SUCCESS, FAILED }
 
     private val running = AtomicBoolean(false)
+
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+
+    /** The sync that [requestSync] has put off. Main thread only, as [again] is. */
+    private var pending: Runnable? = null
+
+    /** Something changed during the sync under way, which had read this device before that. */
+    private var again = false
 
     private val onSynced = CopyOnWriteArraySet<() -> Unit>()
 
@@ -65,7 +80,25 @@ object AutoSync {
      * [ProgressSyncManager.refreshEntitlements], which runs for any signed-in user.
      */
     fun canSync(context: Context): Boolean =
-        AuthManager.isSignedIn() && EntitlementManager.hasAnyPro(context)
+        !OfflineMode.isOn && AuthManager.isSignedIn() && EntitlementManager.hasAnyPro(context)
+
+    /**
+     * Sync shortly, after something changed that should be on the other devices soon. Call on the main thread.
+     *
+     * Does nothing where a sync could not write: the change goes up with the first one that can.
+     */
+    fun requestSync(context: Context) {
+        val appContext = context.applicationContext
+        pending?.let { handler.removeCallbacks(it) }
+        pending = null
+        if (!canSync(appContext)) return
+        val request = Runnable {
+            pending = null
+            if (running.get()) again = true else syncNow(appContext, force = true)
+        }
+        pending = request
+        handler.postDelayed(request, CHANGE_DELAY_MS)
+    }
 
     /**
      * Sync unless one just ran.
@@ -83,7 +116,7 @@ object AutoSync {
         // Signed in is the only hard requirement to look at the document. The tier decides whether
         // anything is written back.
         val uid = AuthManager.getUid()
-        if (!AuthManager.isSignedIn() || uid == null) {
+        if (OfflineMode.isOn || !AuthManager.isSignedIn() || uid == null) {
             onOutcome?.invoke(Outcome.SKIPPED)
             return
         }
@@ -143,6 +176,10 @@ object AutoSync {
             Log.d(TAG, if (success) "Auto-sync complete" else "Auto-sync failed")
             onOutcome?.invoke(if (success) Outcome.SUCCESS else Outcome.FAILED)
             if (success) onSynced.forEach { it() }
+            if (again) {
+                again = false
+                requestSync(appContext)
+            }
         }
     }
 
@@ -154,5 +191,12 @@ object AutoSync {
      */
     fun reset() {
         lastAttempt = 0L
+    }
+
+    /** Give up on the sync under way, whose write will not be answered once offline mode is on. */
+    fun abandon() {
+        reset()
+        running.set(false)
+        again = false
     }
 }

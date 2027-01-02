@@ -21,9 +21,7 @@ object AnalyticsHelper {
     }
 
     fun updateAnalyticsCollection(context: Context) {
-        val analyticsPreference = AnalyticsPreference(context)
-        val isEnabled = analyticsPreference.getValue()
-        firebaseAnalytics?.setAnalyticsCollectionEnabled(isEnabled)
+        firebaseAnalytics?.setAnalyticsCollectionEnabled(isEnabled(context))
     }
 
     fun logScreenView(context: Context, screenName: String, screenClass: String) {
@@ -88,7 +86,8 @@ object AnalyticsHelper {
         firebaseAnalytics?.logEvent("feature_usage", bundle)
     }
 
-    private fun isEnabled(context: Context): Boolean = AnalyticsPreference(context).getValue()
+    private fun isEnabled(context: Context): Boolean =
+        AnalyticsPreference(context).getValue() && !OfflineMode.isOn
 
     /**
      * GA4 has no boolean parameter type. Booleans go as 1/0 so they aggregate as a metric rather

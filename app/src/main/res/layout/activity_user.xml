@@ -135,6 +135,29 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
+                    <!-- iPhone, iPad and Mac: one app, which writes one licence to the same account. -->
+                    <LinearLayout
+                        android:id="@+id/license_ios_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingVertical="6dp">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:text="@string/license_platform_ios_macos"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="14sp" />
+                        <TextView
+                            android:id="@+id/license_ios_value"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
                     <!-- The website's plan, which the website writes to the same account. -->
                     <LinearLayout
                         android:id="@+id/license_web_row"

@@ -145,7 +145,7 @@
     <string name="settings_unit_title">Unidades de la tabla</string>
     <string name="settings_unit_content">Personalizar las unidades en la tabla principal</string>
     <string name="settings_offline_title">Modo sin conexión</string>
-    <string name="settings_offline_content">Deshabilitar la carga de imágenes</string>
+    <string name="settings_offline_content">Detiene todo uso de internet. La sincronización y las guías nuevas esperan hasta que lo desactivés.</string>
     <string name="settings_nav_bar_title">Ocultar automáticamente la barra inferior</string>
     <string name="settings_nav_bar_content">Deshabilitar el comportamiento estándar</string>
     <string name="weight_calculator_title">Calculadora de peso</string>
@@ -424,7 +424,8 @@
     <string name="table_units">Unidades de tabla</string>
     <string name="customize_units_table">Personalizar las unidades en la tabla principal</string>
     <string name="offline_mode">Modo sin conexión</string>
-    <string name="offline_mode_desc">Desactivá la carga de imágenes</string>
+    <string name="offline_mode_desc">Detiene todo uso de internet. La sincronización y las guías nuevas esperan hasta que lo desactivés.</string>
+    <string name="offline_mode_on">El modo sin conexión está activado. Desactivalo en Configuración para conectarte.</string>
     <string name="auto_hide_bottombar">Ocultar barra inferior automáticamente</string>
     <string name="auto_hide_bottombar_desc">Desactivá el comportamiento estándar</string>
     <string name="credits_title">Atribuciones</string>
@@ -638,7 +639,7 @@
     <string name="composition_label">"Composición: "</string>
     <string name="open_base_element">Abrir elemento base</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Desbloquea PRO+ en Android, Windows y la web con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
+    <string name="ultimate_description">Desbloquea PRO+ en Android, Windows, iOS, macOS y la web con una sola compra. ¡Asegúrate de que tus notas, logros y progreso te acompañen en todos tus dispositivos!</string>
     <string name="ultimate_buy">Obtener PRO+ Ultimate</string>
     <string name="ultimate_upgrade_title">Mejorar a Ultimate</string>
     <string name="ultimate_coming_soon">Próximamente</string>

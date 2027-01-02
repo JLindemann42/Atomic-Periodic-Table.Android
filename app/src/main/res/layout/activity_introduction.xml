@@ -27,17 +27,14 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <!-- Tab indicator -->
-        <com.google.android.material.tabs.TabLayout
-            android:id="@+id/intro_tab_layout"
-            android:layout_width="match_parent"
-            android:layout_height="4dp"
+        <!-- Which page is shown. The pager tells a screen reader itself. -->
+        <com.jlindemann.science.views.PageDotsView
+            android:id="@+id/intro_page_dots"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:layout_marginBottom="16dp"
-            app:tabBackground="@drawable/toast"
-            app:tabIndicator="@drawable/toast_hover"
-            app:tabIndicatorColor="?attr/colorAccent"
-            app:tabIndicatorHeight="4dp" />
+            android:importantForAccessibility="no" />
 
         <!-- Navigation buttons container -->
         <LinearLayout

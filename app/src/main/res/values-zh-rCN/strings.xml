@@ -146,7 +146,7 @@
     <string name="settings_unit_title">表格单位</string>
     <string name="settings_unit_content">自定义主表中的单位</string>
     <string name="settings_offline_title">离线模式</string>
-    <string name="settings_offline_content">禁用图片加载</string>
+    <string name="settings_offline_content">停止使用互联网。同步和新指南会等到您关闭此模式后再进行。</string>
     <string name="settings_nav_bar_title">自动隐藏底栏</string>
     <string name="settings_nav_bar_content">禁用标准行为</string>
     <string name="language_title">语言</string>
@@ -165,7 +165,8 @@
     <string name="table_units">表格单位</string>
     <string name="customize_units_table">自定义主表中的单位</string>
     <string name="offline_mode">离线模式</string>
-    <string name="offline_mode_desc">禁用图片加载</string>
+    <string name="offline_mode_desc">停止使用互联网。同步和新指南会等到您关闭此模式后再进行。</string>
+    <string name="offline_mode_on">离线模式已开启。请在设置中将其关闭以联网。</string>
     <string name="go_online_for_emission">在线查看发射线</string>
     <string name="auto_hide_bottombar">自动隐藏底栏</string>
     <string name="auto_hide_bottombar_desc">禁用标准行为</string>
@@ -284,6 +285,11 @@ I：不溶\n-：遇水分解"</string>
     <string name="calc_favorites">收藏夹：</string>
     <string name="calc_no_favorites">当前无收藏</string>
     <string name="calc_no_pro_text">要访问和保存到收藏夹，您需要获取PRO版本</string>
+    <string name="calc_mass_share">质量占比</string>
+    <string name="unit_every">所有单位</string>
+    <string name="unit_swap">交换单位</string>
+    <string name="calc_clear">清除</string>
+    <string name="label_remove">移除</string>
     <string name="user_title">用户页面</string>
     <string name="user_achievements">成就</string>
     <string name="user_achievements_Text">通过成就追踪您学习世界元素的进度</string>
@@ -553,6 +559,11 @@ I：不溶\n-：遇水分解"</string>
     <string name="no_questions_title">数据不足</string>
     <string name="signing_in">正在登录…</string>
     <string name="sign_in_failed">登录失败</string>
+    <string name="sign_in_google">使用 Google 账号登录</string>
+    <string name="sign_in_microsoft">使用 Microsoft 账号登录</string>
+    <string name="sign_in_apple">使用 Apple 账号登录</string>
+    <string name="sign_in_same_way">请在所有设备上使用相同的登录方式。通过 Apple、Google 和 Microsoft 登录可能会得到不同的账号。</string>
+    <string name="sign_in_other_way">此地址已有账号。请使用之前的方式登录。</string>
     <string name="user_signed_in_fmt">已登录为%1$s</string>
     <string name="user_signed_out">未登录</string>
     <string name="syncing_progress">正在同步进度…</string>
@@ -1408,8 +1419,8 @@ I：不溶\n-：遇水分解"</string>
     <string name="composition_label">成分：</string>
     <string name="open_base_element">打开基体元素</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">只需一次购买，即可在 Android、Windows 和网页版上解锁 PRO+。让您的笔记、成就和进度在所有设备上与您同在！</string>
-    <string name="ultimate_platforms">Android · Windows · 网页版</string>
+    <string name="ultimate_description">只需一次购买，即可在 Android、Windows、iOS、macOS 和网页版上解锁 PRO+。让您的笔记、成就和进度在所有设备上与您同在！</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · 网页版</string>
     <string name="web_version_title">网页版 Atomic</string>
     <string name="web_version_description">在任意浏览器中访问 atomic.jlindemann.se 使用 Atomic。使用此账户登录，您同步的笔记、收藏、进度和 Ask Atomic 对话都会随之而来。</string>
     <string name="web_version_ultimate">PRO+ Ultimate 也包含网页版 PRO+。</string>

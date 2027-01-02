@@ -12,8 +12,10 @@ Almost entirely, yes. All element data, reference tables, dictionary entries and
 quiz questions ship inside the app. The [AI assistant](ai-assistant) answers
 offline too, because it runs on-device.
 
-Three things need a connection: sign-in and cloud sync, emission-spectrum
-images, and Play Billing for purchases.
+Four things need a connection: sign-in and cloud sync, new guides and articles,
+element photos you have not seen before, and Play Billing for purchases. To stop
+the app from using the network at all, turn on
+[offline mode](settings-languages#offline-mode).
 
 ## Is the AI assistant an LLM? Are my questions sent to a server?
 

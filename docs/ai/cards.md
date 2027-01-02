@@ -133,20 +133,13 @@ shape as well as colour. `ElectronShellView` and `CrystalStructureView` are the
 element page's own views; the hazard diamond is `HazardDiamondView`, in the
 standard's colours, while the element page keeps its smaller themed one.
 
-## The one network card
+## The spectrum card
 
-`EmissionSpectrumUrl.kt` holds the only remote reference in the whole subsystem:
-
-```
-https://www.jlindemann.se/atomic/emission_lines/
-```
-
-It fetches a **pre-rendered GIF** via Picasso — an image, not data and not
-inference. It fails to a grey box when offline, which is why
-`ChatCardPolicy.allowNetworkCards` withholds this one kind when the user has
-enabled offline mode.
-
-Every other card renders from local data.
+The emission spectrum is the one card that is a picture rather than data: a
+**pre-rendered GIF** that ships with the app, in `assets/emission_lines`.
+`EmissionSpectrumUrl` gives its address. No card needs the network, so
+none is withheld in offline mode; `ChatCardPolicy.allowNetworkCards` is there for
+a host that has no pictures.
 
 ## PRO gating
 

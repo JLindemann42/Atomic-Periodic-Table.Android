@@ -2,6 +2,7 @@ package com.jlindemann.science.quiz
 
 import com.jlindemann.science.R
 import com.jlindemann.science.ai.data.ChemistryMath
+import com.jlindemann.science.ai.data.FormulaText
 import java.util.Locale
 
 /**
@@ -76,7 +77,7 @@ class MolarMassGenerator(
 
             questions.add(
                 QuizQuestion(
-                    question = ctx.string(R.string.question_molar_mass, formula),
+                    question = ctx.string(R.string.question_molar_mass, FormulaText.format(formula)),
                     correctAnswer = correct,
                     alternatives = (wrongs + correct).shuffled(ctx.random),
                     baseXp = baseXp

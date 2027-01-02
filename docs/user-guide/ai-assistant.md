@@ -30,11 +30,6 @@ Two practical consequences:
   device is your chat *history*, and only if you are signed in — see
   [Account and sync](account-sync).
 
-The one exception is the emission-spectrum card, which loads a spectrum image
-from the web. If you have enabled offline mode in
-[Settings](settings-languages), that card is withheld rather than showing a
-broken image.
-
 ## What you can ask
 
 **Look up a property**

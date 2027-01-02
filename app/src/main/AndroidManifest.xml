@@ -16,6 +16,11 @@
         tools:replace="android:supportsRtl"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/AppTheme">
+        <!-- Keeps pictures off the network in offline mode. -->
+        <meta-data
+            android:name="com.jlindemann.science.utils.OfflineGlideModule"
+            android:value="GlideModule" />
+
         <receiver android:name=".ShortCommandWidget">
             <meta-data
                 android:name="android.appwidget.provider"

@@ -35,6 +35,7 @@ import com.jlindemann.science.activities.tools.LearningGamesActivity
 import com.jlindemann.science.activities.tools.ResultDialogFragment
 import com.jlindemann.science.animations.TitleBarAnimator
 import com.jlindemann.science.auth.AuthManager
+import com.jlindemann.science.auth.SignInDialog
 import com.jlindemann.science.preferences.MostUsedToolPreference
 import com.jlindemann.science.preferences.ProPlusVersion
 import com.jlindemann.science.preferences.ProVersion
@@ -42,6 +43,7 @@ import com.jlindemann.science.sync.ProgressSyncManager
 import com.jlindemann.science.sync.AutoSync
 import com.jlindemann.science.util.LivesManager
 import com.jlindemann.science.util.XpManager
+import com.jlindemann.science.utils.OfflineMode
 import com.jlindemann.science.utils.UnifiedTitleBarController
 import com.jlindemann.science.utils.BonusTrack
 import com.jlindemann.science.utils.ExamManager
@@ -169,31 +171,7 @@ class FlashcardFragment : BaseFragment() {
         }
 
         tvEnableSyncLogin?.setOnClickListener {
-            var started = false
-            try {
-                if (::oneTapClient.isInitialized) {
-                    oneTapClient.beginSignIn(oneTapRequest)
-                        .addOnSuccessListener { result ->
-                            try {
-                                val intentSender = result.pendingIntent.intentSender
-                                oneTapLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                            } catch (t: Throwable) {
-                                t.printStackTrace()
-                            }
-                        }
-                    started = true
-                }
-            } catch (t: Throwable) {
-                t.printStackTrace()
-            }
-
-            if (!started) {
-                try {
-                    val webClientId = getString(R.string.web_client_id)
-                    val googleClient = AuthManager.buildGoogleSignInClient(requireActivity(), webClientId)
-                    signInLauncher.launch(googleClient.signInIntent)
-                } catch (_: Throwable) { }
-            }
+            SignInDialog.show(requireActivity(), ::startGoogleSignIn, ::onProviderResult)
         }
 
         view.findViewById<TextView>(R.id.get_pro_plus_btn).setOnClickListener {
@@ -659,6 +637,45 @@ class FlashcardFragment : BaseFragment() {
         else getString(R.string.next_life_in_detail, minutes, seconds, gained)
     }
 
+    /** What came of signing in with Microsoft or Apple. */
+    private fun onProviderResult(success: Boolean, exception: Exception?) {
+        if (!isAdded) return
+        if (success) {
+            tvEnableSyncLogin?.visibility = View.GONE
+            attemptSyncIfAllowed()
+        } else {
+            Toast.makeText(requireContext(), AuthManager.failureText(exception), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun startGoogleSignIn() {
+        var started = false
+        try {
+            if (::oneTapClient.isInitialized) {
+                oneTapClient.beginSignIn(oneTapRequest)
+                    .addOnSuccessListener { result ->
+                        try {
+                            val intentSender = result.pendingIntent.intentSender
+                            oneTapLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                        } catch (t: Throwable) {
+                            t.printStackTrace()
+                        }
+                    }
+                started = true
+            }
+        } catch (t: Throwable) {
+            t.printStackTrace()
+        }
+
+        if (!started) {
+            try {
+                val webClientId = getString(R.string.web_client_id)
+                val googleClient = AuthManager.buildGoogleSignInClient(requireActivity(), webClientId)
+                signInLauncher.launch(googleClient.signInIntent)
+            } catch (_: Throwable) { }
+        }
+    }
+
     private fun updateLoginUiState() {
         tvEnableSyncLogin?.visibility = if (AuthManager.isSignedIn()) View.GONE else View.VISIBLE
     }
@@ -686,6 +703,10 @@ class FlashcardFragment : BaseFragment() {
         }
         val uid = AuthManager.getUid() ?: run {
             setSyncStatus(getString(R.string.sync_failed))
+            return
+        }
+        if (OfflineMode.isOn) {
+            setSyncStatus(getString(R.string.offline_mode_on))
             return
         }
         setSyncStatus(getString(R.string.syncing_progress))

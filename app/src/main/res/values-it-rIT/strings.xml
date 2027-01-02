@@ -43,7 +43,8 @@
     <string name="table_units">Unità della tabella</string>
     <string name="customize_units_table">Personalizza le unità nella tabella principale</string>
     <string name="offline_mode">Modalità offline</string>
-    <string name="offline_mode_desc">Disabilita il caricamento delle immagini</string>
+    <string name="offline_mode_desc">Interrompe ogni uso di Internet. La sincronizzazione e le nuove guide attendono finché non la disattivi.</string>
+    <string name="offline_mode_on">La modalità offline è attiva. Disattivala nelle Impostazioni per andare online.</string>
     <string name="auto_hide_bottombar">Nascondi automaticamente la barra inferiore</string>
     <string name="auto_hide_bottombar_desc">Disabilita il comportamento standard</string>
     <string name="pro_descr">\'Atomic - Tavola Periodica\' è un\'applicazione gratuita e open source creata da me, nel mio tempo libero, in Svezia. Acquistando la versione PRO aiuti lo sviluppo e ricevi dati e funzionalità aggiuntive!</string>
@@ -165,7 +166,7 @@
     <string name="settings_unit_title">Unità della tabella</string>
     <string name="settings_unit_content">Personalizza le unità nella tabella principale</string>
     <string name="settings_offline_title">Modalità offline</string>
-    <string name="settings_offline_content">Disabilita il caricamento delle immagini</string>
+    <string name="settings_offline_content">Interrompe ogni uso di Internet. La sincronizzazione e le nuove guide attendono finché non la disattivi.</string>
     <string name="settings_nav_bar_title">Nascondi automaticamente la barra inferiore</string>
     <string name="settings_nav_bar_content">Disabilita il comportamento standard</string>
     <string name="weight_calculator_title">Calcolatrice peso</string>
@@ -277,6 +278,11 @@
     <string name="calc_favorites">Favoriti:</string>
     <string name="calc_no_favorites">Attualmente nessun preferito</string>
     <string name="calc_no_pro_text">Per accedere e salvare nei preferiti è necessario ottenere la versione PRO</string>
+    <string name="calc_mass_share">Quota della massa</string>
+    <string name="unit_every">In tutte le unità</string>
+    <string name="unit_swap">Scambia le unità</string>
+    <string name="calc_clear">Cancella</string>
+    <string name="label_remove">Rimuovi</string>
     <string name="user_title">Pagina utente</string>
     <string name="user_achievements">Obiettivi</string>
     <string name="user_achievements_Text">Monitora i tuoi progressi nell\'apprendimento degli elementi del mondo tramite gli obiettivi</string>
@@ -547,6 +553,11 @@
     <string name="no_questions_title">Dati insufficienti</string>
     <string name="signing_in">Accesso in corso…</string>
     <string name="sign_in_failed">Accesso fallito</string>
+    <string name="sign_in_google">Accedi con Google</string>
+    <string name="sign_in_microsoft">Accedi con Microsoft</string>
+    <string name="sign_in_apple">Accedi con Apple</string>
+    <string name="sign_in_same_way">Accedi nello stesso modo su tutti i tuoi dispositivi. Con Apple, Google e Microsoft potresti avere account separati.</string>
+    <string name="sign_in_other_way">Esiste già un account con questo indirizzo. Accedi come hai fatto in precedenza.</string>
     <string name="user_signed_in_fmt">Connesso come %1$s</string>
     <string name="user_signed_out">Non connesso</string>
     <string name="syncing_progress">Sincronizzazione in corso…</string>
@@ -1406,8 +1417,8 @@ Condividono comportamenti chimici simili grazie ai loro elettroni di valenza!</s
     <string name="composition_label">"Composizione: "</string>
     <string name="open_base_element">Apri elemento base</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Sblocca PRO+ su Android, Windows e sul web con un unico acquisto. Assicurati che note, obiettivi e progressi siano con te su tutti i dispositivi!</string>
-    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="ultimate_description">Sblocca PRO+ su Android, Windows, iOS, macOS e sul web con un unico acquisto. Assicurati che note, obiettivi e progressi siano con te su tutti i dispositivi!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Web</string>
     <string name="web_version_title">Atomic sul web</string>
     <string name="web_version_description">Usa Atomic in qualsiasi browser su atomic.jlindemann.se. Accedi con questo account e ritrovi note, preferiti, progressi e chat di Ask Atomic sincronizzati.</string>
     <string name="web_version_ultimate">PRO+ Ultimate include PRO+ anche sul web.</string>

@@ -7,6 +7,7 @@ import android.util.Log
 import com.jlindemann.science.auth.AuthManager
 import com.jlindemann.science.preferences.NotesPreference
 import com.jlindemann.science.utils.EntitlementManager
+import com.jlindemann.science.utils.OfflineMode
 
 /**
  * Manager for syncing notes to Firebase with optimized debouncing to minimize calls.
@@ -39,7 +40,7 @@ object NotesSyncManager {
      * show for it.
      */
     fun canSyncNotes(context: Context): Boolean {
-        if (!AuthManager.isSignedIn()) return false
+        if (OfflineMode.isOn || !AuthManager.isSignedIn()) return false
         return EntitlementManager.hasAnyPro(context)
     }
 

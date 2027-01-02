@@ -1,255 +1,167 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/view_unit"
+    android:id="@+id/tool_columns"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="?attr/backgroundColor">
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
 
-    <ScrollView
-        android:id="@+id/unit_scroll"
+    <LinearLayout
+        android:id="@+id/tool_main"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingBottom="100dp">
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-        <LinearLayout
+        <HorizontalScrollView
+            android:id="@+id/unit_categories_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_marginBottom="12dp"
+            android:fadingEdgeLength="24dp"
+            android:requiresFadingEdge="horizontal"
+            android:scrollbars="none">
 
-            <!-- Title -->
-            <TextView
-                android:id="@+id/unit_title_downstate"
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/unit_categories"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="8dp"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true" />
+        </HorizontalScrollView>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:paddingTop="@dimen/page_title_space"
-                android:paddingBottom="24dp"
-                android:text="@string/unit_converter_title"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="36sp"
-                android:textStyle="bold"
-                android:letterSpacing="-0.02" />
+                android:orientation="vertical">
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/unit_converter_card"
-                style="@style/Widget.Science.Expressive.SectionCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/unit_category"
-                        android:textStyle="bold"
-                        android:textSize="18sp"
-                        android:textColor="?attr/colorPrimary"
-                        android:layout_marginBottom="8dp"/>
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="56dp"
-                            app:cardElevation="0dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="1dp"
-                            app:strokeColor="?attr/colorOutlineVariant"
-                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Science.Expressive.Medium"
-                            android:layout_marginBottom="24dp">
-                            <Spinner
-                                android:id="@+id/category_spinner"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:paddingHorizontal="12dp"
-                                android:background="@android:color/transparent" />
-                        </com.google.android.material.card.MaterialCardView>
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Science.Tool.Card"
+                    android:layout_marginBottom="6dp"
+                    app:shapeAppearance="@style/ShapeAppearance.Science.Tool.Upper">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:minHeight="122dp"
                         android:orientation="vertical"
-                        android:background="@drawable/toast"
-                        android:backgroundTint="?attr/colorSurface"
                         android:padding="16dp">
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/from_unit"
+                            style="@style/Widget.Science.Tool.Pill" />
 
-                            <com.google.android.material.textfield.TextInputLayout
-                                style="@style/Widget.Material3.TextInputLayout.FilledBox"
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="wrap_content"
-                                app:boxBackgroundColor="@android:color/transparent"
-                                app:boxStrokeWidth="0dp"
-                                app:boxStrokeWidthFocused="0dp"
-                                app:hintEnabled="false">
-                                <com.google.android.material.textfield.TextInputEditText
-                                    android:id="@+id/input_value"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:hint="@string/unit_enter_value"
-                                    android:textColorHint="?attr/colorOnSurfaceVariant"
-                                    android:inputType="numberDecimal"
-                                    android:padding="0dp"
-                                    android:layout_marginBottom="8dp"
-                                    android:background="@android:color/transparent"
-                                    android:textColor="?attr/colorOnSurface"
-                                    android:textSize="28sp"
-                                    android:textStyle="bold" />
-                            </com.google.android.material.textfield.TextInputLayout>
+                        <EditText
+                            android:id="@+id/input_value"
+                            style="@style/Widget.Science.Tool.Number"
+                            android:layout_height="54dp"
+                            android:layout_marginTop="6dp"
+                            android:layout_marginEnd="72dp"
+                            android:hint="0"
+                            android:textSize="44sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
-                            <Spinner
-                                android:id="@+id/from_unit_spinner"
-                                android:layout_width="wrap_content"
-                                android:layout_height="48dp"
-                                android:layout_marginStart="8dp" />
-                        </LinearLayout>
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Science.Tool.Card"
+                    app:cardBackgroundColor="?attr/colorPrimaryContainer"
+                    app:shapeAppearance="@style/ShapeAppearance.Science.Tool.Lower">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="122dp"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/to_unit"
+                            style="@style/Widget.Science.Tool.Pill" />
 
                         <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:alpha="0.5"
-                            android:background="?attr/colorOnSurface"/>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical">
-
-                            <com.google.android.material.textfield.TextInputLayout
-                                style="@style/Widget.Material3.TextInputLayout.FilledBox"
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="wrap_content"
-                                app:boxBackgroundColor="@android:color/transparent"
-                                app:boxStrokeWidth="0dp"
-                                app:boxStrokeWidthFocused="0dp"
-                                app:hintEnabled="false">
-
-                                <com.google.android.material.textfield.TextInputEditText
-                                    android:id="@+id/output_value"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:hint="..."
-                                    android:padding="0dp"
-                                    android:background="@android:color/transparent"
-                                    android:inputType="numberDecimal"
-                                    android:textColor="?attr/colorPrimary"
-                                    android:textSize="28sp"
-                                    android:textStyle="bold" />
-                            </com.google.android.material.textfield.TextInputLayout>
-
-                            <Spinner
-                                android:id="@+id/to_unit_spinner"
-                                android:layout_width="wrap_content"
-                                android:layout_height="48dp"
-                                android:layout_marginStart="8dp" />
-                        </LinearLayout>
+                            android:id="@+id/output_value"
+                            style="@style/Widget.Science.Tool.Result"
+                            android:layout_height="54dp"
+                            android:layout_marginStart="0dp"
+                            android:layout_marginTop="6dp"
+                            android:layout_marginEnd="0dp"
+                            android:accessibilityLiveRegion="polite"
+                            app:autoSizeMaxTextSize="44sp" />
                     </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/formula_value"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Formula will be displayed here"
-                        android:paddingTop="16dp"
-                        android:textSize="12sp"
-                        android:alpha="0.7"
-                        android:textColor="?attr/colorOnSurfaceVariant"/>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/unit_swap"
+                style="@style/Widget.Material3.Button.IconButton.Filled"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_marginEnd="20dp"
+                android:contentDescription="@string/unit_swap"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                app:cornerRadius="32dp"
+                android:padding="0dp"
+                app:icon="@drawable/ic_swap_units"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="28dp"
+                app:strokeColor="?attr/backgroundColor"
+                app:strokeWidth="4dp" />
+        </FrameLayout>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/add_favorite_button"
-                        style="@style/Widget.Material3.Button.IconButton.Outlined"
-                        android:layout_width="wrap_content"
-                        android:layout_height="54dp"
-                        android:text="@string/unit_add_favorite"
-                        android:layout_gravity="end"
-                        android:layout_marginTop="16dp"
-                        app:icon="@drawable/ic_star"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Science.Expressive.Medium" />
+        <TextView
+            android:id="@+id/formula_value"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
+            android:layout_marginBottom="12dp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="15sp" />
 
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/tool_chips"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            app:chipSpacingHorizontal="8dp"
+            app:chipSpacingVertical="0dp" />
+    </LinearLayout>
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/fav_box"
-                style="@style/Widget.Science.Expressive.SectionCard"
+    <LinearLayout
+        android:id="@+id/tool_side"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Widget.Science.Tool.Heading"
+            android:text="@string/unit_every" />
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Science.Tool.Card"
+            android:layout_marginBottom="24dp">
+
+            <LinearLayout
+                android:id="@+id/unit_every"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="40dp">
+                android:divider="@drawable/tool_divider"
+                android:orientation="vertical"
+                android:paddingHorizontal="0dp"
+                android:paddingVertical="0dp"
+                android:showDividers="none" />
+        </com.google.android.material.card.MaterialCardView>
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/unit_favorites"
-                        android:textStyle="bold"
-                        android:textSize="18sp"
-                        android:textColor="?attr/colorPrimary"
-                        android:layout_marginBottom="12dp"/>
-
-                    <TextView
-                        android:id="@+id/no_pro_text"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textSize="14sp"
-                        android:textAlignment="center"
-                        android:visibility="visible"
-                        android:text="@string/calc_no_pro_text"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:layout_marginBottom="16dp"/>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/pro_button_cal"
-                        style="@style/Widget.Material3.Button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:text="@string/get_pro_title"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Science.Expressive.Medium" />
-
-                    <TextView
-                        android:id="@+id/no_fav_text"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textSize="14sp"
-                        android:textAlignment="center"
-                        android:visibility="gone"
-                        android:text="@string/calc_no_favorites"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:layout_marginBottom="16dp"/>
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/favorites_list"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-        </LinearLayout>
-    </ScrollView>
-
-    <include
-        android:id="@+id/unified_titlebar_include"
-        layout="@layout/view_unified_titlebar"
-        app:layout_constraintTop_toTopOf="parent" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+        <include layout="@layout/view_tool_saved" />
+    </LinearLayout>
+</LinearLayout>

@@ -5,24 +5,27 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.jlindemann.science.auth.AuthManager
 import com.jlindemann.science.model.ChatSession
+import com.jlindemann.science.utils.OfflineMode
 import java.util.UUID
 
 /** Loads and saves the signed-in user's chats; [ChatHistoryDocument] says what is stored. */
 object ChatHistoryManager {
     private const val TAG = "ChatHistoryManager"
-    private val db by lazy { FirebaseFirestore.getInstance() }
+    private val db get() = FirebaseFirestore.getInstance()
 
     private fun getUserDocument(uid: String) =
         db.collection("users").document(uid)
 
     fun saveChatSession(session: ChatSession, onComplete: (Boolean, String?) -> Unit) {
-        val uid = AuthManager.getUid() ?: return onComplete(false, null)
+        val uid = AuthManager.getUid()?.takeUnless { OfflineMode.isOn } ?: return onComplete(false, null)
         val docRef = getUserDocument(uid)
 
         val sessionId = session.id.ifEmpty { UUID.randomUUID().toString() }
 
         // Load the chats, set this one in them, and save them back.
         docRef.get().addOnSuccessListener { snap ->
+            // Turned on since the read.
+            if (OfflineMode.isOn) return@addOnSuccessListener onComplete(false, null)
             @Suppress("UNCHECKED_CAST")
             val chats = ChatHistoryDocument.withSession(
                 snap.get("chats") as? List<Map<String, Any?>>, session.copy(id = sessionId)
@@ -41,7 +44,7 @@ object ChatHistoryManager {
     }
 
     fun loadChatHistory(onLoaded: (List<ChatSession>) -> Unit) {
-        val uid = AuthManager.getUid() ?: return onLoaded(emptyList())
+        val uid = AuthManager.getUid()?.takeUnless { OfflineMode.isOn } ?: return onLoaded(emptyList())
         getUserDocument(uid).get()
             .addOnSuccessListener { snap ->
                 @Suppress("UNCHECKED_CAST")

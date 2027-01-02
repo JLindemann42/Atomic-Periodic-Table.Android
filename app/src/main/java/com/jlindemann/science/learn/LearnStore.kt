@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import com.jlindemann.science.utils.OfflineMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,13 +64,14 @@ object LearnStore {
     /**
      * Fetch the posts, unless that was done recently and [force] is not set.
      *
-     * @return true when the posts are up to date, false when the fetch failed
+     * @return true when the posts are up to date, false when the fetch failed or offline mode is on
      */
     suspend fun refresh(context: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         refreshing.withLock {
             val file = File(context.filesDir, CACHE)
             val age = if (file.isFile) System.currentTimeMillis() - file.lastModified() else null
             if (!force && !shouldFetch(age, content(context))) return@withLock true
+            if (OfflineMode.isOn) return@withLock false
             try {
                 val fetched = fetchPosts()
                 saveCache(file, fetched)

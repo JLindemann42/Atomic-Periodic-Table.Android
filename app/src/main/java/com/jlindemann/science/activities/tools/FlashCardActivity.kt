@@ -14,6 +14,7 @@ import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
 import com.jlindemann.science.util.LivesManager
 import com.jlindemann.science.util.XpManager
+import com.jlindemann.science.utils.OfflineMode
 import java.util.concurrent.TimeUnit
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
@@ -51,6 +52,7 @@ import com.jlindemann.science.utils.FlashcardCatalog.CategorySpec
 import com.jlindemann.science.utils.FlashcardCatalog.ExamSpec
 import com.jlindemann.science.utils.StreakManager
 import com.jlindemann.science.auth.AuthManager
+import com.jlindemann.science.auth.SignInDialog
 import com.jlindemann.science.sync.ProgressSyncManager
 import com.jlindemann.science.sync.AutoSync
 import com.jlindemann.science.utils.UnifiedTitleBarController
@@ -195,43 +197,7 @@ class FlashCardActivity : BaseActivity() {
 
         // Wire the enable_sync_login to start One Tap sign-in, with a silent fallback to legacy if desired.
         tvEnableSyncLogin?.setOnClickListener {
-            // Try One Tap if initialized
-            var started = false
-            try {
-                if (::oneTapClient.isInitialized) {
-                    oneTapClient.beginSignIn(oneTapRequest)
-                        .addOnSuccessListener { result ->
-                            try {
-                                val intentSender = result.pendingIntent.intentSender
-                                oneTapLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                            } catch (t: Throwable) {
-                                // silent fallback to legacy below
-                                t.printStackTrace()
-                            }
-                        }
-                        .addOnFailureListener { _ ->
-                            // silent: fall back to legacy GoogleSignInClient if you want
-                            // fallback handled below
-                        }
-                    started = true
-                }
-            } catch (t: Throwable) {
-                // ignore and fallback
-                t.printStackTrace()
-            }
-
-            if (!started) {
-                // Legacy fallback (keeps behavior consistent): launch GoogleSignInClient
-                try {
-                    val webClientId = getString(R.string.web_client_id)
-                    val googleClient = AuthManager.buildGoogleSignInClient(this, webClientId)
-                    val signInIntent = googleClient.signInIntent
-                    // reuse the existing sign-in launcher if defined; otherwise launch legacy intent
-                    signInLauncher.launch(signInIntent)
-                } catch (_: Throwable) {
-                    // silent per requirement
-                }
-            }
+            SignInDialog.show(this, ::startGoogleSignIn, ::onProviderResult)
         }
 
         //Set pro upgrade button listener
@@ -962,6 +928,57 @@ class FlashCardActivity : BaseActivity() {
         setCompoundDrawablesWithIntrinsicBounds(drawable, 0, 0, 0)
     }
 
+    /** What came of signing in with Microsoft or Apple. */
+    private fun onProviderResult(success: Boolean, exception: Exception?) {
+        if (isFinishing || isDestroyed) return
+        if (success) {
+            tvEnableSyncLogin?.visibility = View.GONE
+            attemptSyncIfAllowed()
+        } else {
+            Toast.makeText(this, AuthManager.failureText(exception), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun startGoogleSignIn() {
+        // Try One Tap if initialized
+        var started = false
+        try {
+            if (::oneTapClient.isInitialized) {
+                oneTapClient.beginSignIn(oneTapRequest)
+                    .addOnSuccessListener { result ->
+                        try {
+                            val intentSender = result.pendingIntent.intentSender
+                            oneTapLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                        } catch (t: Throwable) {
+                            // silent fallback to legacy below
+                            t.printStackTrace()
+                        }
+                    }
+                    .addOnFailureListener { _ ->
+                        // silent: fall back to legacy GoogleSignInClient if you want
+                        // fallback handled below
+                    }
+                started = true
+            }
+        } catch (t: Throwable) {
+            // ignore and fallback
+            t.printStackTrace()
+        }
+
+        if (!started) {
+            // Legacy fallback (keeps behavior consistent): launch GoogleSignInClient
+            try {
+                val webClientId = getString(R.string.web_client_id)
+                val googleClient = AuthManager.buildGoogleSignInClient(this, webClientId)
+                val signInIntent = googleClient.signInIntent
+                // reuse the existing sign-in launcher if defined; otherwise launch legacy intent
+                signInLauncher.launch(signInIntent)
+            } catch (_: Throwable) {
+                // silent per requirement
+            }
+        }
+    }
+
     private val signInLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         try {
             val task: Task<GoogleSignInAccount> = GoogleSignIn.getSignedInAccountFromIntent(result.data)
@@ -1043,6 +1060,10 @@ class FlashCardActivity : BaseActivity() {
         }
 
         // Show syncing status in the sync_status TextView (visible only for Pro/Pro+ per setSyncStatus)
+        if (OfflineMode.isOn) {
+            setSyncStatus(getString(R.string.offline_mode_on))
+            return
+        }
         setSyncStatus(getString(R.string.syncing_progress))
 
         // Routed through AutoSync so this shares the single-flight guard with the sync the process

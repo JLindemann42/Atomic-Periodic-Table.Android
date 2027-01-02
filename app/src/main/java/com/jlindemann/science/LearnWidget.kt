@@ -23,6 +23,7 @@ import com.jlindemann.science.utils.ElementDataLoader
 import com.jlindemann.science.utils.EntitlementManager
 import com.jlindemann.science.utils.FlashcardCatalog
 import com.jlindemann.science.utils.FlashcardCatalog.CategorySpec
+import com.jlindemann.science.utils.OfflineMode
 import com.jlindemann.science.utils.PlayedGames
 import com.jlindemann.science.utils.StreakManager
 import com.jlindemann.science.widgets.DailyWidget
@@ -194,6 +195,8 @@ class LearnWidget : DailyWidget<LearnWidget.Learning>() {
 
     class Refresh(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
         override suspend fun doWork(): Result {
+            // Tomorrow's run looks again.
+            if (OfflineMode.isOn) return Result.success()
             if (!LearnStore.refresh(applicationContext)) return Result.retry()
             LearnWidget().updatePlaced(applicationContext)
             return Result.success()

@@ -3,6 +3,7 @@ package com.jlindemann.science.ai
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.jlindemann.science.BuildConfig
+import com.jlindemann.science.utils.OfflineMode
 
 /**
  * Sends a question the assistant could not answer to the developer — only when the user asks to,
@@ -32,7 +33,7 @@ object UnansweredQuestions {
 
     fun send(text: String, language: String, reason: String?, done: (Boolean) -> Unit) {
         val question = clean(text)
-        if (question.isEmpty()) {
+        if (question.isEmpty() || OfflineMode.isOn) {
             done(false)
             return
         }

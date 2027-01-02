@@ -58,7 +58,7 @@
             android:textColor="?attr/colorOnSecondaryContainer"
             android:alpha="0.8" />
 
-        <!-- The three places one purchase unlocks PRO+: the apps and the website. -->
+        <!-- Where one purchase unlocks PRO+: the apps and the website. -->
         <TextView
             android:id="@+id/ultimate_platforms"
             android:layout_width="wrap_content"

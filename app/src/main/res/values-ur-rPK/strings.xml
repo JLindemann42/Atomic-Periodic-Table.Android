@@ -143,7 +143,7 @@
     <string name="settings_unit_title">ٹیبل یونٹس</string>
     <string name="settings_unit_content">مین ٹیبل میں یونٹس کو ذاتی بنائیں</string>
     <string name="settings_offline_title">آف لائن موڈ</string>
-    <string name="settings_offline_content">تصاویر لوڈ کرنا غیر فعال کریں</string>
+    <string name="settings_offline_content">انٹرنیٹ کا تمام استعمال روک دیتا ہے۔ مطابقت پذیری اور نئی گائیڈز اسے بند کرنے تک انتظار کرتی ہیں۔</string>
     <string name="settings_nav_bar_title">آٹو ہائیڈ باٹم بار</string>
     <string name="settings_nav_bar_content">معیاری رویہ غیر فعال کریں</string>
     <string name="language_title">زبانیں</string>
@@ -162,7 +162,8 @@
     <string name="table_units">ٹیبل یونٹس</string>
     <string name="customize_units_table">مین ٹیبل میں یونٹس کو ذاتی بنائیں</string>
     <string name="offline_mode">آف لائن موڈ</string>
-    <string name="offline_mode_desc">تصاویر لوڈ کرنا غیر فعال کریں</string>
+    <string name="offline_mode_desc">انٹرنیٹ کا تمام استعمال روک دیتا ہے۔ مطابقت پذیری اور نئی گائیڈز اسے بند کرنے تک انتظار کرتی ہیں۔</string>
+    <string name="offline_mode_on">آف لائن موڈ آن ہے۔ آن لائن ہونے کے لیے اسے سیٹنگز میں بند کریں۔</string>
     <string name="auto_hide_bottombar">آٹو ہائیڈ باٹم بار</string>
     <string name="auto_hide_bottombar_desc">معیاری رویہ غیر فعال کریں</string>
     <string name="weight_calculator_title">وزن کیلکولیٹر</string>
@@ -629,7 +630,7 @@
     <string name="composition_label">"ترکیب: "</string>
     <string name="open_base_element">بنیادی عنصر کھولیں</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ، ونڈوز اور ویب پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
+    <string name="ultimate_description">ایک ہی خریداری سے اینڈرائیڈ، ونڈوز، iOS، macOS اور ویب پر PRO+ اَن لاک کریں۔ یقینی بنائیں کہ آپ کے نوٹس، کامیابیاں اور پیش رفت تمام آلات پر آپ کے ساتھ ہوں!</string>
     <string name="ultimate_buy">PRO+ Ultimate حاصل کریں</string>
     <string name="ultimate_upgrade_title">Ultimate پر اپ گریڈ کریں</string>
     <string name="ultimate_coming_soon">جلد آ رہا ہے</string>

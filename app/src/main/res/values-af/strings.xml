@@ -145,7 +145,7 @@
     <string name="settings_unit_title">Tabeleenhede</string>
     <string name="settings_unit_content">Pas die eenhede in die hoof tabel aan</string>
     <string name="settings_offline_title">Vanlynmodus</string>
-    <string name="settings_offline_content">Deaktiveer laai van beelde</string>
+    <string name="settings_offline_content">Stop alle internetgebruik. Sinkronisering en nuwe gidse wag totdat jy dit afskakel.</string>
     <string name="settings_nav_bar_title">Outo-versteek onderste balk</string>
     <string name="settings_nav_bar_content">Deaktiveer die standaard gedrag</string>
     <string name="weight_calculator_title">Gewig sakrekenaar</string>
@@ -257,6 +257,11 @@
     <string name="calc_favorites">Gunstelinge:</string>
     <string name="calc_no_favorites">Tans geen gunstelinge nie</string>
     <string name="calc_no_pro_text">Om toegang te kry en gunstelinge te stoor, benodig jy die PRO-weergawe</string>
+    <string name="calc_mass_share">Aandeel van die massa</string>
+    <string name="unit_every">In elke eenheid</string>
+    <string name="unit_swap">Ruil die eenhede om</string>
+    <string name="calc_clear">Vee uit</string>
+    <string name="label_remove">Verwyder</string>
     <string name="user_title">Gebruikerblad</string>
     <string name="user_achievements">Prestasies</string>
     <string name="user_achievements_Text">Hou jou vordering van die leer van elemente van die wêreld dop met prestasies</string>
@@ -502,7 +507,8 @@
     <string name="table_units">Tabeleenhede</string>
     <string name="customize_units_table">Pas die eenhede in die hoof tabel aan</string>
     <string name="offline_mode">Vanlynmodus</string>
-    <string name="offline_mode_desc">Deaktiveer laai van beelde</string>
+    <string name="offline_mode_desc">Stop alle internetgebruik. Sinkronisering en nuwe gidse wag totdat jy dit afskakel.</string>
+    <string name="offline_mode_on">Vanlynmodus is aan. Skakel dit in Instellings af om aanlyn te gaan.</string>
     <string name="auto_hide_bottombar">Outo-versteek onderste balk</string>
     <string name="auto_hide_bottombar_desc">Deaktiveer die standaard gedrag</string>
     <string name="credits_title">Toeskrywings</string>
@@ -547,6 +553,11 @@
     <string name="no_questions_title">Nie genoeg data nie</string>
     <string name="signing_in">Teken in…</string>
     <string name="sign_in_failed">Aanmelding het misluk</string>
+    <string name="sign_in_google">Meld aan met Google</string>
+    <string name="sign_in_microsoft">Meld aan met Microsoft</string>
+    <string name="sign_in_apple">Meld aan met Apple</string>
+    <string name="sign_in_same_way">Meld op al jou toestelle op dieselfde manier aan. Apple, Google en Microsoft kan vir jou aparte rekeninge gee.</string>
+    <string name="sign_in_other_way">Daar is reeds ’n rekening met hierdie adres. Meld aan soos jy voorheen gedoen het.</string>
     <string name="user_signed_in_fmt">Aangemeld as %1$s</string>
     <string name="user_signed_out">Nie aangemeld nie</string>
     <string name="syncing_progress">Sinkroniseer vordering…</string>
@@ -1404,8 +1415,8 @@ Hulle deel soortgelyke chemiese gedrag as gevolg van hul valenselektrone!</strin
     <string name="composition_label">"Samestelling: "</string>
     <string name="open_base_element">Open basiselement</string>
     <!-- PRO+ Ultimate and the account card -->
-    <string name="ultimate_description">Ontsluit PRO+ op Android, Windows en die web met \'n enkele aankoop. Maak seker jou aantekeninge, prestasies en vordering is op alle toestelle by jou!</string>
-    <string name="ultimate_platforms">Android · Windows · Web</string>
+    <string name="ultimate_description">Ontsluit PRO+ op Android, Windows, iOS, macOS en die web met \'n enkele aankoop. Maak seker jou aantekeninge, prestasies en vordering is op alle toestelle by jou!</string>
+    <string name="ultimate_platforms">Android · Windows · iOS · macOS · Web</string>
     <string name="web_version_title">Atomic op die web</string>
     <string name="web_version_description">Gebruik Atomic in enige blaaier by atomic.jlindemann.se. Meld aan met hierdie rekening en jou gesinkroniseerde aantekeninge, gunstelinge, vordering en Ask Atomic-geselskappe gaan saam.</string>
     <string name="web_version_ultimate">PRO+ Ultimate sluit ook PRO+ op die web in.</string>

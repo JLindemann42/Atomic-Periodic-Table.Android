@@ -58,6 +58,7 @@ import com.jlindemann.science.utils.EntitlementManager
 import com.jlindemann.science.utils.BonusTrack
 import com.jlindemann.science.utils.FlashcardCatalog
 import com.jlindemann.science.utils.GameStats
+import com.jlindemann.science.utils.OfflineMode
 import com.jlindemann.science.utils.PlayedGames
 import com.jlindemann.science.sync.AutoSync
 import com.jlindemann.science.views.TileGrid
@@ -83,7 +84,7 @@ class LearnFragment : BaseFragment() {
         PRACTICE(R.id.chipPractice)
     }
 
-    private enum class PostsState { LOADING, LOADED, FAILED }
+    private enum class PostsState { LOADING, LOADED, FAILED, OFFLINE }
 
     /** A subject under its name: on Guides its [levels], and on All a row of what to read next of them. */
     private class Shelf(val subject: LearnSubject, val levels: List<GuideLevel>) {
@@ -254,7 +255,11 @@ class LearnFragment : BaseFragment() {
         view?.let(::bindStatus)
         viewLifecycleOwner.lifecycleScope.launch {
             val fresh = LearnStore.refresh(context, force)
-            postsState = if (fresh) PostsState.LOADED else PostsState.FAILED
+            postsState = when {
+                fresh -> PostsState.LOADED
+                OfflineMode.isOn -> PostsState.OFFLINE
+                else -> PostsState.FAILED
+            }
             val hadNothing = content.entries.isEmpty()
             content = LearnStore.content(context)
             view?.let {
@@ -616,6 +621,7 @@ class LearnFragment : BaseFragment() {
         val message = when (postsState) {
             PostsState.LOADING -> R.string.learn_content_loading
             PostsState.FAILED -> R.string.learn_content_failed
+            PostsState.OFFLINE -> R.string.offline_mode_on
             PostsState.LOADED -> R.string.learn_content_empty
         }
         bindStatus(root.findViewById(R.id.all_status), content.entries.isEmpty(), message)

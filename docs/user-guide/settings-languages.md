@@ -68,9 +68,15 @@ button.
 
 ## Offline mode
 
-`preferences/SettingPreferences.kt` holds an offline preference. With it on, the
-app withholds features that need the network — most visibly the assistant's
-emission-spectrum card, which would otherwise render as an empty box.
+With it on, the app makes no network request at all: no sync, no sign-in, no
+analytics, no new guides, no purchases and no new pictures. What is already on
+the phone keeps working — guides that were loaded before, element photos you have
+seen, and all emission spectra, which ship with the app. Anything you tap that
+needs the network says that offline mode is on.
+
+Turn it off and the app syncs what waited. Links that open in your browser are
+not affected. How it is kept is described in
+[Persistence and sync](../development/persistence-and-sync#offline-mode).
 
 ## Notifications
 

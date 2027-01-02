@@ -487,6 +487,7 @@ class AiChatPanelController(
      */
     private fun confirmSendQuestion(action: ChatAction) {
         val question = action.args["q"]?.takeIf { it.isNotBlank() } ?: return
+        if (OfflineMode.blocks(activity)) return
         com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.ai_send_question_title)
             .setMessage(activity.getString(R.string.ai_send_question_body) + "\n\n\u201C" + question + "\u201D")

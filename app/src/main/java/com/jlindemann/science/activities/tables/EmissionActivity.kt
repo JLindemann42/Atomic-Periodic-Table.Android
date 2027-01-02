@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
 import com.jlindemann.science.activities.BaseActivity
 import com.jlindemann.science.adapter.EmissionAdapter
+import com.jlindemann.science.ai.cards.EmissionSpectrumUrl
 import com.jlindemann.science.animations.Anim
 import com.jlindemann.science.model.Element
 import com.jlindemann.science.model.ElementModel
@@ -34,7 +35,6 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.squareup.picasso.Picasso
 import org.json.JSONObject
 import java.io.IOException
-import java.net.ConnectException
 import java.util.*
 import kotlin.collections.ArrayList
 
@@ -141,16 +141,8 @@ class EmissionActivity : BaseActivity(), EmissionAdapter.OnEmissionClickListener
             val jsonObject = ElementDataLoader.loadElementData(this, item.elementKey)
             if (jsonObject != null) {
                 val url = jsonObject.optString("short", "---")
-                val hUrl = "https://www.jlindemann.se/atomic/emission_lines/"
-                val extg = ".gif"
-                val fURL = hUrl + url + extg
                 findViewById<TextView>(R.id.emi_title).text = getString(R.string.emission_of_name, item.element)
-                try {
-                    Picasso.get().load(fURL).into(findViewById<ImageView>(R.id.sp_img_detail))
-                }
-                catch(e: ConnectException) {
-                    // network errors ignored gracefully
-                }
+                Picasso.get().load(EmissionSpectrumUrl.of(url)).into(findViewById<ImageView>(R.id.sp_img_detail))
             }
         }
         catch (e: IOException) { }

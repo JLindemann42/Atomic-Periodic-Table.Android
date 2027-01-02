@@ -37,6 +37,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.jlindemann.science.R
 import com.jlindemann.science.adapter.AchievementAdapter
 import com.jlindemann.science.auth.AuthManager
+import com.jlindemann.science.auth.SignInDialog
 import com.jlindemann.science.model.Achievement
 import com.jlindemann.science.model.AchievementModel
 import com.jlindemann.science.model.ConstantsModel
@@ -45,11 +46,13 @@ import com.jlindemann.science.model.StatisticsModel
 import com.jlindemann.science.preferences.ThemePreference
 import com.jlindemann.science.preferences.LastSyncPreference
 import com.jlindemann.science.preferences.WindowsTierPreference
+import com.jlindemann.science.preferences.IosTierPreference
 import com.jlindemann.science.preferences.WebTierPreference
 import com.jlindemann.science.sync.ProgressSyncManager
 import com.jlindemann.science.sync.AutoSync
 import com.jlindemann.science.utils.EntitlementManager
 import com.jlindemann.science.utils.EntitlementRules
+import com.jlindemann.science.utils.OfflineMode
 import com.jlindemann.science.utils.Tier
 import com.jlindemann.science.utils.UnifiedTitleBarController
 
@@ -237,38 +240,9 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
             Log.w(TAG, "OneTap initialization failed, legacy fallback will be used", t)
         }
 
-        findViewById<MaterialButton>(R.id.login_button).setOnClickListener {
-            // Try One Tap
-            var oneTapStarted = false
-            try {
-                if (::oneTapClient.isInitialized) {
-                    oneTapClient.beginSignIn(oneTapRequest)
-                        .addOnSuccessListener { result ->
-                            try {
-                                val intentSender = result.pendingIntent.intentSender
-                                oneTapLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                            } catch (t: Throwable) {
-                                Log.w(TAG, "OneTap pending intent launch failed", t)
-                                // fall back to legacy if available
-                                startLegacySignIn()
-                            }
-                        }
-                        .addOnFailureListener { _ ->
-                            // fall back to legacy
-                            startLegacySignIn()
-                        }
-                    oneTapStarted = true
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "OneTap beginSignIn failed", t)
-            }
+        findViewById<MaterialButton>(R.id.login_button).setOnClickListener { chooseSignIn() }
 
-            if (!oneTapStarted) {
-                startLegacySignIn()
-            }
-        }
-
-        // profile image click: sign-in/out (use One Tap first, fallback to legacy)
+        // profile image click: sign-in/out
         userImg.setOnClickListener {
             if (AuthManager.isSignedIn()) {
                 AlertDialog.Builder(this)
@@ -282,34 +256,7 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
             } else {
-                // Try One Tap
-                var oneTapStarted = false
-                try {
-                    if (::oneTapClient.isInitialized) {
-                        oneTapClient.beginSignIn(oneTapRequest)
-                            .addOnSuccessListener { result ->
-                                try {
-                                    val intentSender = result.pendingIntent.intentSender
-                                    oneTapLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                                } catch (t: Throwable) {
-                                    Log.w(TAG, "OneTap pending intent launch failed", t)
-                                    // fall back to legacy if available
-                                    startLegacySignIn()
-                                }
-                            }
-                            .addOnFailureListener { _ ->
-                                // fall back to legacy
-                                startLegacySignIn()
-                            }
-                        oneTapStarted = true
-                    }
-                } catch (t: Throwable) {
-                    Log.w(TAG, "OneTap beginSignIn failed", t)
-                }
-
-                if (!oneTapStarted) {
-                    startLegacySignIn()
-                }
+                chooseSignIn()
             }
         }
 
@@ -320,6 +267,7 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
         }
 
         updateUi()
+        AuthManager.resumeSignIn(::onProviderResult)
     }
 
     /**
@@ -329,6 +277,53 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
     override fun onResume() {
         super.onResume()
         updateAccountCard()
+    }
+
+    /** Google, Microsoft or Apple: the user says which. */
+    private fun chooseSignIn() = SignInDialog.show(this, ::startGoogleSignIn, ::onProviderResult)
+
+    /** What came of signing in with Microsoft or Apple. */
+    private fun onProviderResult(success: Boolean, exception: Exception?) {
+        if (isFinishing || isDestroyed) return
+        if (success) {
+            updateUi()
+        } else {
+            val text = AuthManager.failureText(exception)
+            setSyncStatus(getString(text))
+            Log.w(TAG, "Firebase sign-in failed (browser)", exception)
+            Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun startGoogleSignIn() {
+        // Try One Tap
+        var oneTapStarted = false
+        try {
+            if (::oneTapClient.isInitialized) {
+                oneTapClient.beginSignIn(oneTapRequest)
+                    .addOnSuccessListener { result ->
+                        try {
+                            val intentSender = result.pendingIntent.intentSender
+                            oneTapLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "OneTap pending intent launch failed", t)
+                            // fall back to legacy if available
+                            startLegacySignIn()
+                        }
+                    }
+                    .addOnFailureListener { _ ->
+                        // fall back to legacy
+                        startLegacySignIn()
+                    }
+                oneTapStarted = true
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "OneTap beginSignIn failed", t)
+        }
+
+        if (!oneTapStarted) {
+            startLegacySignIn()
+        }
     }
 
     private fun startLegacySignIn() {
@@ -402,6 +397,10 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
         }
         findViewById<MaterialButton>(R.id.login_button).visibility = View.GONE
 
+        if (OfflineMode.isOn) {
+            setSyncStatus(getString(R.string.offline_mode_on))
+            return
+        }
         setSyncStatus(getString(R.string.syncing_progress))
         // Routed through AutoSync so this shares the single-flight guard with the sync the
         // process lifecycle fires - two overlapping read-merge-writes against one document would
@@ -465,6 +464,16 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
             else -> getString(R.string.account_tier_unknown)
         }
 
+        // iPhone, iPad and Mac are one app with one licence. Like the PC's, it is not known until a
+        // sync has read one.
+        val iosWire = IosTierPreference(this).getValue()
+        val iosTier = EntitlementRules.fromWire(iosWire)
+        findViewById<TextView>(R.id.license_ios_value)?.text = when {
+            ultimate -> EntitlementRules.ULTIMATE_PRODUCT_NAME
+            iosWire.isEmpty() -> getString(R.string.account_tier_unknown)
+            else -> EntitlementRules.tierName(iosTier) ?: getString(R.string.free)
+        }
+
         // The Ultimate row and the offer are the two halves of one state: you own it, or you are
         // being sold it.
         findViewById<View>(R.id.license_ultimate_row)?.visibility =
@@ -475,10 +484,11 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
         findViewById<View>(R.id.ultimate_offer)?.visibility =
             if (ultimate) View.GONE else View.VISIBLE
         findViewById<MaterialButton>(R.id.ultimate_offer_btn)?.apply {
-            // The upgrade when PRO+ is already owned on either platform, the full product
+            // The upgrade when PRO+ is already owned on any platform, the full product
             // otherwise - the two products the PRO page sells.
             setText(
-                if (androidTier == Tier.PRO_PLUS || windowsTier == Tier.PRO_PLUS || webTier == Tier.PRO_PLUS)
+                if (androidTier == Tier.PRO_PLUS || windowsTier == Tier.PRO_PLUS ||
+                    webTier == Tier.PRO_PLUS || iosTier == Tier.PRO_PLUS)
                     R.string.ultimate_upgrade_title
                 else R.string.ultimate_buy
             )
@@ -562,6 +572,10 @@ class UserActivity : BaseActivity(), AchievementAdapter.OnAchievementClickListen
     }
 
     private fun rateSetup() {
+        if (OfflineMode.isOn) {
+            findViewById<TextView>(R.id.rate_btn).setOnClickListener { OfflineMode.blocks(this) }
+            return
+        }
         val manager = com.google.android.play.core.review.ReviewManagerFactory.create(this)
         val request = manager.requestReviewFlow()
         request.addOnCompleteListener { task ->

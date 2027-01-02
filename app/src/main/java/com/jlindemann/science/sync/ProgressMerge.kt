@@ -49,6 +49,7 @@ object ProgressMerge {
             androidTier = local.androidTier ?: cloud.androidTier,
             windowsTier = cloud.windowsTier ?: local.windowsTier,
             webTier = cloud.webTier ?: local.webTier,
+            iosTier = cloud.iosTier ?: local.iosTier,
 
             // Ultimate is bought once and honoured everywhere, so it only ever grants.
             ultimate = local.ultimate || cloud.ultimate,

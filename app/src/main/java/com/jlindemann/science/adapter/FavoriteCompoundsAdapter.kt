@@ -1,7 +1,5 @@
 package com.jlindemann.science.activities
 
-import android.text.Spannable
-import android.text.SpannableString
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
@@ -11,6 +9,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.jlindemann.science.R
+import com.jlindemann.science.ai.data.FormulaText
 
 data class FavoriteCompound(val compound: String, val molarWeight: String)
 
@@ -22,6 +21,9 @@ class FavoriteCompoundsAdapter(
 ) : RecyclerView.Adapter<FavoriteCompoundsAdapter.ViewHolder>() {
 
     private val compounds = mutableListOf<FavoriteCompound>()
+
+    /** Where a formula too long for one line may break: after a count, so that none starts a line. */
+    private val afterCount = Regex("(?<=[\u2080-\u2089])(?=[A-Za-z(\\[])")
 
     class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val compoundTextView: TextView = itemView.findViewById(R.id.compound_text)
@@ -36,7 +38,7 @@ class FavoriteCompoundsAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val compound = compounds[position]
-        holder.compoundTextView.text = formatCompoundText(compound.compound)
+        holder.compoundTextView.text = FormulaText.format(compound.compound).replace(afterCount, "\u200B")
         holder.molarWeightTextView.text = compound.molarWeight
         holder.itemView.setOnClickListener { onRestore(compound.compound) }
 
@@ -66,28 +68,5 @@ class FavoriteCompoundsAdapter(
         compounds.clear()
         compounds.addAll(newCompounds)
         notifyDataSetChanged()
-    }
-
-    private fun formatCompoundText(text: String): SpannableString {
-        val spannableString = SpannableString(text)
-        val elementRegex = Regex("([A-Z][a-z]*)(\\d*)")
-        val groupRegex = Regex("(\\)|\\])(\\d+)")
-
-        elementRegex.findAll(text).forEach { matchResult ->
-            val start = matchResult.range.first
-            val end = matchResult.range.last + 1
-            val element = matchResult.groupValues[1]
-            val number = matchResult.groupValues[2]
-
-            if (number.isNotEmpty()) {
-                spannableString.setSpan(android.text.style.SubscriptSpan(), start + element.length, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
-
-        groupRegex.findAll(text).forEach { matchResult ->
-            spannableString.setSpan(android.text.style.SubscriptSpan(), matchResult.range.first + 1, matchResult.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-
-        return spannableString
     }
 }

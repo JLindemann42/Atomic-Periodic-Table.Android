@@ -60,15 +60,15 @@ class ProActivity : BaseActivity(), BillingManager.Listener {
         // Hook up UI buttons to delegate to billingManager
         findViewById<TextView>(R.id.pro_buy_btn).setOnClickListener {
             if (!billingManager.isOwnsProVersion() && !billingManager.isOwnsProPlusVersion()) {
-                billingManager.getProductDetail(PRO_PAGE_PRODUCT_ID)?.let { billingManager.launchPurchase(it) }
+                billingManager.buy(PRO_PAGE_PRODUCT_ID)
             }
         }
         findViewById<TextView>(R.id.pro_plus_buy_btn).setOnClickListener {
             if (!billingManager.isOwnsProPlusVersion()) {
                 if (billingManager.isOwnsProVersion()) {
-                    billingManager.getProductDetail(PRO_PLUS_UPGRADE_PRODUCT_ID)?.let { billingManager.launchPurchase(it) }
+                    billingManager.buy(PRO_PLUS_UPGRADE_PRODUCT_ID)
                 } else {
-                    billingManager.getProductDetail(PRO_PLUS_PRODUCT_ID)?.let { billingManager.launchPurchase(it) }
+                    billingManager.buy(PRO_PLUS_PRODUCT_ID)
                 }
             }
         }
@@ -177,8 +177,7 @@ class ProActivity : BaseActivity(), BillingManager.Listener {
                 if (owned) {
                     ToastUtil.showToast(this, getString(R.string.ultimate_already_owned_account))
                 } else {
-                    billingManager.getProductDetail(ultimateProductId())
-                        ?.let { billingManager.launchPurchase(it) }
+                    billingManager.buy(ultimateProductId())
                 }
 
                 updateProOptionsUI()

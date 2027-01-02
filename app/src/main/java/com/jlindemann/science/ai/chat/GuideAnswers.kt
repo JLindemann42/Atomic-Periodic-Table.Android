@@ -34,11 +34,16 @@ data class GuideQuestion(val kind: String, val question: String, val answer: Str
  */
 class GuideAnswers(questions: List<GuideQuestion>) {
 
-    private class Indexed(val question: GuideQuestion, val words: Set<String>, val elements: Set<String>, val numbers: Set<String>)
+    private class Indexed(
+        val question: GuideQuestion, val words: Set<String>, val elements: Set<String>, val numbers: Set<String>, val refersBack: Boolean
+    )
 
     private val index = questions.map { question ->
         val words = tokens(question.question)
-        Indexed(question, words.toSet(), words.filter { it in ELEMENTS }.toSet(), words.filter { it.any(Char::isDigit) }.toSet())
+        Indexed(
+            question, words.toSet(), words.filter { it in ELEMENTS }.toSet(), words.filter { it.any(Char::isDigit) }.toSet(),
+            REFERS_BACK.containsMatchIn(question.question)
+        )
     }
 
     val size: Int get() = index.size
@@ -50,10 +55,12 @@ class GuideAnswers(questions: List<GuideQuestion>) {
         val set = words.toSet()
         val elements = set.filter { it in ELEMENTS }.toSet()
         val numbers = set.filter { it.any(Char::isDigit) }.toSet()
+        val refersBack = REFERS_BACK.containsMatchIn(message)
         var best: GuideQuestion? = null
         var bestScore = 0.0
         for (entry in index) {
             if (elements != entry.elements || numbers != entry.numbers) continue
+            if (refersBack && !entry.refersBack) continue
             // "What is an acid and a base" is not "Is ammonia an acid or a base?".
             if (set.size < 3 && elements.isEmpty() && entry.words.size > set.size) continue
             val both = set.count { it in entry.words }
@@ -75,6 +82,9 @@ class GuideAnswers(questions: List<GuideQuestion>) {
         private const val ENGINE = "@engine"
 
         private const val THRESHOLD = 0.72
+
+        /** "What is its density?" asks about what the chat is on, and is not "What is density?". */
+        private val REFERS_BACK = Regex("\\b(?:it|its|they|them|their)\\b", RegexOption.IGNORE_CASE)
 
         /**
          * The questions the [guides] ask: those they suggest for Ask Atomic that [curated] answers, and their quiz

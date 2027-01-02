@@ -1,538 +1,149 @@
 package com.jlindemann.science.activities.tools
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.content.res.Configuration
-import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.ImageButton
-import android.widget.ScrollView
-import android.widget.Spinner
+import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.button.MaterialButton
 import com.jlindemann.science.R
-import com.jlindemann.science.activities.BaseActivity
-import com.jlindemann.science.model.Statistics
-import com.jlindemann.science.model.StatisticsModel
-import com.jlindemann.science.preferences.MostUsedToolPreference
-import com.jlindemann.science.utils.EntitlementManager
+import com.jlindemann.science.ai.data.GasLaw
 import com.jlindemann.science.sync.FavoriteKind
-import com.jlindemann.science.sync.FavoritesStore
-import com.jlindemann.science.sync.FavoritesSyncManager
-import com.jlindemann.science.preferences.ThemePreference
-import com.jlindemann.science.utils.ToastUtil
-import com.jlindemann.science.utils.UnifiedTitleBarController
+import com.jlindemann.science.utils.ToolText
 
-class IdealGasCalculatorActivity : BaseActivity() {
+/** Solves PV = nRT for whichever quantity is chosen, from the other three. The law is [GasLaw], which the assistant uses too. */
+class IdealGasCalculatorActivity : ToolActivity(
+    R.layout.activity_ideal_gas_calculator, R.string.ideal_gas_calculator_title, "gas", FavoriteKind.IDEAL_GAS
+) {
     /** A chat opened here starts with this screen's questions (roadmap 2.9). */
     override val chatScreen = com.jlindemann.science.ai.chat.Screens.IDEAL_GAS
 
+    /** A unit as what [scale] of it make one atm, litre, mole or kelvin, after [offset] has been added to them. */
+    private class GasUnit(val name: String, val scale: Double = 1.0, val offset: Double = 0.0) {
+        fun toBase(value: Double) = (value + offset) / scale
+        fun fromBase(value: Double) = value * scale - offset
+    }
 
-    private lateinit var titleBar: UnifiedTitleBarController
-    private lateinit var favoriteCalculationsAdapter: FavoriteIdealGasAdapter
-    
-    // Gas constant R in different units
-    private val R_ATM = 0.08206 // L·atm/(mol·K)
-    private val R_JOULE = 8.314 // J/(mol·K)
-    
-    // Input fields
-    private lateinit var pressureInput: com.google.android.material.textfield.TextInputEditText
-    private lateinit var volumeInput: com.google.android.material.textfield.TextInputEditText
-    private lateinit var molesInput: com.google.android.material.textfield.TextInputEditText
-    private lateinit var temperatureInput: com.google.android.material.textfield.TextInputEditText
-    
-    // Spinners for units
-    private lateinit var pressureUnitSpinner: Spinner
-    private lateinit var volumeUnitSpinner: Spinner
-    private lateinit var temperatureUnitSpinner: Spinner
-    
-    // Output text
-    private lateinit var outputText: TextView
-    
-    // Selected units
-    private var pressureUnit = "atm"
-    private var volumeUnit = "L"
-    private var temperatureUnit = "K"
-    
-    // Which field to calculate
-    private var calculateField = "pressure" // pressure, volume, moles, or temperature
-    
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val themePreference = ThemePreference(this)
-        val themePrefValue = themePreference.getValue()
-
-        when {
-            themePrefValue == 100 -> {
-                when (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) {
-                    Configuration.UI_MODE_NIGHT_NO -> setTheme(R.style.AppTheme)
-                    Configuration.UI_MODE_NIGHT_YES -> setTheme(R.style.AppThemeDark)
-                }
-            }
-            themePrefValue == 0 -> setTheme(R.style.AppTheme)
-            themePrefValue == 1 -> setTheme(R.style.AppThemeDark)
-        }
-
-        setContentView(R.layout.activity_ideal_gas_calculator)
-        findViewById<ConstraintLayout>(R.id.view_ideal_gas).systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-
-        titleBar = UnifiedTitleBarController(findViewById(R.id.unified_titlebar_include))
-        titleBar.setTitle(R.string.ideal_gas_calculator_title)
-        titleBar.hideAction()
-        titleBar.hideCategories()
-        titleBar.searchRow.visibility = View.GONE
-        titleBar.backButton.setOnClickListener { onBackPressed() }
-
-        val titleSurface = titleBar.container.findViewById<View>(R.id.unified_titlebar_surface)
-        titleSurface.visibility = View.INVISIBLE
-        titleBar.titleView.visibility = View.INVISIBLE
-        titleBar.container.elevation = resources.getDimension(R.dimen.zero_elevation)
-
-        updateStats()
-
-
-        //Title Controller
-        findViewById<ScrollView>(R.id.ideal_gas_calculator_scroll).viewTreeObserver
-            .addOnScrollChangedListener {
-                val scrollY = findViewById<ScrollView>(R.id.ideal_gas_calculator_scroll).scrollY
-                if (scrollY > 150) {
-                    titleSurface.visibility = View.VISIBLE
-                    titleBar.titleView.visibility = View.VISIBLE
-                    findViewById<TextView>(R.id.ideal_gas_calculator_title_downstate).visibility = View.INVISIBLE
-                    titleBar.container.elevation = resources.getDimension(R.dimen.one_elevation)
-                } else {
-                    titleSurface.visibility = View.INVISIBLE
-                    titleBar.titleView.visibility = View.INVISIBLE
-                    findViewById<TextView>(R.id.ideal_gas_calculator_title_downstate).visibility = View.VISIBLE
-                    titleBar.container.elevation = resources.getDimension(R.dimen.zero_elevation)
-                }
+    /** One of P, V, n and T: its choice, its field and its units. */
+    private inner class Quantity(val symbol: Char, val name: String, val units: List<GasUnit>) {
+        var unit = units.first()
+            set(value) {
+                field = value
+                unitButton.text = value.name
             }
 
-        initializeViews()
-        setupInputListeners()
+        val choice: View = layoutInflater.inflate(R.layout.item_tool_quantity, choices, false).apply {
+            findViewById<TextView>(R.id.quantity_symbol).text = symbol.toString()
+            findViewById<TextView>(R.id.quantity_name).text = name
+            contentDescription = "$name, $symbol"
+            setOnClickListener { solveFor(this@Quantity) }
+        }
+        val row: View = layoutInflater.inflate(R.layout.item_tool_field, fields, false)
+        val box: EditText = row.findViewById(R.id.field_value)
+        private val unitButton: MaterialButton = row.findViewById(R.id.field_unit)
 
-        //Add value to most used:
-        val mostUsedPreference = MostUsedToolPreference(this)
-        val mostUsedPrefValue = mostUsedPreference.getValue()
-        val targetLabel = "gas"
-        val regex = Regex("($targetLabel)=(\\d+\\.\\d+)")
-        val match = regex.find(mostUsedPrefValue)
-        if (match != null) {
-            val value = match.groups[2]!!.value.toDouble()
-            val newValue = value + 1
-            mostUsedPreference.setValue(mostUsedPrefValue.replace("$targetLabel=$value", "$targetLabel=$newValue"))
-        } else {
-            // Add new entry if it doesn't exist
-            val newValue = "$mostUsedPrefValue gas=1.0"
-            mostUsedPreference.setValue(newValue)
+        init {
+            choices.addView(choice)
+            fields.addView(row)
+            row.findViewById<TextView>(R.id.field_name).text = name
+            box.contentDescription = name
+            // The same field four times: without ids of their own they would all be restored with one text.
+            box.isSaveEnabled = false
+            box.doAfterTextChanged {
+                fitNumber(box, 26f)
+                recalculate()
+            }
+            unit = unit
+            offerUnits(unitButton)
         }
 
-        // Check if favorite list should be shown or not (PRO or PRO+)
-        // Show favorites for any paid tier: PRO, PRO+ or Ultimate
-        val hasProAccess = EntitlementManager.hasAnyPro(this)
-        
-        if (!hasProAccess) {
-            findViewById<RecyclerView>(R.id.fav_rec_list_ideal_gas).visibility = View.INVISIBLE
-            findViewById<TextView>(R.id.no_pro_text_ideal_gas).visibility = View.VISIBLE
-            findViewById<View>(R.id.pro_button_ideal_gas).visibility = View.VISIBLE
-            findViewById<View>(R.id.fav_star_btn_ideal_gas).visibility = View.GONE
-        } else {
-            findViewById<RecyclerView>(R.id.fav_rec_list_ideal_gas).visibility = View.VISIBLE
-            findViewById<TextView>(R.id.no_pro_text_ideal_gas).visibility = View.GONE
-            findViewById<View>(R.id.pro_button_ideal_gas).visibility = View.GONE
-            findViewById<View>(R.id.fav_star_btn_ideal_gas).visibility = View.VISIBLE
-        }
-
-        findViewById<View>(R.id.pro_button_ideal_gas).setOnClickListener {
-            goToProPage()
-        }
-
-        // Initialize RecyclerView for favorite calculations
-        favoriteCalculationsAdapter = FavoriteIdealGasAdapter({ calculation -> removeFavorite(calculation) }, { calculation -> copyToClipboard(calculation) })
-        findViewById<RecyclerView>(R.id.fav_rec_list_ideal_gas).apply {
-            layoutManager = LinearLayoutManager(this@IdealGasCalculatorActivity)
-            adapter = favoriteCalculationsAdapter
-        }
-
-        // Load saved favorite calculations
-        loadFavorites()
-
-        // Set up favorite button
-        findViewById<View>(R.id.fav_star_btn_ideal_gas).setOnClickListener {
-            val result = findViewById<TextView>(R.id.out_text_ideal_gas).text.toString()
-            if (result.isNotEmpty() && !result.contains("---")) {
-                saveFavorite(getCurrentCalculationString(), result)
-                loadFavorites()
+        fun offerUnits(button: MaterialButton) {
+            button.text = unit.name
+            button.contentDescription = "$name, ${unit.name}"
+            if (units.size == 1) {
+                button.icon = null
+                button.isClickable = false
+                button.backgroundTintList = android.content.res.ColorStateList.valueOf(0)
             } else {
-                ToastUtil.showToast(this, getString(R.string.calculator_needs_result))
-            }
-        }
-    }
-
-    private fun initializeViews() {
-        pressureInput = findViewById(R.id.pressure_input)
-        volumeInput = findViewById(R.id.volume_input)
-        molesInput = findViewById(R.id.moles_input)
-        temperatureInput = findViewById(R.id.temperature_input)
-        
-        pressureUnitSpinner = findViewById(R.id.pressure_unit_spinner)
-        volumeUnitSpinner = findViewById(R.id.volume_unit_spinner)
-        temperatureUnitSpinner = findViewById(R.id.temperature_unit_spinner)
-        
-        outputText = findViewById(R.id.out_text_ideal_gas)
-        
-        // Setup spinners
-        setupSpinner(pressureUnitSpinner, arrayOf("atm", "Pa", "kPa", "bar", "mmHg")) { unit ->
-            pressureUnit = unit
-            calculateResult()
-        }
-        
-        setupSpinner(volumeUnitSpinner, arrayOf("L", "mL", "m³", "cm³")) { unit ->
-            volumeUnit = unit
-            calculateResult()
-        }
-        
-        setupSpinner(temperatureUnitSpinner, arrayOf("K", "°C", "°F")) { unit ->
-            temperatureUnit = unit
-            calculateResult()
-        }
-        
-        // Setup calculate field selector
-        val calculateFieldSpinner: Spinner = findViewById(R.id.calculate_field_spinner)
-        setupSpinner(calculateFieldSpinner, arrayOf("Pressure", "Volume", "Moles", "Temperature")) { field ->
-            calculateField = field.lowercase()
-            updateInputFieldsState()
-            calculateResult()
-        }
-    }
-
-    private fun setupSpinner(spinner: Spinner, items: Array<String>, onItemSelected: (String) -> Unit) {
-        val adapter = ArrayAdapter(this, R.layout.spinner_item_text, items)
-        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
-        spinner.adapter = adapter
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                onItemSelected(items[position])
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-    }
-    
-    private fun setupInputListeners() {
-        val textWatcher = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                calculateResult()
-            }
-        }
-        
-        pressureInput.addTextChangedListener(textWatcher)
-        volumeInput.addTextChangedListener(textWatcher)
-        molesInput.addTextChangedListener(textWatcher)
-        temperatureInput.addTextChangedListener(textWatcher)
-    }
-    
-    private fun updateInputFieldsState() {
-        // Enable all fields first
-        pressureInput.isEnabled = true
-        volumeInput.isEnabled = true
-        molesInput.isEnabled = true
-        temperatureInput.isEnabled = true
-        
-        findViewById<View>(R.id.pressure_layout).alpha = 1.0f
-        findViewById<View>(R.id.volume_layout).alpha = 1.0f
-        findViewById<View>(R.id.moles_layout).alpha = 1.0f
-        findViewById<View>(R.id.temperature_layout).alpha = 1.0f
-
-        pressureInput.hint = getString(R.string.ideal_gas_pressure_hint)
-        volumeInput.hint = getString(R.string.ideal_gas_volume_hint)
-        molesInput.hint = getString(R.string.ideal_gas_moles_hint)
-        temperatureInput.hint = getString(R.string.ideal_gas_temperature_hint)
-        
-        // Disable the field we're calculating
-        when (calculateField) {
-            "pressure" -> {
-                pressureInput.isEnabled = false
-                pressureInput.setText("")
-                pressureInput.hint = getString(R.string.ideal_calculated)
-                findViewById<View>(R.id.pressure_layout).alpha = 0.5f
-            }
-            "volume" -> {
-                volumeInput.isEnabled = false
-                volumeInput.setText("")
-                volumeInput.hint = getString(R.string.ideal_calculated)
-                findViewById<View>(R.id.volume_layout).alpha = 0.5f
-            }
-            "moles" -> {
-                molesInput.isEnabled = false
-                molesInput.setText("")
-                molesInput.hint = getString(R.string.ideal_calculated)
-                findViewById<View>(R.id.moles_layout).alpha = 0.5f
-            }
-            "temperature" -> {
-                temperatureInput.isEnabled = false
-                temperatureInput.setText("")
-                temperatureInput.hint = getString(R.string.ideal_calculated)
-                findViewById<View>(R.id.temperature_layout).alpha = 0.5f
-            }
-        }
-    }
-    
-    private fun calculateResult() {
-        try {
-            // Get values and convert to standard units (atm, L, K)
-            val P = if (calculateField != "pressure") convertPressureToAtm(pressureInput.text.toString().toDoubleOrNull()) else null
-            val V = if (calculateField != "volume") convertVolumeToL(volumeInput.text.toString().toDoubleOrNull()) else null
-            val n = if (calculateField != "moles") molesInput.text.toString().toDoubleOrNull() else null
-            val T = if (calculateField != "temperature") convertTemperatureToK(temperatureInput.text.toString().toDoubleOrNull()) else null
-            
-            // Calculate the missing value using PV = nRT
-            val result = when (calculateField) {
-                "pressure" -> {
-                    if (n != null && T != null && V != null && V > 0) {
-                        val pressure = (n * R_ATM * T) / V
-                        convertPressureFromAtm(pressure)
-                    } else null
-                }
-                "volume" -> {
-                    if (n != null && T != null && P != null && P > 0) {
-                        val volume = (n * R_ATM * T) / P
-                        convertVolumeFromL(volume)
-                    } else null
-                }
-                "moles" -> {
-                    if (P != null && V != null && T != null && T > 0) {
-                        (P * V) / (R_ATM * T)
-                    } else null
-                }
-                "temperature" -> {
-                    if (P != null && V != null && n != null && n > 0) {
-                        val temp = (P * V) / (R_ATM * n)
-                        convertTemperatureFromK(temp)
-                    } else null
-                }
-                else -> null
-            }
-            
-            if (result != null && result.isFinite() && !result.isNaN()) {
-                val unitText = when (calculateField) {
-                    "pressure" -> " $pressureUnit"
-                    "volume" -> " $volumeUnit"
-                    "moles" -> " mol"
-                    "temperature" -> " $temperatureUnit"
-                    else -> ""
-                }
-                outputText.text = String.format("%.4f", result) + unitText
-            } else {
-                outputText.text = "--- " + when (calculateField) {
-                    "pressure" -> pressureUnit
-                    "volume" -> volumeUnit
-                    "moles" -> "mol"
-                    "temperature" -> temperatureUnit
-                    else -> ""
+                button.setIconResource(R.drawable.ic_unfold)
+                button.backgroundTintList = android.content.res.ColorStateList.valueOf(color(com.google.android.material.R.attr.colorSurface))
+                button.isClickable = true
+                unitMenu(button, units.map { it.name }) {
+                    unit = units[it]
+                    offerUnits(button)
+                    recalculate()
                 }
             }
-        } catch (e: Exception) {
-            outputText.text = "--- "
-        }
-    }
-    
-    // Conversion functions
-    private fun convertPressureToAtm(value: Double?): Double? {
-        if (value == null) return null
-        return when (pressureUnit) {
-            "atm" -> value
-            "Pa" -> value / 101325.0
-            "kPa" -> value / 101.325
-            "bar" -> value * 0.986923
-            "mmHg" -> value / 760.0
-            else -> value
-        }
-    }
-    
-    private fun convertPressureFromAtm(value: Double): Double {
-        return when (pressureUnit) {
-            "atm" -> value
-            "Pa" -> value * 101325.0
-            "kPa" -> value * 101.325
-            "bar" -> value / 0.986923
-            "mmHg" -> value * 760.0
-            else -> value
-        }
-    }
-    
-    private fun convertVolumeToL(value: Double?): Double? {
-        if (value == null) return null
-        return when (volumeUnit) {
-            "L" -> value
-            "mL" -> value / 1000.0
-            "m³" -> value * 1000.0
-            "cm³" -> value / 1000.0
-            else -> value
-        }
-    }
-    
-    private fun convertVolumeFromL(value: Double): Double {
-        return when (volumeUnit) {
-            "L" -> value
-            "mL" -> value * 1000.0
-            "m³" -> value / 1000.0
-            "cm³" -> value * 1000.0
-            else -> value
-        }
-    }
-    
-    private fun convertTemperatureToK(value: Double?): Double? {
-        if (value == null) return null
-        return when (temperatureUnit) {
-            "K" -> value
-            "°C" -> value + 273.15
-            "°F" -> (value - 32.0) * 5.0 / 9.0 + 273.15
-            else -> value
-        }
-    }
-    
-    private fun convertTemperatureFromK(value: Double): Double {
-        return when (temperatureUnit) {
-            "K" -> value
-            "°C" -> value - 273.15
-            "°F" -> (value - 273.15) * 9.0 / 5.0 + 32.0
-            else -> value
-        }
-    }
-    
-    private fun getCurrentCalculationString(): String {
-        val inputs = mutableListOf<String>()
-        if (calculateField != "pressure") inputs.add("P=${pressureInput.text} $pressureUnit")
-        if (calculateField != "volume") inputs.add("V=${volumeInput.text} $volumeUnit")
-        if (calculateField != "moles") inputs.add("n=${molesInput.text} mol")
-        if (calculateField != "temperature") inputs.add("T=${temperatureInput.text} $temperatureUnit")
-        return inputs.joinToString(", ")
-    }
-
-    // Favourites live in FavoritesStore, which keeps them where this screen always has (the
-    // "ideal_gas_favorites" StringSet) and syncs them for PRO users. Re-saving the same inputs
-    // replaces the row rather than adding a second one.
-
-    private fun saveFavorite(calculation: String, result: String) {
-        FavoritesStore.save(this, FavoriteKind.IDEAL_GAS, calculation, result)
-    }
-
-    private fun removeFavorite(calculation: String) {
-        FavoritesStore.remove(this, FavoriteKind.IDEAL_GAS, calculation)
-        loadFavorites()
-    }
-
-    private fun loadFavorites() {
-        val favoriteCalculations = FavoritesStore.entries(this, FavoriteKind.IDEAL_GAS)
-            .map { (calculation, result) -> FavoriteIdealGasCalculation(calculation, result) }
-        favoriteCalculationsAdapter.updateCalculations(favoriteCalculations)
-    }
-
-    /** A sync brought changes from another device; show them if this screen is open. */
-    private val favoritesChanged: (FavoriteKind) -> Unit = { kind ->
-        if (kind == FavoriteKind.IDEAL_GAS) loadFavorites()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        FavoritesStore.addListener(favoritesChanged)
-        FavoritesSyncManager.sync(this)
-    }
-
-    override fun onPause() {
-        FavoritesStore.removeListener(favoritesChanged)
-        super.onPause()
-    }
-
-    private fun copyToClipboard(calculation: String) {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("Ideal Gas Calculation", calculation)
-        clipboard.setPrimaryClip(clip)
-        ToastUtil.showToast(this, getString(R.string.copied_text))
-    }
-
-    override fun onApplySystemInsets(top: Int, bottom: Int, left: Int, right: Int) {
-        val params = titleBar.container.layoutParams as ViewGroup.LayoutParams
-        params.height = top + resources.getDimensionPixelSize(R.dimen.title_bar)
-        titleBar.container.layoutParams = params
-
-        val params2 = findViewById<TextView>(R.id.ideal_gas_calculator_title_downstate).layoutParams as ViewGroup.MarginLayoutParams
-        params2.topMargin = top + resources.getDimensionPixelSize(R.dimen.title_bar) + resources.getDimensionPixelSize(R.dimen.header_down_margin)
-        findViewById<TextView>(R.id.ideal_gas_calculator_title_downstate).layoutParams = params2
-    }
-
-    private fun updateStats() {
-        val statistics = java.util.ArrayList<Statistics>()
-        StatisticsModel.getList(this, statistics)
-        val stat2 = statistics.find { it.id == 2 } //calculation stat
-        stat2?.incrementProgress(this, 1)
-    }
-}
-
-data class FavoriteIdealGasCalculation(val calculation: String, val result: String)
-
-class FavoriteIdealGasAdapter(
-    private val onRemove: (String) -> Unit,
-    private val onCopy: (String) -> Unit
-) : RecyclerView.Adapter<FavoriteIdealGasAdapter.ViewHolder>() {
-
-    private val calculations = mutableListOf<FavoriteIdealGasCalculation>()
-
-    class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        val calculationTextView: TextView = itemView.findViewById(R.id.compound_text)
-        val resultTextView: TextView = itemView.findViewById(R.id.molar_weight_text)
-        val optionsButton: TextView = itemView.findViewById(R.id.options_btn)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = android.view.LayoutInflater.from(parent.context).inflate(R.layout.item_favorite_compound, parent, false)
-        return ViewHolder(view)
-    }
-
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val calculation = calculations[position]
-        holder.calculationTextView.text = calculation.calculation
-        holder.resultTextView.text = calculation.result
-
-        holder.optionsButton.setOnClickListener {
-            val popupMenu = android.widget.PopupMenu(holder.itemView.context, holder.optionsButton)
-            popupMenu.menuInflater.inflate(R.menu.favorite_compound_menu, popupMenu.menu)
-            popupMenu.setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    R.id.action_copy -> {
-                        onCopy(calculation.calculation)
-                        true
-                    }
-                    R.id.action_remove -> {
-                        onRemove(calculation.calculation)
-                        true
-                    }
-                    else -> false
-                }
-            }
-            popupMenu.show()
         }
     }
 
-    override fun getItemCount(): Int = calculations.size
+    private val choices by lazy { findViewById<ViewGroup>(R.id.gas_quantities) }
+    private val fields by lazy { findViewById<LinearLayout>(R.id.gas_fields) }
+    private lateinit var quantities: List<Quantity>
+    private lateinit var target: Quantity
+    private var solved: Double? = null
 
-    fun updateCalculations(newCalculations: List<FavoriteIdealGasCalculation>) {
-        calculations.clear()
-        calculations.addAll(newCalculations)
-        notifyDataSetChanged()
+    /** While a saved calculation is put back, so it is solved once and not once a field. */
+    private var updating = true
+
+    override fun onToolCreated() {
+        countCalculation()
+        findViewById<TextView>(R.id.gas_solve_for).text = label(R.string.ideal_gas_calculate_field)
+        quantities = listOf(
+            Quantity('P', label(R.string.ideal_gas_pressure), listOf(
+                GasUnit("atm"), GasUnit("Pa", 101325.0), GasUnit("kPa", 101.325), GasUnit("bar", 1.01325), GasUnit("mmHg", 760.0))),
+            Quantity('V', label(R.string.ideal_gas_volume), listOf(
+                GasUnit("L"), GasUnit("mL", 1000.0), GasUnit("m³", 0.001), GasUnit("cm³", 1000.0))),
+            Quantity('n', label(R.string.ideal_gas_moles), listOf(GasUnit("mol"))),
+            Quantity('T', label(R.string.ideal_gas_temperature), listOf(
+                GasUnit("K"), GasUnit("°C", 1.0, 273.15), GasUnit("°F", 1.8, 459.67))),
+        )
+        solveFor(quantities.first())
+    }
+
+    private fun solveFor(quantity: Quantity) {
+        updating = true
+        target = quantity
+        for (each in quantities) {
+            each.choice.isSelected = each == quantity
+            each.row.isVisible = each != quantity
+            each.offerUnits(each.row.findViewById(R.id.field_unit))
+        }
+        findViewById<TextView>(R.id.gas_result_name).text = quantity.name
+        quantity.offerUnits(findViewById(R.id.gas_result_unit))
+        updating = false
+        recalculate()
+    }
+
+    private fun recalculate() {
+        if (updating) return
+        val (p, v, n, t) = quantities.map { if (it == target) null else ToolText.typed(it.box.text)?.let(it.unit::toBase) }
+        solved = GasLaw.solve(p, v, n, t)?.let { target.unit.fromBase(it.solved) }
+        findViewById<TextView>(R.id.out_text_ideal_gas).text = ToolText.shown(solved)
+        updateStar()
+    }
+
+    /**
+     * "P=1 atm, V=22.4 L, T=273 K", exactly as the other platforms write it, because this is what identifies a saved
+     * calculation when it syncs. With a point: in "22,4" the comma would be read as the end.
+     */
+    override fun current(): Pair<String, String>? = if (solved == null) null else
+        quantities.filter { it != target }
+            .joinToString(", ") { "${it.symbol}=${it.box.text.trim().toString().replace(',', '.')} ${it.unit.name}" } to
+            "${ToolText.shown(solved)} ${target.unit.name}"
+
+    override fun describe(key: String, value: String) = Saved(value, key, "$value ($key)") { restore(key, value) }
+
+    private fun restore(summary: String, result: String) {
+        val saved = ToolText.parseGasSummary(summary) ?: return
+        updating = true
+        for (quantity in quantities) {
+            val (value, unit) = saved.given[quantity.symbol] ?: ("" to result.substringAfterLast(' '))
+            quantity.box.setText(value)
+            quantity.units.find { it.name == unit }?.let { quantity.unit = it }
+        }
+        solveFor(quantities.first { it.symbol == saved.target })
     }
 }
