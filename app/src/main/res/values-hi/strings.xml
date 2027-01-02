@@ -57,6 +57,12 @@
     <string name="element_shear_modulus">शीयर मॉड्यूलस:</string>
     <string name="element_bulk_modulus">बल्क मॉड्यूलस:</string>
     <string name="element_poisson_ratio">प्वासों अनुपात:</string>
+    <string name="uses_title">उपयोग और स्रोत</string>
+    <string name="main_uses">मुख्य उपयोग</string>
+    <string name="main_source">मुख्य स्रोत</string>
+    <string name="production_method">उत्पादन विधि</string>
+    <string name="top_producer">शीर्ष उत्पादक</string>
+    <string name="biological_role">जैविक भूमिका</string>
     <string name="abundance_title">प्रचुरता</string>
     <string name="abundance_earth_crust">पृथ्वी की पर्पटी में</string>
     <string name="abundance_earth_soils">पृथ्वी की मिट्टी में</string>

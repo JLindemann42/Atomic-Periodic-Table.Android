@@ -60,6 +60,12 @@
     <string name="element_shear_modulus">Schubmodul:</string>
     <string name="element_bulk_modulus">Kompressionsmodul:</string>
     <string name="element_poisson_ratio">Poissonzahl:</string>
+    <string name="uses_title">Verwendung und Vorkommen</string>
+    <string name="main_uses">Hauptverwendungen</string>
+    <string name="main_source">Hauptquelle</string>
+    <string name="production_method">Herstellungsverfahren</string>
+    <string name="top_producer">Größter Produzent</string>
+    <string name="biological_role">Biologische Rolle</string>
     <string name="abundance_title">Häufigkeit</string>
     <string name="abundance_earth_crust">In der Erdkruste</string>
     <string name="abundance_earth_soils">In Erdboden</string>

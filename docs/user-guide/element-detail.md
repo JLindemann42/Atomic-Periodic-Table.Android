@@ -35,6 +35,7 @@ assistant's field registry, so the groupings match between the two.
 | **Crystal** | Crystal system, space group name and number, lattice parameters |
 | **Nuclear** | Isotope list with mass, half-life, decay mode, Z / N / A; neutron cross-section |
 | **Abundance** | Abundance in the universe, the sun, meteorites, the Earth's crust, the oceans and the human body |
+| **Uses & Sources** | Main uses, main source, production method, top producer with the year of the figure, biological role |
 | **Safety** | NFPA 704 health, flammability and instability ratings |
 
 Fields with no authoritative published value show as "no data" rather than

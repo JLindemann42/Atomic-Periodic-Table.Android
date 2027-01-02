@@ -110,6 +110,13 @@ elastic moduli and Poisson's ratio.
 `urban_soils`, `sea_water`, `crustal_rocks`, `sun`, `solar_system`,
 `meteorites`, `human_body`.
 
+### Uses and sources
+
+`main_uses` (two to four, comma separated), `main_source`, `production_method`, `top_producer`,
+`top_producer_year` and `biological_role`. All but the year are localised. The element page's Uses
+& Sources card shows them; Ask Atomic does not read them. The source of every value is in
+`shared/tools/uses_sources_review.tsv`, and `shared/tools/uses_sources.py` writes them.
+
 ### Nuclear and safety
 
 `radioactive`, `neutron_cross_sectional`, plus the NFPA ratings.
@@ -207,6 +214,9 @@ Everything else — every number, every unit, every isotope — is identical acr
 all twelve files. The AI engine exploits this directly: `KnowledgeStore` parses
 the English file once and overlays just those seven fields per language through
 a cheap `LocalizedView`, rather than parsing twelve full indexes.
+
+The Uses & Sources fields are localised too, but only the element page shows them, so they are not
+in the overlay.
 
 ## `ElementModel` — the hardcoded table
 

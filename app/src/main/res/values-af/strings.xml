@@ -57,6 +57,12 @@
     <string name="element_shear_modulus">Skuifmodulus:</string>
     <string name="element_bulk_modulus">Volume modulus:</string>
     <string name="element_poisson_ratio">Poisson-verhouding:</string>
+    <string name="uses_title">Gebruike en bronne</string>
+    <string name="main_uses">Hoofgebruike</string>
+    <string name="main_source">Hoofbron</string>
+    <string name="production_method">Produksiemetode</string>
+    <string name="top_producer">Grootste produsent</string>
+    <string name="biological_role">Biologiese rol</string>
     <string name="abundance_title">Oorvloed</string>
     <string name="abundance_earth_crust">In aardkors</string>
     <string name="abundance_earth_soils">In aarde se grond</string>

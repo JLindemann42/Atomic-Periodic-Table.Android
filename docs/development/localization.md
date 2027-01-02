@@ -71,7 +71,11 @@ All numeric and unit data is identical across files. The AI engine relies on
 this: `ai/data/KnowledgeStore` parses English once and overlays these seven per
 language.
 
-If you add a translatable element field, you must also add it to the
+The Uses & Sources fields (`main_uses`, `main_source`, `production_method`, `top_producer`,
+`biological_role`) are translated too, from `shared/tools/translations`. Only the element page shows
+them, so they are not in the overlay.
+
+If you add a translatable element field that the assistant answers from, you must also add it to the
 `LocalizedView` overlay list, or the English value will show in every language.
 
 ## Fallback behaviour

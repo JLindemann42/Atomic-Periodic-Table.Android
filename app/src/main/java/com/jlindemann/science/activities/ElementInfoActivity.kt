@@ -10,6 +10,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.transition.AutoTransition
+import android.transition.Transition
+import android.transition.TransitionListenerAdapter
 import android.transition.TransitionManager
 import android.text.TextUtils
 import android.util.TypedValue
@@ -34,6 +37,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.descendants
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.doOnLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -459,7 +464,7 @@ class ElementInfoActivity : InfoExtension() {
                 R.id.overview_inc, R.id.properties_inc, R.id.temperatures_inc,
                 R.id.atomic_inc, R.id.electromagnetic_inc, R.id.addition_physics,
                 R.id.nuclear_inc, R.id.hardness_inc, R.id.more_inc,
-                R.id.abundance_inc, R.id.grid_inc, R.id.hazards_inc, R.id.other_inc
+                R.id.abundance_inc, R.id.uses_inc, R.id.grid_inc, R.id.hazards_inc, R.id.other_inc
             )
             headerContainers.forEach { containerId ->
                 rootView.findViewById<View>(containerId)?.findViewById<View>(R.id.header_container)?.visibility = View.INVISIBLE
@@ -470,7 +475,7 @@ class ElementInfoActivity : InfoExtension() {
                 R.id.overview_inc, R.id.properties_inc, R.id.temperatures_inc,
                 R.id.atomic_inc, R.id.electromagnetic_inc, R.id.addition_physics,
                 R.id.nuclear_inc, R.id.hardness_inc, R.id.more_inc,
-                R.id.abundance_inc, R.id.grid_inc, R.id.hazards_inc, R.id.other_inc
+                R.id.abundance_inc, R.id.uses_inc, R.id.grid_inc, R.id.hazards_inc, R.id.other_inc
             )
             headerContainers.forEach { containerId ->
                 rootView.findViewById<View>(containerId)?.findViewById<View>(R.id.header_container)?.visibility = View.VISIBLE
@@ -494,6 +499,8 @@ class ElementInfoActivity : InfoExtension() {
         rootView.findViewById<View>(R.id.ionization_button)?.setOnClickListener {
             openIonizationPanel(elementKey)
         }
+
+        syncAllRowHeights()
     }
 
     private fun updateShellWithData(jsonObject: JSONObject) {
@@ -615,7 +622,7 @@ class ElementInfoActivity : InfoExtension() {
 
     private fun enterCompareMode(elementKey: String) {
         val root = findViewById<ViewGroup>(R.id.view)
-        TransitionManager.beginDelayedTransition(root)
+        slideColumns(root)
 
         isCompareMode = true
         compareElementKey = elementKey
@@ -778,83 +785,138 @@ class ElementInfoActivity : InfoExtension() {
             }
         }
 
-        if (isCompare) {
-            syncAllRowHeights()
+        if (isCompare) syncAllRowHeights() else releaseRowHeights()
+    }
+
+    /**
+     * Animates the change between one column and two. The transition holds back layout while it
+     * runs, which can leave text placed for the old width, so the rows are laid out anew after it.
+     */
+    private fun slideColumns(root: ViewGroup) {
+        val transition = AutoTransition()
+        transition.addListener(object : TransitionListenerAdapter() {
+            override fun onTransitionEnd(transition: Transition) {
+                root.post {
+                    listOf(R.id.main_element_content, R.id.compare_element_content).forEach { column ->
+                        val content = findViewById<View>(column) ?: return@forEach
+                        comparedRows.forEach { id ->
+                            val row = content.findViewById<View>(id) ?: return@forEach
+                            (row as? ViewGroup)?.descendants?.forEach { it.forceLayout() }
+                            row.requestLayout()
+                        }
+                    }
+                }
+            }
+        })
+        TransitionManager.beginDelayedTransition(root, transition)
+    }
+
+    /** Lets the rows fit their own text again when the comparison ends. */
+    private fun releaseRowHeights() {
+        val mainContent = findViewById<View>(R.id.main_element_content) ?: return
+        comparedRows.forEach { id ->
+            mainContent.findViewById<View>(id)?.let {
+                it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                it.requestLayout()
+            }
         }
     }
 
+    /** The rows that line up between two compared elements. */
+    private val comparedRows = listOf(
+        // Overview
+        R.id.description_container, R.id.english_name_container, R.id.year_discovered_container,
+        R.id.discovered_by_container, R.id.group_container, R.id.appearance_container,
+        R.id.electrons_container, R.id.isotope_container,
+        // Properties
+        R.id.atomic_number_container, R.id.atomic_weight_container, R.id.density_container,
+        R.id.electronegativity_container, R.id.electronegativity_allen_container,
+        R.id.block_container, R.id.emission_spectrum_container,
+        // Atomic
+        R.id.oxidation_states_container, R.id.electron_configuration_container,
+        R.id.ion_charge_container, R.id.ionization_energies_container,
+        R.id.atomic_radius_e_container, R.id.atomic_radius_container,
+        R.id.covalent_radius_container, R.id.van_der_waals_radius_container,
+        // Thermodynamic
+        R.id.phase_container, R.id.fusion_heat_container, R.id.specific_heat_container,
+        R.id.vaporization_heat_container, R.id.thermal_conductivity_container,
+        R.id.thermal_expansion_container, R.id.molar_heat_capacity_container,
+        R.id.molar_volume_container, R.id.electron_affinity_container,
+        // Temperatures
+        R.id.boiling_kelvin_container, R.id.boiling_celsius_container, R.id.boiling_fahrenheit_container,
+        R.id.melting_kelvin_container, R.id.melting_celsius_container, R.id.melting_fahrenheit_container,
+        // Nuclear
+        R.id.radioactive_container, R.id.isotopes_container, R.id.neutron_cross_section_container,
+        // Hardness
+        R.id.mohs_hardness_container, R.id.vickers_hardness_container, R.id.brinell_hardness_container,
+        // Abundance
+        R.id.abundance_earth_crust_container, R.id.abundance_earth_soil_container,
+        R.id.abundance_urban_soil_container, R.id.abundance_crustal_rocks_container,
+        R.id.abundance_sea_water_container, R.id.abundance_sun_container,
+        R.id.abundance_solar_system_container, R.id.abundance_meteorites_container,
+        R.id.abundance_human_body_container,
+        // Uses and sources
+        R.id.main_uses_container, R.id.main_source_container,
+        R.id.production_method_container, R.id.top_producer_container,
+        R.id.biological_role_container,
+        // Electromagnetic
+        R.id.electrical_type_container, R.id.resistivity_container,
+        R.id.work_function_container, R.id.magnetic_type_container,
+        R.id.curie_point_container, R.id.neel_point_container,
+        R.id.superconducting_point_container,
+        // Hazards
+        R.id.fire_hazard_container, R.id.health_hazard_container,
+        R.id.reactivity_hazard_container, R.id.specific_hazard_container,
+        // Grid
+        R.id.crystal_structure_container, R.id.grid_parameters_container,
+        R.id.debye_low_container, R.id.debye_room_container,
+        R.id.space_group_name_container, R.id.space_group_number_container,
+        R.id.refractive_index_container,
+        // More
+        R.id.speed_sound_container, R.id.poisson_ratio_container,
+        R.id.young_modulus_container, R.id.bulk_modulus_container,
+        R.id.shear_modulus_container
+    )
+
+    /**
+     * Gives each pair of rows the height of the taller one. Called again when an element's data is
+     * in: a height taken before that is the old text's, and cuts off a longer value.
+     */
     private fun syncAllRowHeights() {
+        if (!isCompareMode) return
         val mainContent = findViewById<View>(R.id.main_element_content) ?: return
         val compareContent = findViewById<View>(R.id.compare_element_content) ?: return
 
-        val containerIds = listOf(
-            // Overview
-            R.id.description_container, R.id.english_name_container, R.id.year_discovered_container,
-            R.id.discovered_by_container, R.id.group_container, R.id.appearance_container,
-            R.id.electrons_container, R.id.isotope_container,
-            // Properties
-            R.id.atomic_number_container, R.id.atomic_weight_container, R.id.density_container,
-            R.id.electronegativity_container, R.id.electronegativity_allen_container,
-            R.id.block_container, R.id.emission_spectrum_container,
-            // Atomic
-            R.id.oxidation_states_container, R.id.electron_configuration_container,
-            R.id.ion_charge_container, R.id.ionization_energies_container,
-            R.id.atomic_radius_e_container, R.id.atomic_radius_container,
-            R.id.covalent_radius_container, R.id.van_der_waals_radius_container,
-            // Thermodynamic
-            R.id.phase_container, R.id.fusion_heat_container, R.id.specific_heat_container,
-            R.id.vaporization_heat_container, R.id.thermal_conductivity_container,
-            R.id.thermal_expansion_container, R.id.molar_heat_capacity_container,
-            R.id.molar_volume_container, R.id.electron_affinity_container,
-            // Temperatures
-            R.id.boiling_kelvin_container, R.id.boiling_celsius_container, R.id.boiling_fahrenheit_container,
-            R.id.melting_kelvin_container, R.id.melting_celsius_container, R.id.melting_fahrenheit_container,
-            // Nuclear
-            R.id.radioactive_container, R.id.isotopes_container, R.id.neutron_cross_section_container,
-            // Hardness
-            R.id.mohs_hardness_container, R.id.vickers_hardness_container, R.id.brinell_hardness_container,
-            // Abundance
-            R.id.abundance_earth_crust_container, R.id.abundance_earth_soil_container,
-            R.id.abundance_urban_soil_container, R.id.abundance_crustal_rocks_container,
-            R.id.abundance_sea_water_container, R.id.abundance_sun_container,
-            R.id.abundance_solar_system_container, R.id.abundance_meteorites_container,
-            R.id.abundance_human_body_container,
-            // Electromagnetic
-            R.id.electrical_type_container, R.id.resistivity_container,
-            R.id.work_function_container, R.id.magnetic_type_container,
-            R.id.curie_point_container, R.id.neel_point_container,
-            R.id.superconducting_point_container,
-            // Hazards
-            R.id.fire_hazard_container, R.id.health_hazard_container,
-            R.id.reactivity_hazard_container, R.id.specific_hazard_container,
-            // Grid
-            R.id.crystal_structure_container, R.id.grid_parameters_container,
-            R.id.debye_low_container, R.id.debye_room_container,
-            R.id.space_group_name_container, R.id.space_group_number_container,
-            R.id.refractive_index_container,
-            // More
-            R.id.speed_sound_container, R.id.poisson_ratio_container,
-            R.id.young_modulus_container, R.id.bulk_modulus_container,
-            R.id.shear_modulus_container
-        )
+        val rows = comparedRows.mapNotNull { id ->
+            val mainRow = mainContent.findViewById<View>(id) ?: return@mapNotNull null
+            val compareRow = compareContent.findViewById<View>(id) ?: return@mapNotNull null
+            mainRow to compareRow
+        }
+        fun setHeight(row: View, height: Int) {
+            row.layoutParams.height = height
+            row.requestLayout()
+        }
 
-        containerIds.forEach { id ->
-            val mainRow = mainContent.findViewById<View>(id)
-            val compareRow = compareContent.findViewById<View>(id)
-
-            if (mainRow != null && compareRow != null) {
-                // Reset heights to wrap_content to measure natural height
-                mainRow.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-                compareRow.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-
-                mainRow.post {
-                    val maxHeight = Math.max(mainRow.height, compareRow.height)
-                    if (maxHeight > 0) {
-                        mainRow.layoutParams.height = maxHeight
-                        compareRow.layoutParams.height = maxHeight
-                        mainRow.requestLayout()
-                        compareRow.requestLayout()
-                    }
+        rows.forEach { (mainRow, compareRow) ->
+            setHeight(mainRow, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setHeight(compareRow, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        // Measured here rather than read from the rows: while the columns slide into place the
+        // transition holds back their layout, and their heights are still the old text's.
+        fun naturalHeight(row: View): Int {
+            row.measure(
+                View.MeasureSpec.makeMeasureSpec(row.measuredWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            return row.measuredHeight
+        }
+        mainContent.doOnPreDraw {
+            if (!isCompareMode) return@doOnPreDraw
+            rows.forEach { (mainRow, compareRow) ->
+                val tallest = maxOf(naturalHeight(mainRow), naturalHeight(compareRow))
+                if (tallest > 0) {
+                    setHeight(mainRow, tallest)
+                    setHeight(compareRow, tallest)
                 }
             }
         }
@@ -863,7 +925,7 @@ class ElementInfoActivity : InfoExtension() {
 
     private fun exitCompareMode() {
         val root = findViewById<ViewGroup>(R.id.view)
-        TransitionManager.beginDelayedTransition(root)
+        slideColumns(root)
 
         isCompareMode = false
         compareElementKey = null

@@ -58,6 +58,12 @@
     <string name="element_shear_modulus">剪切模量：</string>
     <string name="element_bulk_modulus">体积模量：</string>
     <string name="element_poisson_ratio">泊松比：</string>
+    <string name="uses_title">用途与来源</string>
+    <string name="main_uses">主要用途</string>
+    <string name="main_source">主要来源</string>
+    <string name="production_method">生产方法</string>
+    <string name="top_producer">最大生产国</string>
+    <string name="biological_role">生物学作用</string>
     <string name="abundance_title">丰度</string>
     <string name="abundance_earth_crust">地壳中</string>
     <string name="abundance_earth_soils">土壤中</string>

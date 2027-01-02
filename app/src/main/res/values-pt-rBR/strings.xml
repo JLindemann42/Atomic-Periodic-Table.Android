@@ -58,6 +58,12 @@
     <string name="element_shear_modulus">Módulo de cisalhamento:</string>
     <string name="element_bulk_modulus">Módulo de volume:</string>
     <string name="element_poisson_ratio">Razão de Poisson:</string>
+    <string name="uses_title">Usos e fontes</string>
+    <string name="main_uses">Principais usos</string>
+    <string name="main_source">Fonte principal</string>
+    <string name="production_method">Método de produção</string>
+    <string name="top_producer">Maior produtor</string>
+    <string name="biological_role">Papel biológico</string>
     <string name="abundance_title">Abundância</string>
     <string name="abundance_earth_crust">Na crosta terrestre</string>
     <string name="abundance_earth_soils">No solo terrestre</string>

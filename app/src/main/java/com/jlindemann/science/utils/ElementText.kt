@@ -12,5 +12,9 @@ object ElementText {
     fun of(value: Any?, absent: String = ABSENT): String =
         value?.toString()?.takeUnless { it == "null" } ?: absent
 
+    /** [value] with the year of its figure, "China (2025)", or alone where either is missing. */
+    fun withYear(value: String, year: String): String =
+        if (value == ABSENT || year == ABSENT) value else "$value ($year)"
+
     fun of(json: JSONObject, key: String, absent: String = ABSENT): String = of(json.opt(key), absent)
 }

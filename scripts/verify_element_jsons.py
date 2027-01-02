@@ -194,6 +194,7 @@ LOCALIZED_FIELDS = {
     'element', 'element_group', 'description', 'element_appearance', 'element_phase',
     'electrical_type', 'magnetic_type', 'element_discovered_name', 'element_year',
     'crystal_structure', 'element_block', 'human_body', 'special',
+    'main_uses', 'main_source', 'production_method', 'top_producer', 'biological_role',
 }
 
 # Sentinels the data uses for "no value". Mirrors ValueParser.NULL_TOKENS in the Kotlin source.

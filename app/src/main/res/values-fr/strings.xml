@@ -58,6 +58,12 @@
     <string name="element_shear_modulus">Module de cisaillement :</string>
     <string name="element_bulk_modulus">Module de compressibilité :</string>
     <string name="element_poisson_ratio">Coefficient de Poisson :</string>
+    <string name="uses_title">Utilisations et sources</string>
+    <string name="main_uses">Principales utilisations</string>
+    <string name="main_source">Source principale</string>
+    <string name="production_method">Méthode de production</string>
+    <string name="top_producer">Premier producteur</string>
+    <string name="biological_role">Rôle biologique</string>
     <string name="abundance_title">Abondance</string>
     <string name="abundance_earth_crust">Dans la croûte terrestre</string>
     <string name="abundance_earth_soils">Dans les sols terrestres</string>

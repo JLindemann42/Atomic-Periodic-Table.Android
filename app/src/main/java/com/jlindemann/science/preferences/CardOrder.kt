@@ -24,6 +24,7 @@ object CardOrder {
         Card("hardness", R.string.hardness_properties, R.id.hardness_inc),
         Card("additional", R.string.element_more_title, R.id.more_inc),
         Card("abundance", R.string.abundance_title, R.id.abundance_inc),
+        Card("uses", R.string.uses_title, R.id.uses_inc),
         Card("grid", R.string.grid_title, R.id.grid_inc),
         Card("hazard", R.string.hazard_title, R.id.hazards_inc),
         Card("others", R.string.other_title, R.id.other_inc),

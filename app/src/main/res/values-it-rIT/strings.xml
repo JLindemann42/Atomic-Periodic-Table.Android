@@ -78,6 +78,12 @@
     <string name="element_shear_modulus">Modulo di taglio:</string>
     <string name="element_bulk_modulus">Modulo di compressibilità:</string>
     <string name="element_poisson_ratio">Rapporto di Poisson:</string>
+    <string name="uses_title">Usi e fonti</string>
+    <string name="main_uses">Usi principali</string>
+    <string name="main_source">Fonte principale</string>
+    <string name="production_method">Metodo di produzione</string>
+    <string name="top_producer">Principale produttore</string>
+    <string name="biological_role">Ruolo biologico</string>
     <string name="abundance_title">Abbondanza</string>
     <string name="abundance_earth_crust">Nella crosta terrestre</string>
     <string name="abundance_earth_soils">Nel suolo terrestre</string>

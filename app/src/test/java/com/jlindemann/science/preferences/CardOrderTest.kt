@@ -21,6 +21,19 @@ class CardOrderTest {
     }
 
     @Test
+    fun `uses and sources follow abundance`() {
+        assertEquals("uses", standard[standard.indexOf("abundance") + 1])
+        assertEquals("grid", standard[standard.indexOf("uses") + 1])
+    }
+
+    /** An order saved before the card existed still shows it. */
+    @Test
+    fun `a card the saved order does not know comes last`() {
+        val saved = standard - "uses"
+        assertEquals(saved + "uses", CardOrder.resolve(saved))
+    }
+
+    @Test
     fun `unknown and repeated ids are left out`() {
         assertEquals(
             listOf("grid") + standard.filter { it != "grid" },

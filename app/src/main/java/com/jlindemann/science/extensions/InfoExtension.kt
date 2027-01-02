@@ -497,6 +497,15 @@ abstract class InfoExtension : BaseActivity(), View.OnApplyWindowInsetsListener 
         rootView.findViewById<TextView>(R.id.abundance_meteorites_text).text = formatSuperscript(abundanceMeteorites)
         rootView.findViewById<TextView>(R.id.abundance_human_body_text).text = formatSuperscript(abundanceHumanBody)
 
+        // Uses and sources
+        rootView.findViewById<TextView>(R.id.main_uses_text).text = ElementText.of(jsonObject, "main_uses")
+        rootView.findViewById<TextView>(R.id.main_source_text).text = ElementText.of(jsonObject, "main_source")
+        rootView.findViewById<TextView>(R.id.production_method_text).text = ElementText.of(jsonObject, "production_method")
+        rootView.findViewById<TextView>(R.id.top_producer_text).text = ElementText.withYear(
+            ElementText.of(jsonObject, "top_producer"), ElementText.of(jsonObject, "top_producer_year")
+        )
+        rootView.findViewById<TextView>(R.id.biological_role_text).text = ElementText.of(jsonObject, "biological_role")
+
         // Grid Parameters:
         val crystalStructure = ElementText.of(jsonObject, "crystal_structure")
         val crystalView = rootView.findViewById<CrystalStructureView>(R.id.crystal_view)

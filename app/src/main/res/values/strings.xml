@@ -79,6 +79,12 @@
     <string name="element_shear_modulus" >Shear modulus:</string>
     <string name="element_bulk_modulus" >Bulk modulus:</string>
     <string name="element_poisson_ratio">Poisson\'s ratio:</string>
+    <string name="uses_title">Uses &amp; Sources</string>
+    <string name="main_uses">Main uses</string>
+    <string name="main_source">Main source</string>
+    <string name="production_method">Production method</string>
+    <string name="top_producer">Top producer</string>
+    <string name="biological_role">Biological role</string>
     <string name="abundance_title" >Abundance</string>
     <string name="abundance_earth_crust" >In earth\'s crust</string>
     <string name="abundance_earth_soils" >In earth\'s soil</string>

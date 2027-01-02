@@ -3,6 +3,7 @@ package com.jlindemann.science.ai.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -49,6 +50,26 @@ class LocalizedFieldsTest {
         assertEquals("Metallic yellow", english.getValue("gold")["element_appearance"])
         assertEquals("Metallisk gul", TestAssets.elementTable("sv").rows.getValue("gold")["element_appearance"])
         assertEquals("Halvledare", TestAssets.elementTable("sv").rows.getValue("silicon")["electrical_type"])
+    }
+
+    /** The uses card: a value in every language where English has one, and "---" in the others. */
+    @Test fun usesAndSourcesAreInEveryLanguage() {
+        val fields = listOf("main_uses", "main_source", "production_method", "top_producer", "biological_role")
+        for (language in others) {
+            val rows = TestAssets.elementTable(language).rows
+            for ((key, row) in english) {
+                val translated = rows.getValue(key)
+                for (field in fields) {
+                    val source = row[field]?.toString().orEmpty()
+                    val value = translated[field]?.toString().orEmpty()
+                    assertTrue("$language/$key has no $field", source.isNotEmpty() && value.isNotEmpty())
+                    assertEquals("$language/$key $field", source == "---", value == "---")
+                }
+                assertEquals("$language/$key", row["top_producer_year"], translated["top_producer_year"])
+                // Sentences, so the same text means it was left in English.
+                assertNotEquals("$language/$key", row["production_method"], translated["production_method"])
+            }
+        }
     }
 
     /** The substitution damage was found by these fragments; none may come back in any field. */

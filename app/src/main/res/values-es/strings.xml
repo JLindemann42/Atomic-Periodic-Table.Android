@@ -1021,6 +1021,12 @@
     <string name="poissons_ratio">Relación de Poisson</string>
     <string name="table_ionization">Energías de ionización</string>
     <string name="isotopes_title">Isótopos</string>
+    <string name="uses_title">Usos y fuentes</string>
+    <string name="main_uses">Usos principales</string>
+    <string name="main_source">Fuente principal</string>
+    <string name="production_method">Método de producción</string>
+    <string name="top_producer">Principal productor</string>
+    <string name="biological_role">Papel biológico</string>
     <string name="abundance_title">Abundancia</string>
     <string name="other_title">Otros</string>
     <string name="fire_hazard">Peligro de incendio:</string>

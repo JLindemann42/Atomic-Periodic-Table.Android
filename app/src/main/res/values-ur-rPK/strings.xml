@@ -57,6 +57,12 @@
     <string name="element_shear_modulus">شیئر ماڈیولس:</string>
     <string name="element_bulk_modulus">بلک ماڈیولس:</string>
     <string name="element_poisson_ratio">پوساں کا تناسب:</string>
+    <string name="uses_title">استعمالات اور ذرائع</string>
+    <string name="main_uses">اہم استعمالات</string>
+    <string name="main_source">اہم ذریعہ</string>
+    <string name="production_method">تیاری کا طریقہ</string>
+    <string name="top_producer">سب سے بڑا پیداکار</string>
+    <string name="biological_role">حیاتیاتی کردار</string>
     <string name="abundance_title">کثرت</string>
     <string name="abundance_urban_soil">شہری مٹی میں</string>
     <string name="abundance_sea_water">سمندری پانی میں</string>

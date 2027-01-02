@@ -57,6 +57,12 @@
     <string name="element_shear_modulus">Módulo de corte:</string>
     <string name="element_bulk_modulus">Módulo de compresibilidad:</string>
     <string name="element_poisson_ratio">Relación de Poisson:</string>
+    <string name="uses_title">Usos y fuentes</string>
+    <string name="main_uses">Usos principales</string>
+    <string name="main_source">Fuente principal</string>
+    <string name="production_method">Método de producción</string>
+    <string name="top_producer">Principal productor</string>
+    <string name="biological_role">Papel biológico</string>
     <string name="abundance_title">Abundancia</string>
     <string name="abundance_urban_soil">En el suelo urbano</string>
     <string name="abundance_sea_water">En el agua de mar</string>

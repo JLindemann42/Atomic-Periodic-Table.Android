@@ -59,6 +59,12 @@
     <string name="element_shear_modulus">Skjuvmodul:</string>
     <string name="element_bulk_modulus">Bulkmodul:</string>
     <string name="element_poisson_ratio">Poisson\'s förhållande:</string>
+    <string name="uses_title">Användning och källor</string>
+    <string name="main_uses">Huvudsaklig användning</string>
+    <string name="main_source">Huvudsaklig källa</string>
+    <string name="production_method">Framställningsmetod</string>
+    <string name="top_producer">Största producent</string>
+    <string name="biological_role">Biologisk roll</string>
     <string name="abundance_title">Förekomst</string>
     <string name="abundance_earth_crust">I jordskorpan</string>
     <string name="abundance_earth_soils">I jordens jord</string>

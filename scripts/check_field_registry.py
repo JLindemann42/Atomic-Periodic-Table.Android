@@ -28,6 +28,10 @@ IGNORED_JSON_KEYS = {
     "element_code", "link", "element_model", "spectral_img", "note_text",
     "resistivity_mult", "element_crystal_structure", "element_electrical_conductivity",
     "element_magnetic_type", "element_volume_magnetic_susceptibility",
+    # The Uses & Sources card. Shown on the element page only: Ask Atomic deliberately does not
+    # answer from these, it takes uses and biological role from the description.
+    "main_uses", "main_source", "production_method", "top_producer", "top_producer_year",
+    "biological_role",
 }
 
 # Mirrors SeriesCanon.series in Kotlin. Keep the two in step.

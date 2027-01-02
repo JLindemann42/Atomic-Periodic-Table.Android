@@ -21,4 +21,12 @@ class ElementTextTest {
         assertEquals("112", ElementText.of(112))
         assertEquals("", ElementText.of(""))
     }
+
+    @Test
+    fun aYearIsShownOnlyWithItsValue() {
+        assertEquals("China (2025)", ElementText.withYear("China", "2025"))
+        assertEquals("China", ElementText.withYear("China", "---"))
+        assertEquals("---", ElementText.withYear("---", "---"))
+        assertEquals("---", ElementText.withYear("---", "2025"))
+    }
 }

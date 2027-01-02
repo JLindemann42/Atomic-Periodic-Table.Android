@@ -58,6 +58,12 @@
     <string name="element_shear_modulus">Shear modulus:</string>
     <string name="element_bulk_modulus">Bulk modulus:</string>
     <string name="element_poisson_ratio">Ratio ni Poisson:</string>
+    <string name="uses_title">Mga Gamit at Pinagmulan</string>
+    <string name="main_uses">Pangunahing gamit</string>
+    <string name="main_source">Pangunahing pinagmulan</string>
+    <string name="production_method">Paraan ng produksyon</string>
+    <string name="top_producer">Nangungunang prodyuser</string>
+    <string name="biological_role">Papel sa biyolohiya</string>
     <string name="abundance_title">Kasaganaan</string>
     <string name="abundance_earth_crust">Sa balat ng mundo</string>
     <string name="abundance_earth_soils">Sa lupa ng mundo</string>
